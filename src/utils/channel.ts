@@ -28,3 +28,22 @@ export function noteChannel(n: any): Channel {
 export const onThisSite = (n: any) => { const c = noteChannel(n); return c === 'both' || (c === 'beta') === isBetaSite(); };
 /** 1.3.0+1 → 1.3.0+01 (빌드 번호는 두 자리) */
 export const padBuild = (v: string) => String(v || '').replace(/\+(\d)$/, '+0$1');
+
+/** 베타 사이트에만: 공지 맨 앞에 '베타 프로그램 시작' 안내 (관리자가 따로 안 써도 자동) */
+export const BETA_NOTICE = {
+  id: 'beta-program-start',
+  title: '베타 프로그램을 시작했어요',
+  prefix: '[베타]',
+  content: '우주하마 방송 예측 **베타**에 오신 걸 환영해요!\n\n- 새 기능을 정식 버전(uzuhama.web.app)보다 먼저 써 볼 수 있어요.\n- 아직 다듬는 중이라 화면이 멈추거나 숫자가 잠깐 틀릴 수 있고, 기능이 예고 없이 바뀔 수 있어요.\n- 설정·재생목록·시청 기록은 정식 버전과 따로 저장돼요. 알림을 켜면 정식 버전 알림과 따로 와요.\n- 이상한 점은 위쪽 **의견 보내기** 버튼으로 알려 주세요. 바뀐 점은 패치노트에서 볼 수 있어요.',
+  type: 'small' as const,
+  date: '2026-11-29',
+  active: true,
+  pinned: true,
+  dismissMode: 'permanent' as const,
+  links: [{ title: '베타 패치노트 보기', url: '/patch' }],
+};
+export function withBetaNotice<T extends { id?: string }>(list: T[] | undefined): T[] {
+  const l = list || [];
+  if (!isBetaSite() || l.some((n) => n?.id === BETA_NOTICE.id)) return l;
+  return [BETA_NOTICE as unknown as T, ...l];
+}

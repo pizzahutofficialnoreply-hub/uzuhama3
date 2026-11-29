@@ -11,7 +11,9 @@ import { readTomb, writeTomb, type Tomb } from './syncTomb';
  * - 합치기: 시청 기록은 영상마다 더 최근 것, 재생목록은 목록마다 더 최근에 고친 것, 최근 검색어는 더 최근에 바뀐 쪽
  *   지운 건 언제 지웠는지 적어 둬서 다시 살아나지 않음
  */
-export type SyncState = { h: WatchEntry[]; l: MyList[]; s: { list: string[]; at: number }; t: Tomb };
+/** 연결된 기기 목록 (기종 표시용) · gone = 그 기기가 연결을 끊음 · at 은 하루 단위로만 바뀜 (매번 올리지 않게) */
+export type LinkedDevice = { id: string; name: string; os: string; at: number; gone?: boolean };
+export type SyncState = { h: WatchEntry[]; l: MyList[]; s: { list: string[]; at: number }; t: Tomb; d?: LinkedDevice[] };
 type Link = { key: string; linkedAt: number; lastSync?: number; lastError?: string };
 
 const LINK_KEY = 'uzuhama_device_link_v1';
@@ -64,12 +66,49 @@ export function mergeState(a: SyncState, b: SyncState): SyncState {
   });
   const l = [...lm.values()].filter((x) => !((t.l[x.id] || 0) >= (x.updatedAt || 0))).sort((x, y) => (x.createdAt || 0) - (y.createdAt || 0));
   const s = (b.s?.at || 0) > (a.s?.at || 0) ? b.s : a.s;
-  return { h, l, s: { list: (s.list || []).slice(0, 10), at: Math.max(a.s?.at || 0, b.s?.at || 0) }, t };
+  const dm = new Map<string, LinkedDevice>();
+  [...(a.d || []), ...(b.d || [])].forEach((x) => { if (!x?.id) return; const p = dm.get(x.id); if (!p || (x.at || 0) > (p.at || 0) || ((x.at || 0) === (p.at || 0) && x.gone && !p.gone)) dm.set(x.id, x); });
+  const d = [...dm.values()].sort((x, y) => x.id.localeCompare(y.id)).slice(0, 30);
+  return { h, l, s: { list: (s.list || []).slice(0, 10), at: Math.max(a.s?.at || 0, b.s?.at || 0) }, t, ...(d.length ? { d } : {}) };
 }
 
-function localState(): SyncState {
+/* ── 이 기기 이름 (기종) ── */
+const DEV_ID_KEY = 'uzuhama_device_id';
+const DEV_LIST_KEY = 'uzuhama_linked_devices';
+export function thisDeviceId(): string {
+  try { let v = localStorage.getItem(DEV_ID_KEY); if (!v) { v = randomKey().slice(0, 16); localStorage.setItem(DEV_ID_KEY, v); } return v; } catch { return 'unknown'; }
+}
+const DAY = 86400000;
+// 기종 알아내는 코드는 무거워서(파이어베이스까지 딸려 옴) 필요할 때 따로 불러 둠
+let devLabel: { name: string; os: string } | null = null;
+function loadDevLabel(): Promise<void> {
+  if (devLabel || typeof window === 'undefined') return Promise.resolve();
+  return import('./diagnose').then((m) => { const i = m.deviceInfo(); devLabel = { name: / \/ /.test(i.device) ? i.device.split(' ')[0] : i.device, os: `${i.os}${i.browser ? ` · ${i.browser}` : ''}` }; }).catch(() => { /* */ });
+}
+function selfDevice(gone = false): LinkedDevice {
+  const name = devLabel?.name || '기기'; const os = devLabel?.os || '';
+  // 하루 단위: 같은 날엔 값이 안 바뀌어서 맞출 때마다 새로 올리지 않음 (DB 쓰기 아낌) · 끊을 땐 바로
+  return { id: thisDeviceId(), name, os, at: gone ? Date.now() : Math.floor(Date.now() / DAY) * DAY, ...(gone ? { gone: true } : {}) };
+}
+/** 마지막으로 맞춘 연결된 기기 목록 (끊은 기기 빼고) */
+export function readLinkedDevices(): LinkedDevice[] {
+  try { const v = JSON.parse(localStorage.getItem(DEV_LIST_KEY) || '[]'); return Array.isArray(v) ? v.filter((x) => x?.id && !x.gone) : []; } catch { return []; }
+}
+export function useLinkedDevices() {
+  const [v, setV] = useState(readLinkedDevices);
+  useEffect(() => { const on = () => setV(readLinkedDevices()); window.addEventListener(EVENT, on); return () => window.removeEventListener(EVENT, on); }, []);
+  return v;
+}
+
+function localState(selfGone = false): SyncState {
   const t = readTomb();
-  return { h: getWatchHistory(), l: getMyPlaylists().lists, s: { list: readRecentSearches(), at: t.s }, t };
+  const known: LinkedDevice[] = (() => { try { const v = JSON.parse(localStorage.getItem(DEV_LIST_KEY) || '[]'); return Array.isArray(v) ? v : []; } catch { return []; } })();
+  const me = selfDevice(selfGone);
+  const prevMe = known.find((x) => x.id === me.id);
+  // 이름이 그대로고 오늘 이미 적었으면 예전 값 그대로 (안 바뀐 걸로 보이게)
+  const meKeep = !selfGone && prevMe && !prevMe.gone && prevMe.name === me.name && prevMe.os === me.os && prevMe.at >= me.at ? prevMe : me;
+  const d = [...known.filter((x) => x.id !== me.id), meKeep];
+  return { h: getWatchHistory(), l: getMyPlaylists().lists, s: { list: readRecentSearches(), at: t.s }, t, d };
 }
 let applying = false;
 function applyLocal(m: SyncState) {
@@ -80,6 +119,7 @@ function applyLocal(m: SyncState) {
     if (JSON.stringify(cur.l) !== JSON.stringify(m.l)) replaceMyLists(m.l);
     if (JSON.stringify(cur.s.list) !== JSON.stringify(m.s.list)) replaceRecentSearches(m.s.list, m.s.at);
     writeTomb(m.t);
+    try { localStorage.setItem(DEV_LIST_KEY, JSON.stringify(m.d || [])); } catch { /* */ }
   } finally { applying = false; }
 }
 
@@ -93,18 +133,19 @@ const randomKey = () => Array.from(crypto.getRandomValues(new Uint8Array(20)), (
 
 let syncing: Promise<boolean> | null = null;
 /** 지금 맞추기: 서버 것을 받아 합치고, 합친 걸 다시 올림 */
-export function syncNow(): Promise<boolean> {
-  if (syncing) return syncing;
+export function syncNow(selfGone = false): Promise<boolean> {
+  if (syncing && !selfGone) return syncing;
   syncing = (async () => {
     const link = readLink();
     if (!link) return false;
+    await loadDevLabel();
     try {
       for (let i = 0; i < 3; i++) {
         const p = await call('pull', { key: link.key });
         if (p.status === 404) { writeLink(null); return false; } // 다른 기기에서 연결을 모두 끊음
         if (!p.ok) throw new Error(p.j?.error || `HTTP ${p.status}`);
         const remote: SyncState | null = p.j.data ? JSON.parse(p.j.data) : null;
-        const merged = remote ? mergeState(localState(), remote) : localState();
+        const merged = remote ? mergeState(localState(selfGone), remote) : localState(selfGone);
         applyLocal(merged);
         const data = JSON.stringify(merged);
         if (p.j.data === data) { writeLink({ ...link, lastSync: Date.now(), lastError: '' }); return true; }
@@ -146,13 +187,18 @@ export async function joinWithCode(raw: string): Promise<void> {
   await syncNow();
 }
 
-/** 이 기기만 연결 끊기 (기록은 이 기기에 그대로) */
-export function unlinkThisDevice() { writeLink(null); }
+/** 이 기기만 연결 끊기 (기록은 이 기기에 그대로) · 다른 기기 목록에서 이 기기를 빼 달라고 한 번 올림 */
+export async function unlinkThisDevice() {
+  try { await syncNow(true); } catch { /* */ }
+  writeLink(null);
+  try { localStorage.removeItem(DEV_LIST_KEY); } catch { /* */ }
+}
 /** 모든 기기 연결 끊고 서버의 맞춤 내용 지우기 */
 export async function unlinkAll() {
   const link = readLink();
   if (link) await call('delete', { key: link.key }).catch(() => null);
   writeLink(null);
+  try { localStorage.removeItem(DEV_LIST_KEY); } catch { /* */ }
 }
 
 /** 앱에서 한 번: 바뀔 때마다·다시 볼 때마다 맞추기 */

@@ -1,8 +1,9 @@
 import React, { useEffect, useState } from 'react';
 import QRCode from 'qrcode';
-import { Check, Copy, Loader2, RefreshCw, Unlink } from 'lucide-react';
-import { createPairCode, joinWithCode, syncNow, unlinkAll, unlinkThisDevice, useDeviceLink } from '../../utils/deviceSync';
+import { Check, Copy, Loader2, RefreshCw, Unlink, Smartphone, Monitor, Tablet } from 'lucide-react';
+import { createPairCode, joinWithCode, syncNow, unlinkAll, unlinkThisDevice, useDeviceLink, useLinkedDevices, thisDeviceId } from '../../utils/deviceSync';
 import { confirmSheet } from '../../utils/ui';
+import { deviceInfo } from '../../utils/diagnose';
 
 /**
  * 설정 › 기기 연결: QR·8자리 코드로 다른 기기와 검색 기록·시청 기록·재생목록 맞추기 (로그인 없음)
@@ -14,8 +15,19 @@ const ago = (t?: number) => {
   return m < 1 ? '방금' : m < 60 ? `${m}분 전` : `${Math.round(m / 60)}시간 전`;
 };
 
+/** 화면 크기가 같은 아이폰 여러 개('iPhone 12 / 12 Pro / …')는 그냥 'iPhone' (기기 이름을 정해 두면 그 이름) */
+const shortName = (n: string) => (/ \/ /.test(n) ? n.split(' ')[0] || n : n);
+
 export function DeviceLinkPanel() {
   const link = useDeviceLink();
+  const synced = useLinkedDevices();
+  const meId = thisDeviceId();
+  // 이 기기는 맞추기 전에도 늘 보이게 (기종은 이 기기에서 바로 읽음)
+  const devices = React.useMemo(() => {
+    let me = { id: meId, name: '이 기기', os: '', at: 0 };
+    try { const i = deviceInfo(); me = { ...me, name: shortName(i.device), os: `${i.os}${i.browser ? ` · ${i.browser}` : ''}` }; } catch { /* */ }
+    return [me, ...synced.filter((d) => d.id !== meId)];
+  }, [synced, meId]);
   const [pair, setPair] = useState<{ code: string; exp: number; qr: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
@@ -32,7 +44,11 @@ export function DeviceLinkPanel() {
     const url = `${window.location.origin}/?link=${p.code}`;
     setPair({ ...p, qr: await QRCode.toDataURL(url, { margin: 1, width: 240 }) });
   });
-  const join = () => run(async () => { await joinWithCode(input); setInput(''); });
+  const join = () => run(async () => {
+    // 코드 연결도 QR과 같게: 먼저 '연결 허용'을 물음
+    if (!await confirmSheet({ title: '이 기기를 연결할까요?', message: '연결한 기기끼리 검색 기록·시청 기록·재생목록이 맞춰져요. 이 기기의 기록은 그대로 두고 합쳐요.', confirmText: '연결 허용', cancelText: '안 할래요', danger: false })) return;
+    await joinWithCode(input); setInput('');
+  });
   const btn = 'inline-flex items-center justify-center gap-1.5 h-9 px-3.5 rounded-xl text-xs font-bold cursor-pointer disabled:opacity-50';
 
   return (
@@ -44,11 +60,29 @@ export function DeviceLinkPanel() {
       {link ? (
         <div className="rounded-2xl bg-emerald-500/10 border border-emerald-500/30 p-3 space-y-2">
           <p className="text-sm font-bold text-emerald-700 dark:text-emerald-300 flex items-center gap-1.5"><Check className="w-4 h-4" /> 이 기기는 연결돼 있어요</p>
+          {/* 연결된 기기: 기종 · OS (이 기기 표시) — 각 기기가 자기 이름을 올려서 양쪽에 똑같이 보임 */}
+          {devices.length > 0 && (
+            <ul className="space-y-1.5" aria-label="연결된 기기">
+              {[...devices].sort((a, b) => (a.id === meId ? -1 : b.id === meId ? 1 : 0)).map((d) => {
+                const Icon = /PC|Mac|Windows|Linux/.test(d.name) ? Monitor : /iPad|태블릿|탭|Tab/.test(d.name) ? Tablet : Smartphone;
+                return (
+                  <li key={d.id} className="flex items-center gap-2.5 rounded-xl bg-white/70 dark:bg-zinc-900/60 px-2.5 py-2">
+                    <Icon className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                    <span className="min-w-0 flex-1">
+                      <span className="flex items-center gap-1.5 min-w-0"><span className="text-[length:calc(13px*var(--fs,1))] font-bold text-zinc-900 dark:text-white truncate">{shortName(d.name)}</span>{d.id === meId && <span className="shrink-0 px-1.5 py-px rounded-md bg-emerald-500/15 text-[10.5px] font-bold text-emerald-700 dark:text-emerald-300">이 기기</span>}</span>
+                      {d.os && <span className="block text-[length:calc(11px*var(--fs,1))] text-zinc-500 truncate">{d.os}</span>}
+                    </span>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+          {devices.filter((d) => d.id !== meId).length === 0 && <p className="text-[length:calc(11px*var(--fs,1))] text-zinc-500 break-keep">다른 기기가 연결되면 여기에 기종이 보여요 (그 기기가 한 번 맞춘 뒤).</p>}
           <p className="text-[length:calc(11px*var(--fs,1))] text-zinc-500">마지막으로 맞춘 때: {ago(link.lastSync)}{link.lastError ? ` · 문제: ${link.lastError}` : ''}</p>
           <div className="flex flex-wrap gap-1.5">
             <button type="button" disabled={busy} onClick={() => run(syncNow)} className={`${btn} bg-white dark:bg-zinc-800`}><RefreshCw className={`w-3.5 h-3.5 ${busy ? 'animate-spin' : ''}`} /> 지금 맞추기</button>
-            <button type="button" onClick={async () => { if (await confirmSheet('이 기기만 연결을 끊을까요? 이 기기의 기록은 그대로 남아요.')) { unlinkThisDevice(); setPair(null); } }} className={`${btn} bg-white dark:bg-zinc-800`}><Unlink className="w-3.5 h-3.5" /> 이 기기 연결 끊기</button>
-            <button type="button" onClick={async () => { if (await confirmSheet('연결된 모든 기기의 연결을 끊을까요? 각 기기의 기록은 그대로 남고, 서버에 맞춰 둔 내용만 지워져요.')) run(async () => { await unlinkAll(); setPair(null); }); }} className={`${btn} text-red-600 bg-red-500/10`}>모든 기기 연결 끊기</button>
+            <button type="button" onClick={async () => { if (await confirmSheet({ title: '이 기기만 연결을 끊을까요?', message: '이 기기의 기록은 그대로 남고, 다른 기기 목록에서 이 기기가 빠져요.', confirmText: '연결 끊기', danger: true })) run(async () => { await unlinkThisDevice(); setPair(null); }); }} className={`${btn} bg-white dark:bg-zinc-800`}><Unlink className="w-3.5 h-3.5" /> 이 기기 연결 끊기</button>
+            <button type="button" onClick={async () => { if (await confirmSheet({ title: '모든 기기 연결을 끊을까요?', message: '각 기기의 기록은 그대로 남고, 서버에 맞춰 둔 내용만 지워져요.', confirmText: '삭제', danger: true })) run(async () => { await unlinkAll(); setPair(null); }); }} className={`${btn} text-red-600 bg-red-500/10`}>모든 기기 연결 끊기</button>
           </div>
         </div>
       ) : null}

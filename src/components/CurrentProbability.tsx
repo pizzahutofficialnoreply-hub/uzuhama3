@@ -524,12 +524,16 @@ export function CurrentProbability({
             <span className="text-4xl sm:text-5xl ml-1 tracking-normal font-bold" style={{ WebkitTextStroke: '0.45px currentColor' }}>%</span>
           </div>
           {!isLive && (
-            <p className="text-[length:calc(12.5px*var(--fs,1))] text-zinc-500 dark:text-zinc-400 font-medium font-hanna font-pro">
-              지금부터 2시간 안 · 오늘 안에 켤 확률 <span className="font-bold text-zinc-700 dark:text-zinc-200">{finalProb.toFixed(1)}%</span>
-            </p>
+            <>
+              {/* 큰 숫자 = 지금부터 2시간 안 / 따로 띄운 칸 = 오늘 안 */}
+              <p className="text-[length:calc(12.5px*var(--fs,1))] text-zinc-500 dark:text-zinc-400 font-medium font-hanna font-pro">지금부터 2시간 안에 켤 확률</p>
+              <p className="mt-3 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-zinc-100 dark:bg-zinc-800/80 text-[length:calc(12.5px*var(--fs,1))] text-zinc-500 dark:text-zinc-400 font-medium font-hanna font-pro">
+                오늘 안에 켤 확률 <span className="font-bold text-zinc-800 dark:text-zinc-100 tabular-nums">{finalProb.toFixed(1)}%</span>
+              </p>
+            </>
           )}
           {peakFormattedTime && prob.time.hasData && (
-            <p className="text-[length:calc(12.5px*var(--fs,1))] text-zinc-500 dark:text-zinc-400 mt-1.5 font-medium font-hanna font-pro">
+            <p className="text-[length:calc(12.5px*var(--fs,1))] text-zinc-500 dark:text-zinc-400 mt-2.5 font-medium font-hanna font-pro">
               {prob.time.peakIsToday ? "오늘 가장 유력한 시간" : "다음 유력 시간 · 내일"}{" "}
               <span className="font-bold text-purple-600 dark:text-purple-400">{peakFormattedTime}</span>
             </p>

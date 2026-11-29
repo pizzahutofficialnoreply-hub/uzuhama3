@@ -91,13 +91,14 @@ import PullToRefresh from './components/common/PullToRefresh';
 import { activeDdays } from './utils/dday';
 import { confirmSheet, toast as uiToast } from './utils/ui';
 import { joinWithCode, startDeviceSync } from './utils/deviceSync';
+import { toast as uiToastFn } from './utils/ui';
 import { FluidBackdrop } from './components/common/FluidBackdrop';
 import { wideAt } from './utils/layoutSize';
 import { setGameCategories } from './utils/gameCategory';
 import { initBgm } from './utils/bgm';
 import { BgmAsk } from './components/common/BgmAsk';
 import { startShake } from './utils/shake';
-import { isBetaSite } from './utils/channel';
+import { isBetaSite, withBetaNotice } from './utils/channel';
 import { BetaWelcome, betaWelcomeSeen } from './components/BetaWelcome';
 import { REVEAL_EVENT } from './utils/revealVideo';
 import { ShakeSheet } from './components/common/ShakeSheet';
@@ -380,8 +381,9 @@ function MainApp() {
     sp.delete('link');
     window.history.replaceState(null, '', `${window.location.pathname}${sp.toString() ? `?${sp}` : ''}${window.location.hash}`);
     window.setTimeout(async () => {
-      if (!await confirmSheet('이 기기를 연결할까요?\n연결한 기기끼리 검색 기록·시청 기록·재생목록이 맞춰져요. 이 기기의 기록은 지워지지 않고 합쳐져요.')) return;
-      joinWithCode(code).then(() => window.alert('연결했어요. 설정 › 기기 연결에서 언제든 끊을 수 있어요.')).catch((e) => window.alert(String(e?.message || e)));
+      // 연결은 지우는 일이 아니라서 '허용' (글에 '지워지지'가 있어 예전엔 빨간 '삭제' 버튼으로 떴음)
+      if (!await confirmSheet({ title: '이 기기를 연결할까요?', message: '연결한 기기끼리 검색 기록·시청 기록·재생목록이 맞춰져요. 이 기기의 기록은 그대로 두고 합쳐요.', confirmText: '연결 허용', cancelText: '안 할래요', danger: false })) return;
+      joinWithCode(code).then(() => uiToastFn('연결했어요 · 설정 › 기기 연결에서 연결된 기기를 볼 수 있어요', 'success')).catch((e) => uiToastFn(String(e?.message || e), 'error'));
     }, 800);
   }, []);
 
@@ -1004,7 +1006,7 @@ function MainApp() {
       {(() => {
         if (dismissedSystemNotice) return null;
         
-        const activeModalNotices = (data.system?.noticeList || []).filter((n: any) => isBetaSite() || !String(n?.id || '').startsWith('auto-')).map(n => (newBuild && String(n.id).startsWith('auto-patch')
+        const activeModalNotices = withBetaNotice(data.system?.noticeList).filter((n: any) => isBetaSite() || !String(n?.id || '').startsWith('auto-')).map(n => (newBuild && String(n.id).startsWith('auto-patch')
           ? { ...n, links: [{ title: '새로고침해서 새 버전 쓰기', url: RELOAD_LINK }, ...(n.links || [])] }
           : n)).filter(n => {
           if (!n.active) return false;
@@ -1168,7 +1170,7 @@ function MainApp() {
 
       {/* 헤더 바로 밑 위치 띠 공지 (점검 예고는 노란색, 점검 완료는 초록색, 기본 공지는 보라색 유지) */}
       {(() => {
-        const bannerNotices = (data.system?.noticeList || []).filter((n: any) => isBetaSite() || !String(n?.id || '').startsWith('auto-')).filter(
+        const bannerNotices = withBetaNotice(data.system?.noticeList).filter((n: any) => isBetaSite() || !String(n?.id || '').startsWith('auto-')).filter(
           n => n.active && (n.type === 'small' || n.type === 'both' || !n.type || (n.type !== 'big' && (data.system?.noticeType === 'small' || data.system?.noticeType === 'both')))
         ).map(n => (newBuild && String(n.id).startsWith('auto-patch')
           // 새 버전이 나왔는데 아직 예전 화면이면: 공지에 새로고침 버튼

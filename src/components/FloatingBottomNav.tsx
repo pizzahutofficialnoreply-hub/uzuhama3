@@ -538,15 +538,15 @@ export function FloatingBottomNav({
                     onClick={handleReturnFromSearch}
                     aria-label="이전 탭으로 돌아가기"
                     initial={false}
+                    // opacity 는 여기서 안 건드림: 자기 opacity 를 따로 가지면 도크가 사라질 때(--dock-o) 같이 안 흐려져서
+                    //  메인 탭으로 돌아갈 때 이 동그라미만 '요약' 위에 또렷하게 남아 보였음 → 키보드 땐 폭 0 + 작아짐으로만 숨김
                     animate={isKeyboardUp ? {
                       width: 0,
-                      opacity: 0,
                       scale: 0.6,
                       marginRight: -13,
                       pointerEvents: 'none'
                     } : {
                       width: 45,
-                      opacity: 1,
                       scale: 1,
                       marginRight: 0,
                       pointerEvents: 'auto'

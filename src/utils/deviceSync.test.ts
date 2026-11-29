@@ -34,3 +34,16 @@ describe('기기 연결 합치기', () => {
     expect(m.s.list).toEqual(['b', 'c']);
   });
 });
+
+describe('연결된 기기 목록', () => {
+  it('두 기기 이름이 합쳐지고, 끊은 기기는 gone 으로 남음', () => {
+    const a = st({ d: [{ id: 'a', name: 'iPhone 16 Pro', os: 'iOS 26', at: 10 }] } as any);
+    const b = st({ d: [{ id: 'b', name: '갤럭시 탭 S10', os: 'Android', at: 10 }, { id: 'a', name: 'iPhone 16 Pro', os: 'iOS 26', at: 20, gone: true }] } as any);
+    const m = mergeState(a, b);
+    expect(m.d?.map((x) => x.id)).toEqual(['a', 'b']);
+    expect(m.d?.find((x) => x.id === 'a')?.gone).toBe(true);
+  });
+  it('목록이 없는 예전 데이터와도 그대로 합쳐짐', () => {
+    expect(mergeState(st({}), st({})).d).toBeUndefined();
+  });
+});
