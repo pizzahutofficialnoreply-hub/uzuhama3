@@ -20,7 +20,7 @@ describe('정기 점검: 지난 직접 일정에 멈추지 않음', () => {
     expect(checkMaintenanceStatus(effectiveMaintenanceSystem(sys, now), now).isInProgress).toBe(false);
   });
   it('직접 넣은 일정이 아직 안 끝났으면 그 일정 그대로', () => {
-    const now = at('2026-11-21T03:00:00+09:00');
+    const now = Date.parse('2026-11-21T03:00'); // 저장된 직접 일정과 같은 방식(시간대 없이)으로
     const eff: any = effectiveMaintenanceSystem(sys, now);
     expect(eff.maintenanceStart).toBe('2026-11-21T00:00');
     expect(checkMaintenanceStatus(eff, now).isInProgress).toBe(true);
