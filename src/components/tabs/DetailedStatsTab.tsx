@@ -324,7 +324,8 @@ export function DetailedStatsTab({
     return { firstDateStr: minD, maxDateStr: maxD };
   }, [data.logs]);
 
-  const defaultStartDate = `${latestYear}-01-01`;
+  // 처음엔 '올해' (1월 1일 ~ 오늘) — 기록의 마지막 해가 아니라 지금 해로 (그래야 '올해' 칩이 켜져 보임)
+  const defaultStartDate = `${new Date().getFullYear()}-01-01`; void latestYear;
   const [startDate, setStartDate] = useState(defaultStartDate);
   const [endDate, setEndDate] = useState(format(new Date(), 'yyyy-MM-dd'));
   const [activeSubTab, setActiveSubTab] = useState<'trend' | 'day' | 'category'>('trend');
@@ -980,11 +981,19 @@ export function DetailedStatsTab({
       <div id="detailed-main-card" className="w-full max-w-full bg-white dark:bg-zinc-900 rounded-[26px] px-5 sm:px-6 pt-5 pb-5 flex flex-col gap-3.5 box-border overflow-hidden relative">
         <div className="flex items-center justify-between gap-2">
           <h3 className="text-[length:calc(22px*var(--fs,1))] font-bold font-hanna font-pro text-zinc-900 dark:text-white tracking-[-0.01em]">상세 분석</h3>
+          {/* 직접 고르기: 기간 칩 줄 끝에 있으면 잘려서 제목 줄 내보내기 옆으로 */}
+          <div className="flex items-center gap-1 shrink-0">
+          <button type="button" aria-expanded={showCustom || !!range2} onClick={() => setShowCustom((v) => !v)}
+            className={cn("press-row shrink-0 inline-flex items-center gap-1 px-3 py-1.5 rounded-xl text-[length:calc(13px*var(--fs,1))] font-bold cursor-pointer",
+              !activePreset || showCustom ? "bg-zinc-900 text-white dark:bg-white dark:text-zinc-900" : "text-zinc-500 dark:text-zinc-400")}>
+            <CalendarRange className="w-4 h-4" />직접 고르기
+          </button>
           <button type="button" data-testid="stats-export"
             onClick={async () => { const v = await chooseSheet({ title: '내보내기', options: [{ value: 'csv', label: 'CSV 파일', desc: '엑셀·구글 시트에서 열 수 있어요' }, { value: 'pdf', label: 'PDF 리포트', desc: '그래프까지 한 장으로 정리해요' }] }); if (v === 'csv' || v === 'pdf') setDownloadConfirm(v); }}
             className="press-row shrink-0 inline-flex items-center gap-1 px-3 py-1.5 rounded-xl text-[length:calc(13px*var(--fs,1))] font-bold text-zinc-500 dark:text-zinc-400 cursor-pointer">
             <Download className="w-4 h-4" />내보내기
           </button>
+          </div>
         </div>
         <div className="flex flex-col gap-3 text-sm w-full min-w-0 max-w-full box-border">
           {/* 기간 프리셋 버튼 그룹 */}
@@ -1014,11 +1023,6 @@ export function DetailedStatsTab({
                 </button>
               );
             })}
-            <button type="button" aria-expanded={showCustom || !!range2} onClick={() => setShowCustom((v) => !v)}
-              className={cn("px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition-all cursor-pointer inline-flex items-center gap-1",
-                !activePreset ? "bg-zinc-900 text-white dark:bg-white dark:text-zinc-900" : "bg-zinc-100 hover:bg-zinc-200 dark:bg-zinc-800 dark:hover:bg-zinc-700 text-zinc-600 dark:text-zinc-300")}>
-              <CalendarRange className="w-3.5 h-3.5" />직접 고르기
-            </button>
           </div>
 
           {(showCustom || !!range2) && (<>

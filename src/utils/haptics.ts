@@ -146,37 +146,50 @@ function makeOverlay(): HTMLLabelElement {
 function ensure(host: Element) {
   const el = host as HTMLElement;
   if (el.matches('input, select, textarea, label')) return;
-  const has = el.firstElementChild?.hasAttribute('data-hx') ? el.firstElementChild : el.querySelector(':scope > label[data-hx]');
-  const bad = el.closest('[data-no-haptic="true"]') || [...el.querySelectorAll(SKIP_INNER)].some((x) => !inHx(x));
-  if (bad) { has?.remove(); return; }
-  if (has) { if (el.firstChild !== has) el.insertBefore(has, el.firstChild); return; }
-  if (getComputedStyle(el).position === 'static') el.style.position = 'relative';
+  const first = el.firstElementChild;
+  const has = first && first.hasAttribute('data-hx') ? first : null;
+  // 안쪽에 글자 입력칸·영상이 있으면 덮지 않음 (우리 숨긴 스위치는 checkbox 라 선택자에 안 걸림) · 첫 하나만 찾아 가볍게
+  if (el.querySelector(SKIP_INNER) || el.closest('[data-no-haptic="true"]')) { (has || el.querySelector(':scope > label[data-hx]'))?.remove(); return; }
+  if (has) return;
+  const stray = el.querySelector(':scope > label[data-hx]');
+  if (stray) { el.insertBefore(stray, el.firstChild); return; }
+  // 위치: 화면 계산(getComputedStyle) 없이 CSS 로 — :where([data-hxh]) { position: relative } (다른 위치 규칙이 있으면 그게 이김)
+  el.setAttribute('data-hxh', '');
   el.insertBefore(makeOverlay(), el.firstChild); // 맨 앞: 'space-x' 처럼 마지막 칸을 보는 꾸밈이 안 바뀌게
 }
 export function setupIosTapHaptics(): () => void {
   if (typeof document === 'undefined' || !IS_IOS) return () => {};
-  let pend = new Set<Element>(); let queued = false;
+  const css = document.createElement('style');
+  css.textContent = ':where([data-hxh]){position:relative}label[data-hx]{touch-action:manipulation}';
+  document.head.appendChild(css);
+  // 화면이 바뀔 때마다 큰 묶음을 통째로 다시 훑으면 누르는 순간 폰이 바빠져 반응이 늦어짐 →
+  //  새로 붙은 것만 훑고(subtree), 지워진 쪽은 그 칸 하나만 다시 확인
+  let fresh = new Set<Element>(); let touched = new Set<Element>(); let queued = false;
   const flush = () => {
     queued = false;
-    const list = [...pend]; pend = new Set();
-    for (const n of list) {
+    const a = [...fresh]; const b = [...touched]; fresh = new Set(); touched = new Set();
+    for (const n of a) {
       if (!n.isConnected) continue;
-      if (n.matches?.(HOST)) ensure(n);
-      n.querySelectorAll?.(HOST).forEach(ensure);
-      // 안에 입력칸 등이 새로 생기면 바깥 덮개는 걷어야 함
-      const outer = n.parentElement?.closest(HOST); if (outer) ensure(outer);
+      if (n.matches(HOST)) ensure(n);
+      n.querySelectorAll(HOST).forEach(ensure);
+      const outer = n.parentElement?.closest(HOST); if (outer) ensure(outer); // 안에 입력칸 등이 새로 생긴 바깥 버튼
     }
+    for (const n of b) { if (n.isConnected && n.matches(HOST)) ensure(n); }
   };
-  const add = (n: Node | null) => { if (n && n.nodeType === 1 && !(n as Element).hasAttribute('data-hx') && !inHx(n as Element)) pend.add(n as Element); if (!queued) { queued = true; requestAnimationFrame(flush); } };
+  const kick = () => { if (!queued) { queued = true; requestAnimationFrame(flush); } };
   const mo = new MutationObserver((ms) => {
     for (const m of ms) {
       if (m.type === 'childList') {
-        m.addedNodes.forEach((n) => add(n.nodeType === 1 ? n : (n.parentElement as Node | null)));
-        if (m.removedNodes.length && m.target.nodeType === 1) add(m.target); // 글자만 바꾸며 덮개가 지워진 버튼
-      } else if (m.type === 'attributes') add(m.target);
+        m.addedNodes.forEach((n) => { if (n.nodeType === 1 && !(n as Element).hasAttribute('data-hx')) fresh.add(n as Element); });
+        if (m.target.nodeType === 1 && !(m.target as Element).hasAttribute('data-hx')) touched.add(m.target as Element); // 글자만 바꾸며 덮개가 지워진 버튼
+      } else if (m.target.nodeType === 1) touched.add(m.target as Element);
     }
+    kick();
   });
   mo.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['role', 'href', 'data-haptic', 'data-no-haptic'] });
-  add(document.body);
-  return () => mo.disconnect();
+  // 처음 한 번 훑기는 화면이 다 뜬 뒤 한가할 때
+  const ric = (window as any).requestIdleCallback as ((cb: () => void, o?: { timeout: number }) => number) | undefined;
+  const first = () => { fresh.add(document.body); kick(); };
+  if (ric) ric(first, { timeout: 1500 }); else setTimeout(first, 300);
+  return () => { mo.disconnect(); css.remove(); };
 }

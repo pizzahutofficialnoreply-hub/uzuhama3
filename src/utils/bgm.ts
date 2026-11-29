@@ -179,16 +179,17 @@ export function initBgm() {
   const whenReady = (fn: () => void) => {
     const go = () => {
       const ric = (window as any).requestIdleCallback as ((cb: () => void, o?: { timeout: number }) => number) | undefined;
-      const later = () => window.setTimeout(fn, 1200);
+      const later = () => window.setTimeout(fn, 3000); // 첫 화면·데이터가 다 뜬 뒤 (소개 화면 버튼 등이 느려지지 않게)
       if (ric) ric(later, { timeout: 4000 }); else later();
     };
     if (document.readyState === 'complete') go(); else window.addEventListener('load', go, { once: true });
   };
   // 화면을 누를 때 시작 (브라우저 소리 허락). 준비 전에 누르면 허락만 받아 둠 (파일은 아직 안 받음)
   const kick = () => {
-    if (!getBgm().on || sessionPaused || (started && !el?.paused)) return;
-    if (ready) { play(); return; }
-    if (!unlocked) { try { const a = ensureEl(); a.muted = true; a.play().then(() => { a.pause(); a.muted = false; unlocked = true; }).catch(() => { a.muted = false; }); } catch { /* */ } }
+    if (!getBgm().on || sessionPaused || (started && !el?.paused) || videoOpen) return;
+    // 준비 전(앱 켠 직후)에는 아무것도 안 함: 예전엔 첫 터치에 소리 장치를 만들고 큰 음악 파일을 받기 시작해서
+    //  소개 화면 등의 버튼 반응·로딩이 늦어졌음 → 준비된 뒤 처음 누를 때 시작
+    if (ready) play();
   };
   ['click', 'touchend', 'keydown'].forEach((ev) => window.addEventListener(ev, kick, { capture: true, passive: true }));
   whenReady(() => { ready = true; if (getBgm().on) play(); });

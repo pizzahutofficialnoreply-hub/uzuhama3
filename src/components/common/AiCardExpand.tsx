@@ -7,7 +7,7 @@ import { motion, AnimatePresence, animate, useMotionValue, useTransform } from '
 import { ChevronDown, EyeOff, Eye, X, ChevronLeft } from 'lucide-react';
 import { embedSrc, trackYoutubeFrame } from '../../utils/watchHistory';
 import { useBackToClose } from '../../hooks/useBackToClose';
-import { SummaryBody, CompilationSummary, loadDetail, goSearch, useDetailUpdates } from './AiSummaryHost';
+import { SummaryBody, CompilationSummary, GameStoryBits, loadDetail, goSearch, useDetailUpdates } from './AiSummaryHost';
 import { SimilarVideos, CompLives } from './SimilarVideos';
 import { ShortsPlayer } from './ShortsPlayer';
 import { recommendShorts } from '../../utils/relatedShorts';
@@ -347,6 +347,12 @@ export function AiCardExpandHost({ logs }: { logs?: Record<string, any> } = {}) 
   };
   const toggleSpoil = () => setSpoil((v) => { try { localStorage.setItem(SPOIL_KEY, v ? '0' : '1'); } catch { /* */ } return !v; });
   const ready = data?.found && !data.pending && !data.compilation;
+  // 카드의 '이 방송의 게임' 칸 (편집본은 그 영상에 나온 게임만) — 여기 옮긴 게임은 AI 요약의 게임별 요약에서 뺌
+  const cardGames: any[] = (() => {
+    if (!t || t.compilation || t.embed) return [];
+    const fv = findVideo(t.id, logs);
+    return fv ? (fv.kind === 'video' ? videoGames(fv.it, fv.log).games : (fv.log?.games || []).filter((g: any) => g?.name)) : [];
+  })();
   const compHas = Boolean(data?.compilation && ((data.sources || []).length || data.overview?.opening || data.overview?.theme));
   // 몰아보기는 요약이 있을 때만, 재생목록은 없음
   // 요약이 없는 영상(아직 안 봄)은 요약 칸 없이
@@ -434,8 +440,6 @@ export function AiCardExpandHost({ logs }: { logs?: Record<string, any> } = {}) 
                   {t.sub && <p className="mt-1 text-[length:calc(12px*var(--fs,1))] text-zinc-500 tabular-nums">{t.sub}</p>}
                 </>) : <VideoCardInfo key={t.id} id={t.id} title={data?.title || t.title} sub={t.sub} logs={logs} hideGames={!t.compilation && !t.embed} />}
                 {bodyReady && <>
-                {/* AI 요약·스크립트가 있을 때만 찾기 칸 (없으면 찾을 게 없음) */}
-                {!t.embed && (ready || hasScript || compHas) && <CardFind key={`f-${t.id}`} id={t.id} onSeek={(x) => seek(x)} onOpen={(id, title, x) => switchTo(id, title, x)} />}
 
                 {/* 연결된 생방송·쇼츠를 AI 요약보다 먼저 (유튜브로 보기는 위 제목 칸에 그대로) */}
                 {!t.compilation && !t.embed && (
@@ -446,22 +450,24 @@ export function AiCardExpandHost({ logs }: { logs?: Record<string, any> } = {}) 
                     }} />
                   </div>
                 )}
-                {/* 이 방송의 게임: 기록 탭과 같은 게임 화면 썸네일 카드 (AI 요약은 접혀 있을 때가 많아 늘 보여 줌 · 몰아보기 제외) */}
-                {!t.compilation && !t.embed && (() => {
-                  const fv = findVideo(t.id, logs);
-                  const items = fv ? (fv.kind === 'video' ? videoGames(fv.it, fv.log).games : (fv.log?.games || []).filter((g: any) => g?.name)) : [];
-                  if (!items.length) return null;
-                  return (
-                    <div className="mt-4">
-                      <p className="mb-2 text-[length:calc(13px*var(--fs,1))] font-black text-zinc-900 dark:text-white">이 방송의 게임</p>
-                      <div className="space-y-2">{items.map((g: any, i: number) => <GameLinkCard key={`${g.name}-${i}`} name={g.name} link={g.link} category={g.category} />)}</div>
-                    </div>
-                  );
-                })()}
+                {/* 이 방송의 게임(편집본은 '이 영상의 게임'): 게임 화면 썸네일 카드 + 그 아래 AI 게임 요약(결과·이야기)을 옮겨 옴 · 몰아보기 제외 */}
+                {!t.compilation && !t.embed && cardGames.length > 0 && (
+                  <div className="mt-4">
+                    <p className="mb-2 text-[length:calc(13px*var(--fs,1))] font-black text-zinc-900 dark:text-white">{findVideo(t.id, logs)?.kind === 'video' ? '이 영상의 게임' : '이 방송의 게임'}</p>
+                    <div className="space-y-3">{cardGames.map((g: any, i: number) => (
+                      <div key={`${g.name}-${i}`}>
+                        <GameLinkCard name={g.name} link={g.link} category={g.category} />
+                        {data?.found && !data.compilation && <GameStoryBits d={data} name={g.name} link={g.link} spoil={spoil} onSearch={(q) => { close(); goSearch(q); }} />}
+                      </div>
+                    ))}</div>
+                  </div>
+                )}
                 {/* 몰아보기·재생목록: 들어 있는 영상(연결된 것)을 먼저, 그다음 AI 요약 */}
                 {t.compilation && isLaugh ? (
                   <div className="-mx-1.5"><CompLives id={t.id} logs={logs} ranges={data?.ranges} onPick={(id, title) => switchTo(id, title)} onSeek={(s) => seek(s)} /></div>
                 ) : t.extra && <div className="mt-4 -mx-3">{t.extra(close, pickFromList)}</div>}
+                {/* AI 요약·스크립트에서 찾기: AI 요약 바로 위 (있을 때만) */}
+                {!t.embed && (ready || hasScript || compHas) && <div className="mt-4"><CardFind key={`f-${t.id}`} id={t.id} onSeek={(x) => seek(x)} onOpen={(id, title, x) => switchTo(id, title, x)} /></div>}
                 {(showSummary || hasScript) && <div data-tour="card-summary" data-open={open ? '1' : '0'} className="mt-4 rounded-2xl border border-purple-100 dark:border-purple-900/50 bg-purple-50/40 dark:bg-purple-950/20">
                   <div className="flex items-center gap-2 px-4 py-3">
                     {showSummary && hasScript ? (
@@ -499,7 +505,7 @@ export function AiCardExpandHost({ logs }: { logs?: Record<string, any> } = {}) 
                               <Skeleton className="mt-3 h-16 w-full rounded-2xl" />
                             </div>
                           ) : ready ? (
-                            <SummaryBody d={data} date={findVideo(t.id, logs)?.log?.date} gameItems={findVideo(t.id, logs)?.log?.games} spoil={spoil} onSeek={(s) => seek(s)} onSearch={(q) => { close(); goSearch(q); }} />
+                            <SummaryBody d={data} date={findVideo(t.id, logs)?.log?.date} skipGames={cardGames.map((g: any) => g.name)} gameItems={findVideo(t.id, logs)?.log?.games} spoil={spoil} onSeek={(s) => seek(s)} onSearch={(q) => { close(); goSearch(q); }} />
                           ) : compHas ? (
                             <CompilationSummary data={data} spoil={spoil} onSeek={(s, id) => seek(s, id)} onSearch={(q) => { close(); goSearch(q); }} />
                           ) : null}

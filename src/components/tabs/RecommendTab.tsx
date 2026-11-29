@@ -2391,7 +2391,8 @@ export function RecommendTab({
         className="space-y-6"
       >
       {/* 재생목록: 다른 탭과 같은 최근 검색 줄을 같은 모양의 카드 안에 (아래 콘텐츠와 겹치지 않게) */}
-      {subTab === 'playlists' && recentSearches.length > 0 && (
+      {/* 검색 홈(칸별 보기)에서도: 필터는 실제로 검색할 때만, 최근 검색은 늘 */}
+      {(subTab === 'playlists' || homeFeed) && recentSearches.length > 0 && (
         <div className="bg-white dark:bg-zinc-900 px-4 py-3 sm:px-5 border border-zinc-200 dark:border-zinc-800 rounded-[24px] shadow-sm" data-no-swipe>
           {recentChips(false)}
         </div>

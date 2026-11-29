@@ -242,7 +242,25 @@ export function useDetailUpdates(id: string | undefined, set: (d: any) => void) 
 }
 const isAdminNow = () => { try { return isAdminUser(auth.currentUser) && adminSessionValid(); } catch { return false; } };
 
-export function SummaryBody(props: { d: any; onSeek: (t: number) => void; onSearch: (q: string) => void; spoil?: boolean; date?: string | null; gameItems?: GameItem[] | null }) {
+/** 게임 이름이 같은지 (괄호·부제·띄어쓰기 차이 무시) */
+const gkey = (x: string) => String(x || '').toLowerCase().replace(/[^0-9a-z가-힣ぁ-ヿ一-鿿]/g, '');
+const sameGame = (a: string, b: string) => { const x = gkey(a), y = gkey(b); return x.length >= 3 && y.length >= 3 && (x === y || x.startsWith(y) || y.startsWith(x) || x.includes(y) || y.includes(x)); };
+/** 카드 확장 '이 방송의 게임' 칸에서 게임 카드 바로 아래: 그 게임의 AI 요약(결과·이야기·소개) + 카테고리 */
+export function GameStoryBits({ d, name, link, spoil, onSearch }: { d: any; name: string; link?: string; spoil?: boolean; onSearch: (q: string) => void }) {
+  if (!d?.found) return null;
+  const g = (d.games || []).find((x: any) => [x.name, x.ko].filter(Boolean).some((n: string) => sameGame(n, name)));
+  const s = (d.gameStories || []).find((x: any) => sameGame(x.name, name) || (g && [g.name, g.ko].filter(Boolean).some((n: string) => sameGame(n, x.name))));
+  if (!g && !s) return null;
+  return (
+    <div className="mt-2 px-1 space-y-1.5">
+      {s?.result && <Spoiler on={spoil}><p className="text-[length:calc(11.5px*var(--fs,1))] font-bold text-emerald-700 dark:text-emerald-400 break-keep">결과 · {pk(s.result)}</p></Spoiler>}
+      {s?.story ? <Spoiler on={spoil}><p className="text-[length:calc(12.5px*var(--fs,1))] text-zinc-700 dark:text-zinc-200 leading-relaxed break-keep">{pk(s.story)}</p></Spoiler> : g?.about ? <p className="text-[length:calc(12.5px*var(--fs,1))] text-zinc-600 dark:text-zinc-300 leading-relaxed break-keep">{pk(g.about)}</p> : null}
+      <GameCats name={name} link={link || ''} onSearch={onSearch} />
+    </div>
+  );
+}
+
+export function SummaryBody(props: { d: any; onSeek: (t: number) => void; onSearch: (q: string) => void; spoil?: boolean; date?: string | null; gameItems?: GameItem[] | null; skipGames?: string[] }) {
   const [editing, setEditing] = useState(false);
   const admin = isAdminNow();
   if (editing) {
@@ -293,7 +311,7 @@ async function seekMention(id: string, k: string, onSeek: (t: number) => void) {
   else toast(sc?.lines?.length ? '스크립트에서 이 얘기를 한 곳을 못 찾았어요' : '스크립트가 아직 없어서 시간을 못 찾았어요', 'info');
 }
 
-function SummaryView({ d, onSeek, onSearch, spoil = false, date, gameItems }: { d: any; onSeek: (t: number) => void; onSearch: (q: string) => void; spoil?: boolean; date?: string | null; gameItems?: GameItem[] | null }) {
+function SummaryView({ d, onSeek, onSearch, spoil = false, date, gameItems, skipGames }: { d: any; onSeek: (t: number) => void; onSearch: (q: string) => void; spoil?: boolean; date?: string | null; gameItems?: GameItem[] | null; skipGames?: string[] }) {
   // 시트(사람이 적은 것)에 있으면 그걸 먼저: 오팬무·오음무·오저무
   const sheet = useSheetExtra(date);
   const pan = sheet?.pan || d.opanmu;
@@ -310,7 +328,10 @@ function SummaryView({ d, onSeek, onSearch, spoil = false, date, gameItems }: { 
   const parts: any[] = d.parts || [];
   const scenes: any[] = d.scenes || [];
   const storyOf = (g: any) => stories.find((s) => [g.name, g.ko].filter(Boolean).some((n: string) => n && (s.name === n || s.name.includes(n) || n.includes(s.name))));
-  const extraStories = stories.filter((s) => !games.some((g) => storyOf(g) === s));
+  // 카드 확장에서는 '이 방송의 게임' 칸에 이미 옮겨 보여 준 게임은 여기서 뺌
+  const skipped = (n: string) => (skipGames || []).some((x) => sameGame(x, n));
+  const extraStories = stories.filter((s) => !games.some((g) => storyOf(g) === s) && !skipped(s.name));
+  for (let i = games.length - 1; i >= 0; i--) if ([games[i].name, games[i].ko].filter(Boolean).some(skipped)) games.splice(i, 1);
   // '오팬남'처럼 줄여 쓴 건 위 오팬무 칸으로 보여 주니 빼기
   const chips = [...new Set([...(d.mood || []), ...(d.keywords || [])].map((x: string) => String(x).trim()).filter((x) => x && !/^오팬.$/.test(x)))].slice(0, 18);
   return (
