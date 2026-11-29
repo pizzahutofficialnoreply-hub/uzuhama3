@@ -3010,6 +3010,14 @@ export function RecommendTab({
       <footer className="border-t border-zinc-200 dark:border-zinc-800 py-6 mt-8 text-center text-zinc-500 dark:text-zinc-500 text-sm">
         <p className="mt-1 text-xs">※ 업로드 최신순은 유튜브에 올린 날, 방송일 최신순은 방송한 날(생방일) 기준이에요. 생방이 확인되지 않은 영상은 유튜브에 올린 날 기준이에요.</p>
         <p className="mt-1 text-xs break-keep px-4">연결된 생방송이나 생방일이 실제와 다를 수 있어요. 틀린 곳을 보시면 영상 카드의 ⋮ › 신고로 정보 수정을 요청해 주세요.</p>
+        {/* 출처 표시 (YouTube API 서비스 브랜딩 규칙) · 비제휴 안내 */}
+        <p className="mt-3 text-xs break-keep px-4">
+          영상·썸네일·제목은 <a href="https://www.youtube.com/" target="_blank" rel="noopener noreferrer" className="font-bold text-zinc-700 dark:text-zinc-300 underline underline-offset-2">YouTube</a>에서 가져와요 (YouTube API 서비스) ·{' '}
+          <a href="https://www.youtube.com/t/terms" target="_blank" rel="noopener noreferrer" className="underline underline-offset-2">YouTube 서비스 약관</a> ·{' '}
+          <a href="https://policies.google.com/privacy" target="_blank" rel="noopener noreferrer" className="underline underline-offset-2">Google 개인정보처리방침</a>
+        </p>
+        <p className="mt-1 text-xs break-keep px-4">방송 기록·생방 연결·게임 정보는 이 사이트가 정리한 것이고, AI 요약은 AI가 영상을 보고 정리한 거예요 (YouTube가 주는 정보가 아니에요).</p>
+        <p className="mt-1 text-xs break-keep px-4">우주하마 방송 예측은 우주하마 본인, 치지직, YouTube·Google과 제휴하지 않은 비공식 팬 프로젝트예요. YouTube는 Google LLC의 상표예요.</p>
       </footer>
     </div>
     </SearchContext.Provider>

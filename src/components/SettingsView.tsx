@@ -1305,6 +1305,9 @@ export function SettingsView({
                     <p>※ 본 데이터는 <b>{firstYear}년 이후</b> 방송 데이터만 포함하며, 실제 방송 일정과 다를 수 있는 통계적 예측치예요.</p>
                     <p>※ 본 사이트는 사용자 설정(테마, 알림 설정 등) 유지를 위해 브라우저 로컬 저장소를 일부 사용해요.</p>
                     <p>※ 치지직 및 유튜브 데이터는 공용 API 및 공식 채널 공개 정보를 바탕으로 정기 수집/분석돼요.</p>
+                    <p>※ 유튜브 영상·썸네일·제목은 <b>YouTube API 서비스</b>로 가져와요. 이용하시면 <a href="https://www.youtube.com/t/terms" target="_blank" rel="noopener noreferrer" className="underline">YouTube 서비스 약관</a>과 <a href="https://policies.google.com/privacy" target="_blank" rel="noopener noreferrer" className="underline">Google 개인정보처리방침</a>이 함께 적용돼요.</p>
+                    <p>※ 유튜브 계정을 연결했다면 <a href="https://myaccount.google.com/permissions" target="_blank" rel="noopener noreferrer" className="underline">Google 계정 › 보안 › 서드 파티 연결</a>에서 언제든 연결을 끊을 수 있어요.</p>
+                    <p className="font-bold text-zinc-800 dark:text-zinc-200">※ 본 서비스는 우주하마 본인, 치지직(CHZZK), YouTube·Google과 어떠한 제휴 관계도 없는 비공식·비영리 팬 프로젝트예요. YouTube는 Google LLC의 상표예요.</p>
                     <p>※ <b>AI 영상 요약 · AI 검색 · 패치노트 요약</b>은 Google Gemini가 영상과 글을 보고 정리한 내용이에요.</p>
                     <p className="font-bold text-zinc-800 dark:text-zinc-200">※ AI는 실수할 수 있어요. 중요한 내용은 영상에서 직접 확인해 주세요.</p>
                     <p>※ 틀린 요약은 ⋮ › 신고 › 'AI 영상 요약이 틀려요'로 알려 주시면 고칠게요. AI 검색은 설정 › 보기·정렬·검색 › 검색 도우미에서 끌 수 있어요.</p>

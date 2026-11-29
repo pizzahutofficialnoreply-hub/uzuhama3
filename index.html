@@ -18,14 +18,21 @@
     <link rel="manifest" href="/manifest.json" />
 
     <!-- 베타 사이트(vercel.app · uzuhama-beta): 앱 이름 '(Beta)' · 아이콘에 Beta 띠 -->
-    <script>(function(){try{var h=location.hostname,q=new URLSearchParams(location.search).get('channel');if(q)sessionStorage.setItem('uzuhama_channel',q);var f=q||sessionStorage.getItem('uzuhama_channel');var b=f?f==='beta':(/\.vercel\.app$/.test(h)||h.indexOf('uzuhama-beta')===0);if(!b)return;document.documentElement.classList.add('is-beta');var s=function(sel,a,v){var e=document.querySelector(sel);if(e)e.setAttribute(a,v);};s('link[rel="manifest"]','href','/manifest-beta.json');s('link[rel="apple-touch-icon"]','href','/apple-touch-icon-beta.png?v=1');s('link[rel="icon"]','href','/favicon-beta.png?v=1');s('meta[name="apple-mobile-web-app-title"]','content','우주하마 (Beta)');document.title='우주하마 방송 예측 (Beta)';}catch(e){}})();</script>
+    <script>(function(){try{var h=location.hostname,q=new URLSearchParams(location.search).get('channel');if(q)sessionStorage.setItem('uzuhama_channel',q);var f=q||sessionStorage.getItem('uzuhama_channel');var b=f?f==='beta':(/\.vercel\.app$/.test(h)||h.indexOf('uzuhama-beta')===0);if(!b)return;document.documentElement.classList.add('is-beta');var rb=document.querySelector('meta[name="robots"]');if(rb)rb.setAttribute('content','noindex, nofollow');var s=function(sel,a,v){var e=document.querySelector(sel);if(e)e.setAttribute(a,v);};s('link[rel="manifest"]','href','/manifest-beta.json');s('link[rel="apple-touch-icon"]','href','/apple-touch-icon-beta.png?v=1');s('link[rel="icon"]','href','/favicon-beta.png?v=1');s('meta[name="apple-mobile-web-app-title"]','content','우주하마 (Beta)');document.title='우주하마 방송 예측 (Beta)';}catch(e){}})();</script>
     <meta name="theme-color" media="(prefers-color-scheme: light)" content="#f2f4f6" />
     <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#101012" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="apple-mobile-web-app-title" content="우주하마 방송 예측" />
-    <meta name="description" content="우주하마 방송 예측 통계 및 기록" />
+    <meta name="description" content="스트리머 우주하마의 오늘 방송 켜질 확률, 2016년부터의 방송 기록, 게임·영상·쇼츠 찾기, AI 영상 요약을 한곳에서 보는 비공식 팬 사이트예요." />
+    <meta name="keywords" content="우주하마, 우주하마 방송, 우주하마 방송 예측, 우주하마 생방송, 우주하마 방송 기록, 우주하마 유튜브, 우주하마 쇼츠, 치지직 우주하마, 방송 예측" />
+    <meta name="author" content="우주하마 방송 예측 운영진" />
+    <meta name="robots" content="index, follow, max-image-preview:large" />
+    <link rel="canonical" href="https://uzuhama.web.app/" />
+    <meta property="og:locale" content="ko_KR" />
+    <!-- 검색 결과용 사이트 정보 (구글이 읽는 형식) · 비공식 팬 프로젝트 · 영상 정보는 YouTube API 서비스로 가져옴 -->
+    <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"WebSite","@id":"https://uzuhama.web.app/#site","name":"우주하마 방송 예측","alternateName":["우주하마 방송예측","uzuhama"],"url":"https://uzuhama.web.app/","inLanguage":"ko-KR"},{"@type":"WebApplication","name":"우주하마 방송 예측","url":"https://uzuhama.web.app/","applicationCategory":"EntertainmentApplication","operatingSystem":"Web, iOS, Android","inLanguage":"ko-KR","isAccessibleForFree":true,"offers":{"@type":"Offer","price":"0","priceCurrency":"KRW"},"description":"스트리머 우주하마의 방송 켜질 확률 예측, 방송 기록, 영상·쇼츠 찾기, AI 영상 요약을 보는 비공식 팬 사이트. 우주하마 본인, 치지직(CHZZK), YouTube·Google과 제휴하지 않은 비영리 팬 프로젝트이며, 영상 정보는 YouTube API 서비스를 통해 표시합니다.","publisher":{"@type":"Organization","name":"우주하마 방송 예측 운영진"}}]}</script>
     <meta property="og:title" content="우주하마 방송 예측" />
     <meta property="og:description" content="오늘 방송 켜질 확률 · 방송 기록 · 영상 찾기" />
     <meta property="og:type" content="website" />

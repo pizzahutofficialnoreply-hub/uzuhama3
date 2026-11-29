@@ -1,0 +1,7 @@
+# 우주하마 방송 예측 (정식: uzuhama.web.app)
+User-agent: *
+Allow: /
+Disallow: /admin
+Disallow: /selftest
+
+Sitemap: https://uzuhama.web.app/sitemap.xml
