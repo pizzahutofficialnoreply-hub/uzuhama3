@@ -213,7 +213,7 @@ export function AdminPatchesTab() {
   const [draftBusy, setDraftBusy] = useState('');
   const addDraft = async (d: PatchDraft) => {
     setDraftBusy(d.key);
-    try { await addPatchNote({ version: d.version, category: d.category, title: d.title, date: d.date, content: d.content, highlights: d.highlights, author: d.author, ...(d.kind ? { kind: d.kind } : {}) } as any, draftId(d)); }
+    try { await addPatchNote({ version: d.version, category: d.category, title: d.title, date: d.date, content: d.content, highlights: d.highlights, author: d.author, ...(d.kind ? { kind: d.kind } : {}), ...(d.channel ? { channel: d.channel } : {}) } as any, draftId(d)); }
     finally { setDraftBusy(''); }
   };
   const draftsLeft = PATCH_DRAFTS.filter((d) => !draftAdded(d));

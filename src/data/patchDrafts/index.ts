@@ -1,5 +1,6 @@
 import type { PatchCategory } from '../../types';
 import { PATCH_1_2_0 } from './v1.2.0';
+import { PATCH_1_3_0 } from './v1.3.0';
 import { DEVLOGS } from './devlogs';
 
 /**
@@ -17,6 +18,8 @@ export type PatchDraft = {
   content: string;
   highlights: string[];
   kind?: string;
+  /** 보이는 곳 (없으면 둘 다) */
+  channel?: 'beta' | 'main' | 'both';
 };
 
-export const PATCH_DRAFTS: PatchDraft[] = [PATCH_1_2_0, ...DEVLOGS];
+export const PATCH_DRAFTS: PatchDraft[] = [PATCH_1_3_0, PATCH_1_2_0, ...DEVLOGS];

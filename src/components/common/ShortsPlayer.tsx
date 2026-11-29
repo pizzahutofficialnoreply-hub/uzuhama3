@@ -10,7 +10,8 @@ import { shortsShareText } from './shortsShare';
 import { ShareBoxArrowIcon } from './ShareIcon';
 import { hideVideo, unhideVideo, useHidden, HIDE_DELAY } from '../../utils/hiddenVideos';
 import { toast } from '../../utils/ui';
-import { motion, AnimatePresence } from 'motion/react';
+import { motion, AnimatePresence, useMotionValue, useTransform } from 'motion/react';
+import { useSheetPull } from '../../hooks/useSheetPull';
 import { CompilationDetail } from './LazyCompilationDetail';
 import { extractYoutubeId } from '../../utils/urlUtils';
 import { cleanShortsTitle } from '../../utils/videoSearch';
@@ -88,6 +89,17 @@ export function ShortsPlayer({ items, startIndex, onClose, allLogs, autoNext = f
   const [sheetFull, setSheetFull] = useState(false); // 자세히 보기 판: 처음엔 반쯤, 위로 끌면 크게
   const [infoOpen, setInfoOpen] = useState(false); // 제목을 눌렀을 때: 이 쇼츠 정보 판
   const [infoFull, setInfoFull] = useState(false);
+  // 판 안쪽 어디를 잡아도 맨 위에서는 아래로 끌어 내림 (손잡이뿐 아니라)
+  const sheetBody = useRef<HTMLDivElement>(null);
+  const infoBody = useRef<HTMLDivElement>(null);
+  const sheetPullY = useMotionValue(0);
+  const infoPullY = useMotionValue(0);
+  const sheetPullT = useTransform(sheetPullY, (v) => `0 ${v}px`);
+  const infoPullT = useTransform(infoPullY, (v) => `0 ${v}px`);
+  const onSheetPull = useCallback(() => { setSheetFull((f) => { if (!f) setSheetOpen(false); return false; }); }, []);
+  const onInfoPull = useCallback(() => { setInfoFull((f) => { if (!f) setInfoOpen(false); return false; }); }, []);
+  useSheetPull(sheetBody, sheetPullY, onSheetPull, sheetOpen);
+  useSheetPull(infoBody, infoPullY, onInfoPull, infoOpen);
   // 다음 쇼츠로 넘어가는 동안은 플레이어를 숨기고 썸네일을 보여 줌 (이전 영상이 잠깐 보이지 않게)
   const [switching, setSwitching] = useState(true);
   const pausedRef = useRef(false);
@@ -487,7 +499,7 @@ export function ShortsPlayer({ items, startIndex, onClose, allLogs, autoNext = f
               role="dialog"
               aria-label="몰아보기 연결 생방송"
               className="absolute inset-x-0 bottom-0 z-30 mx-auto w-full max-w-[min(100vw,calc(100dvh*9/16))] flex flex-col transition-[height] duration-300 rounded-t-[28px] bg-white/95 dark:bg-zinc-950/95 text-zinc-900 dark:text-white backdrop-blur-xl border-t border-zinc-200/70 dark:border-white/10 pb-[env(safe-area-inset-bottom)]"
-              style={{ height: sheetFull ? '92dvh' : '55dvh' }}
+              style={{ height: sheetFull ? '92dvh' : '55dvh', translate: sheetPullT }}
               initial={{ y: '100%' }}
               animate={{ y: 0 }}
               exit={{ y: '100%' }}
@@ -505,7 +517,7 @@ export function ShortsPlayer({ items, startIndex, onClose, allLogs, autoNext = f
                 <p className="text-sm font-bold line-clamp-1">{cur.title || '몰아보기'}</p>
                 <button type="button" onClick={() => setSheetOpen(false)} className="w-8 h-8 rounded-full bg-zinc-100 dark:bg-white/10 flex items-center justify-center cursor-pointer shrink-0" aria-label="닫기"><X className="w-4 h-4" /></button>
               </div>
-              <div className="flex-1 min-h-0 overflow-y-auto pb-3" onPointerDownCapture={(e) => e.stopPropagation()} onScroll={(e) => { if ((e.currentTarget as HTMLDivElement).scrollTop > 40 && !sheetFull) setSheetFull(true); }}>
+              <div ref={sheetBody} className="flex-1 min-h-0 overflow-y-auto overscroll-contain pb-3" onPointerDownCapture={(e) => e.stopPropagation()} onScroll={(e) => { if ((e.currentTarget as HTMLDivElement).scrollTop > 40 && !sheetFull) setSheetFull(true); }}>
                 {cur.compilationVideo ? (
                   // 사이트의 몰아보기 펼치기와 같은 목록 (위쪽 큰 영상 부분만 뺌)
                   <CompilationDetail video={cur.compilationVideo} allLogs={allLogs} onClose={() => setSheetOpen(false)} listOnly />
@@ -538,7 +550,7 @@ export function ShortsPlayer({ items, startIndex, onClose, allLogs, autoNext = f
             <motion.div key="info"
               role="dialog" aria-label="쇼츠 정보"
               className="absolute inset-x-0 bottom-0 z-30 mx-auto w-full max-w-[min(100vw,calc(100dvh*9/16))] flex flex-col transition-[height] duration-300 rounded-t-[28px] bg-white dark:bg-zinc-950 text-zinc-900 dark:text-white pb-[env(safe-area-inset-bottom)]"
-              style={{ height: infoFull ? '92dvh' : '55dvh' }}
+              style={{ height: infoFull ? '92dvh' : '55dvh', translate: infoPullT }}
               initial={{ y: '100%' }} animate={{ y: 0 }} exit={{ y: '100%' }} transition={{ type: 'spring', stiffness: 380, damping: 38 }}
               drag="y" dragConstraints={{ top: 0, bottom: 0 }} dragElastic={{ top: 0.15, bottom: 0.6 }}
               onDragEnd={(_, info) => {
@@ -547,7 +559,7 @@ export function ShortsPlayer({ items, startIndex, onClose, allLogs, autoNext = f
               }}
             >
               <div className="pt-2.5 pb-1 flex justify-center shrink-0"><span className="w-10 h-1.5 rounded-full bg-zinc-300 dark:bg-zinc-700" /></div>
-              <div className="flex-1 min-h-0 overflow-y-auto px-4 pb-6" onPointerDownCapture={(e) => e.stopPropagation()} onScroll={(e) => { if ((e.currentTarget as HTMLDivElement).scrollTop > 40 && !infoFull) setInfoFull(true); }}>
+              <div ref={infoBody} className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-4 pb-6" onPointerDownCapture={(e) => e.stopPropagation()} onScroll={(e) => { if ((e.currentTarget as HTMLDivElement).scrollTop > 40 && !infoFull) setInfoFull(true); }}>
                 <ShortsInfo id={idOf(index)} title={cleanShortsTitle(cur.title) || '유튜브 쇼츠'} logs={allLogs || appLogs}
                   onPick={(id, title) => { setInfoOpen(false); openVideo(`https://www.youtube.com/watch?v=${id}`, title, ''); }}
                   onSeek={(t) => { setInfoOpen(false); command('seekTo', [t, true]); command('playVideo'); setPaused(false); }} />

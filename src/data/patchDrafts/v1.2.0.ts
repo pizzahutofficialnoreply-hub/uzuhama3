@@ -1,7 +1,7 @@
 import type { PatchDraft } from './index';
 
 /** v1.2.0 패치노트 (2026/11/03 ~ 11/18 배포분) */
-const FOOTER = `---
+export const FOOTER = `---
 
 ### 안내
 

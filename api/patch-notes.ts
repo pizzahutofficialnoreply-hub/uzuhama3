@@ -38,6 +38,7 @@ type Note = {
   updatedAt?: string;
   /** 자동 패치(사이트 수정 모음)로 만든 글 */
   auto?: boolean;
+  createdAt?: string;
   /** 보이는 곳: beta(베타 링크만) · main(메인만) · both — 없으면 자동 글은 beta, 나머지는 both */
   channel?: 'beta' | 'main' | 'both';
 };
@@ -435,6 +436,9 @@ async function maybeHotfix(db: any, notes: Note[]) {
   const msgs = fresh
     .map((c) => ({ subject: String(c.commit?.message || '').split('\n')[0].trim(), at: Date.parse(c.commit?.author?.date || c.commit?.committer?.date || '') }))
     .filter((c) => c.subject && !/^(tmp|임시|wip|merge)\b|임시 확인|임시 점검|^Merge |\[노트 제외\]|그림판 스타일|화면 스타일 '그림판'/i.test(c.subject));
+  // 관리자가 직접 낸 버전 글(1.3.0 등, 메인만 낸 급한 수정은 빼고)보다 앞선 수정은 그 글에 이미 들어 있음 → 자동 패치로 또 쓰지 않음
+  const releasedAt = Math.max(0, ...notes.filter((n) => !n.auto && n.category !== 'dev' && n.channel !== 'main' && n.source === 'firestore' && n.createdAt).map((n) => Date.parse(n.createdAt!) || 0));
+  if (releasedAt) for (let i = msgs.length - 1; i >= 0; i--) if ((msgs[i].at || 0) <= releasedAt) msgs.splice(i, 1);
   if (!msgs.length) { if (idx !== 0) await ref.set({ autoHotfix: { ...st, lastSha: head } }, { merge: true }); return; }
   const newest = Math.max(...msgs.map((m) => m.at || 0));
   if (Date.now() - newest < 20 * 60000) return; // 아직 수정 중일 수 있음
@@ -618,6 +622,7 @@ export default async function handler(req: any, res: any) {
         ...(x.channel ? { channel: x.channel } : {}),
         source: 'firestore',
         updatedAt: toIso(x.updatedAt) || toIso(x.createdAt),
+        ...(x.createdAt ? { createdAt: toIso(x.createdAt) } : {}),
       };
     });
 

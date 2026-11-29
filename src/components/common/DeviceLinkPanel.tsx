@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import QRCode from 'qrcode';
 import { Check, Copy, Loader2, RefreshCw, Unlink, Smartphone, Monitor, Tablet } from 'lucide-react';
 import { createPairCode, joinWithCode, syncNow, unlinkAll, unlinkThisDevice, useDeviceLink, useLinkedDevices, thisDeviceId } from '../../utils/deviceSync';
-import { confirmSheet } from '../../utils/ui';
+import { confirmSheet, toast } from '../../utils/ui';
 import { deviceInfo } from '../../utils/diagnose';
 
 /**
@@ -37,6 +37,30 @@ export function DeviceLinkPanel() {
 
   useEffect(() => { if (!pair) return; const t = window.setInterval(() => setNow(Date.now()), 1000); return () => window.clearInterval(t); }, [pair]);
   const left = pair ? Math.max(0, Math.ceil((pair.exp - now) / 1000)) : 0;
+  // 코드를 띄운 기기: 다른 기기가 코드를 넣으면 바로 알 수 있게, 코드를 보여 주는 동안만 5초마다 맞춰 봄 (최대 2분 · DB 읽기 24번까지)
+  //  예전엔 다음 자동 맞추기(최대 90초)까지 이 기기엔 아무 변화가 없어서 '입력한 기기만 연결됨'처럼 보였음
+  const before = React.useRef(0);
+  useEffect(() => {
+    if (!pair) return;
+    before.current = synced.filter((d) => d.id !== meId).length;
+    let n = 0;
+    const t = window.setInterval(async () => {
+      if (++n > 24 || Date.now() > pair.exp) { window.clearInterval(t); return; }
+      if (document.hidden) return;
+      await syncNow();
+    }, 5000);
+    return () => window.clearInterval(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pair]);
+  useEffect(() => {
+    if (!pair) return;
+    const others = synced.filter((d) => d.id !== meId);
+    if (others.length > before.current) {
+      const nd = others[others.length - 1];
+      setPair(null);
+      toast(`${shortName(nd?.name || '다른 기기')}와(과) 연결했어요`, 'success');
+    }
+  }, [synced, pair, meId]);
 
   const run = async (fn: () => Promise<any>) => { setBusy(true); setErr(''); try { await fn(); } catch (e: any) { setErr(String(e?.message || e)); } finally { setBusy(false); } };
   const makeCode = () => run(async () => {
