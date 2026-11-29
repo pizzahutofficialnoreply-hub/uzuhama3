@@ -36,7 +36,7 @@ export function ShakeSheet({ open, onClose, onReport }: { open: boolean; onClose
               <button type="button" role="switch" aria-checked={on} onClick={() => { tap(); setPref('labShake', !on); }} className="w-full flex items-center justify-between gap-3 text-left cursor-pointer">
                 <span className="min-w-0">
                   <span className="block text-[length:calc(15px*var(--fs,1))] font-semibold">흔들어서 문제 알리기</span>
-                  <span className="block text-[length:calc(12px*var(--fs,1))] text-zinc-500">끄면 흔들어도 이 창이 안 떠요 · 설정 › 실험실에서 다시 켤 수 있어요</span>
+                  <span className="block text-[length:calc(12px*var(--fs,1))] text-zinc-500">끄면 흔들어도 이 창이 안 떠요</span>
                 </span>
                 <span className={cn('relative shrink-0 w-12 h-7 rounded-full transition-colors', on ? 'bg-purple-600' : 'bg-zinc-300 dark:bg-zinc-700')}>
                   <span className={cn('absolute top-0.5 w-6 h-6 rounded-full bg-white shadow transition-all', on ? 'left-[22px]' : 'left-0.5')} />

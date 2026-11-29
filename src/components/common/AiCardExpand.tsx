@@ -49,6 +49,7 @@ export function openAiCard(id: string, title: string, el: Element | null, sub?: 
   const r = el?.getBoundingClientRect();
   const from = r ? { top: r.top, left: r.left, width: r.width, height: r.height } : { top: window.innerHeight / 2 - 100, left: 16, width: window.innerWidth - 32, height: 200 };
   window.dispatchEvent(new CustomEvent(AI_CARD_EVENT, { detail: { id, title, sub, from, src: el as HTMLElement | null, ...opts } satisfies Target }));
+  if (opts.revealOnClose) window.dispatchEvent(new Event('uzuhama-prewarm-search'));
 }
 
 const SPOIL_KEY = 'uzuhama_ai_card_spoil';

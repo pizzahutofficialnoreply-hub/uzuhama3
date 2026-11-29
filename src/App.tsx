@@ -95,6 +95,7 @@ import { FluidBackdrop } from './components/common/FluidBackdrop';
 import { wideAt } from './utils/layoutSize';
 import { setGameCategories } from './utils/gameCategory';
 import { initBgm } from './utils/bgm';
+import { BgmAsk } from './components/common/BgmAsk';
 import { startShake } from './utils/shake';
 import { isBetaSite } from './utils/channel';
 import { BetaWelcome, betaWelcomeSeen } from './components/BetaWelcome';
@@ -492,6 +493,15 @@ function MainApp() {
   useEffect(() => {
     if (!mountedTabsState.has(activeTab)) setMountedTabs((prev) => new Set([...prev, activeTab]));
   }, [activeTab, mountedTabsState]);
+  // 요약 탭 새 영상 카드를 펼치면: 닫을 때 갈 검색 탭을 미리 (숨긴 채) 그려 둠 → 닫을 때 바로 그 자리로 줄어듦
+  useEffect(() => {
+    const on = () => {
+      const ric = (window as any).requestIdleCallback || ((f: () => void) => window.setTimeout(f, 300));
+      window.setTimeout(() => ric(() => setMountedTabs((prev) => (prev.has('recommend') ? prev : new Set([...prev, 'recommend'])))), 700);
+    };
+    window.addEventListener('uzuhama-prewarm-search', on);
+    return () => window.removeEventListener('uzuhama-prewarm-search', on);
+  }, []);
   // 첫 화면이 다 뜬 뒤 한가할 때 다른 탭 코드를 미리 받아 둠 (데이터는 이미 있으니 Firestore 읽기는 그대로)
   useEffect(() => {
     const idle = (cb: () => void) => ((window as any).requestIdleCallback ? (window as any).requestIdleCallback(cb, { timeout: 4000 }) : setTimeout(cb, 2500));
@@ -1494,6 +1504,7 @@ function MainApp() {
           <AfterInstallPrompt onOpen={(k) => setSetupGuide({ kind: k })} />
         </Suspense>
       )}
+      <BgmAsk />
       {/* 처음 시작 화면: 아직 안 본(또는 관리자가 버전을 올린) 경우에만 불러옴 */}
       {betaWelcome && <BetaWelcome onDone={() => setBetaWelcome(false)} onExplore={() => navigate('/patch')} />}
       {!betaWelcome && data.system?.onboardingEnabled !== false && onboardingSeenVersion() < (Number(data.system?.onboardingVersion) || 1) && (

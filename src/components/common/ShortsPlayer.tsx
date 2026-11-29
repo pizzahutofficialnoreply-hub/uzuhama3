@@ -306,9 +306,9 @@ export function ShortsPlayer({ items, startIndex, onClose, allLogs, autoNext = f
     touchRef.current = { y: t.clientY, x: t.clientX, t: Date.now(), moved: false };
     setAnimating(false);
     if (longRef.current) window.clearTimeout(longRef.current);
-    // 가장자리(양옆 22%)를 꾹 → 2배속 / 가운데를 꾹 → 메뉴
+    // 가장자리(양옆 32%)를 꾹 → 2배속 / 가운데를 꾹 → 메뉴
     const r = stageRef.current?.getBoundingClientRect();
-    const edge = !!r && (t.clientX - r.left < r.width * 0.22 || r.right - t.clientX < r.width * 0.22);
+    const edge = !!r && (t.clientX - r.left < r.width * 0.32 || r.right - t.clientX < r.width * 0.32);
     longRef.current = window.setTimeout(() => {
       const st = touchRef.current;
       if (!st || st.moved) return;

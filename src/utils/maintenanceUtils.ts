@@ -402,8 +402,11 @@ export function effectiveMaintenanceSystem(system: SystemConfig | undefined, now
   const manualStart = parseDateSafe(system.maintenanceStart);
   // 직접 넣은 일정이 아직 살아 있으면(안 끝났거나 오늘 끝남) 그대로
   if ((manualStart || manualEnd) && (!manualEnd || nowMs < getKSTNextDayMidnight(system.maintenanceEnd!))) return system;
-  if (system.maintenance) return system;
+  // '점검 중' 스위치가 켜진 채 남아 있어도, 직접 넣은 일정이 이미 끝났으면(끝난 날 밤 12시 지남) 지난 일 → 정기 점검으로
+  //  (예전엔 이 스위치 때문에 11/21 일정에 멈춰서 그다음 토요일 정기 점검·자동 점검이 안 돌았음)
+  const staleManual = Boolean(manualEnd && nowMs >= getKSTNextDayMidnight(system.maintenanceEnd!));
+  if (system.maintenance && !staleManual) return system;
   const w = recurringMaintenanceWindow(system.recurringMaintenance as any, nowMs);
-  if (!w) return system;
-  return { ...system, maintenanceStart: w.start, maintenanceEnd: w.end };
+  if (!w) return staleManual ? { ...system, maintenance: false } : system;
+  return { ...system, maintenance: false, maintenanceStart: w.start, maintenanceEnd: w.end };
 }

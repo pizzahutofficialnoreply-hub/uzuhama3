@@ -780,7 +780,7 @@ export function Tutorial({ enabled, activeTab, onTabChange, onCloseSettings, aut
   return (
     <div
       ref={rootRef}
-      className="fixed inset-0 z-[400] select-none pointer-events-none"
+      data-tutorial-root className="fixed inset-0 z-[400] select-none pointer-events-none"
       role="dialog"
       aria-modal="true"
       aria-label="사이트 둘러보기"

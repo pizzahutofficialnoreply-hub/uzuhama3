@@ -22,7 +22,15 @@ interface SummaryTabProps {
   onOpenVideo?: (videoId: string | null) => void;
 }
 
-export function SummaryTab({ data, fetchLogs, isActive = true, onOpenDate, onOpenStats, onOpenVideo }: SummaryTabProps) {
+export function SummaryTab({ data, fetchLogs, isActive: tabActive = true, onOpenDate, onOpenStats, onOpenVideo }: SummaryTabProps) {
+  // 그래프는 탭 화면이 먼저 뜬 다음 프레임에 그림 (탭을 누른 순간 그래프를 새로 만드느라 전환이 멈칫하던 것)
+  const [isActive, setChartsOn] = useState(false);
+  useEffect(() => {
+    if (!tabActive) { setChartsOn(false); return; }
+    let r2 = 0;
+    const r1 = requestAnimationFrame(() => { r2 = requestAnimationFrame(() => setChartsOn(true)); });
+    return () => { cancelAnimationFrame(r1); cancelAnimationFrame(r2); };
+  }, [tabActive]);
   // 가장 최근 연도의 데이터만 표시
   const latestYear = useMemo(() => {
     const dates = Object.values(data.logs || {}).map(l => l.date).filter(Boolean).sort();

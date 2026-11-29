@@ -10,8 +10,8 @@ const KEY = 'uzuhama_bgm';
 const POS_KEY = 'uzuhama_bgm_pos2'; // 파일이 바뀌어 위치를 새로
 // v2: 원곡 mp3(320kbps) 8곡을 곡마다 음량 맞추고 1.5초 간격으로 이어 붙임 (예전 녹음본 대신)
 const SRC = '/sound/bgm-v2.m4a';
-type Pref = { on: boolean; vol: number; bg: boolean };
-const DEF: Pref = { on: true, vol: 0.5, bg: false };
+type Pref = { on: boolean; vol: number; bg: boolean; /** 묻지 않고 틀기 ('BGM 틀까요?'에서 '다음에도 틀기') */ auto: boolean };
+const DEF: Pref = { on: true, vol: 0.5, bg: false, auto: false };
 
 /** 곡 순서 (파일 안에서 시작하는 초 · 곡 사이 1.5초 쉼) */
 export const BGM_TRACKS: { at: number; title: string; artist: string }[] = [
@@ -33,7 +33,7 @@ export function trackAt(sec: number) {
 export function getBgm(): Pref {
   try {
     const v = JSON.parse(localStorage.getItem(KEY) || 'null');
-    if (v && typeof v === 'object') return { on: v.on !== false, vol: Math.min(1, Math.max(0, Number(v.vol ?? DEF.vol))), bg: !!v.bg };
+    if (v && typeof v === 'object') return { on: v.on !== false, vol: Math.min(1, Math.max(0, Number(v.vol ?? DEF.vol))), bg: !!v.bg, auto: !!v.auto };
   } catch { /* */ }
   return { ...DEF };
 }
@@ -42,6 +42,21 @@ const listeners = new Set<(s: State) => void>();
 export function onBgm(fn: (s: State) => void) { listeners.add(fn); return () => { listeners.delete(fn); }; }
 /** 잠금화면·다이나믹 아일랜드에서 멈춤: 이번에만 멈춤 (설정은 켜 둔 채 → 앱을 다시 열면 다시 나옴) */
 let sessionPaused = false;
+/** 이번에 틀어도 된다고 했는지 ('BGM 틀까요?'에서 틀기 · 설정에서 직접 켬) */
+let allowed = false;
+let answered = false;
+/** 'BGM 틀까요?'를 물어야 하는지: 배경음은 켜져 있는데 '다음에도 틀기'를 안 골랐고, 이번에 아직 안 물음 */
+export const bgmNeedsAsk = () => { const p = getBgm(); return p.on && !p.auto && !answered && !allowed; };
+/** 'BGM 틀까요?' 답: 틀기(누른 그 순간 재생 — 아이폰도 소리 허락) · remember = 다음에도 묻지 않고 틀기 */
+export function answerBgm(yes: boolean, remember: boolean) {
+  answered = true;
+  if (!yes) { emit(); return; }
+  allowed = true;
+  if (remember) { try { localStorage.setItem(KEY, JSON.stringify({ ...getBgm(), auto: true })); } catch { /* */ } }
+  bgmReady = true;
+  play(); emit();
+}
+let bgmReady = false;
 export function bgmState(): State { const p = getBgm(); return { ...p, on: p.on && !sessionPaused, playing: !!el && !el.paused, track: trackAt(el ? el.currentTime : savedPos()) }; }
 const emit = () => { const s = bgmState(); listeners.forEach((fn) => fn(s)); };
 
@@ -109,7 +124,7 @@ function applyVol() {
 }
 function play() {
   const p = getBgm();
-  if (!p.on || sessionPaused || videoOpen || (document.hidden && !p.bg)) return;
+  if (!p.on || !(p.auto || allowed) || sessionPaused || videoOpen || (document.hidden && !p.bg)) return;
   const a = ensureEl();
   try { ac?.resume(); } catch { /* */ }
   // 인트로(채널 인트로 노래)가 도는 중이면 겹치지 않게: 재생 허락만 받아 두고(바로 멈춤) 인트로가 끝나면 시작
@@ -163,6 +178,7 @@ export function skip(dir: 1 | -1) {
 export function setBgm(patch: Partial<Pref>) {
   const next = { ...getBgm(), ...patch };
   if (patch.on !== undefined) sessionPaused = false; // 사이트 안에서 켜고 끄면 그게 설정
+  if (patch.on === true) { allowed = true; answered = true; } // 직접 켰으면 이번엔 묻지 않음
   try { localStorage.setItem(KEY, JSON.stringify(next)); } catch { /* */ }
   if (patch.bg !== undefined && el) { const was = !el.paused; ensureEl(); if (was) play(); }
   applyVol();
@@ -189,7 +205,7 @@ export function initBgm() {
     if (!getBgm().on || sessionPaused || (started && !el?.paused) || videoOpen) return;
     // 준비 전(앱 켠 직후)에는 아무것도 안 함: 예전엔 첫 터치에 소리 장치를 만들고 큰 음악 파일을 받기 시작해서
     //  소개 화면 등의 버튼 반응·로딩이 늦어졌음 → 준비된 뒤 처음 누를 때 시작
-    if (ready) play();
+    if (ready || bgmReady) play();
   };
   ['click', 'touchend', 'keydown'].forEach((ev) => window.addEventListener(ev, kick, { capture: true, passive: true }));
   whenReady(() => { ready = true; if (getBgm().on) play(); });

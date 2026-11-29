@@ -33,6 +33,7 @@ import { exportToDeviceCalendar, exportMultipleToDeviceCalendar, getGoogleCalend
 import { triggerHaptic } from '../../utils/haptics';
 import { CalendarSubscribeModal } from '../CalendarSubscribeModal';
 import { openAiCard } from '../common/AiCardExpand';
+import { openVideoCard } from '../common/openVideoCard';
 import { SelectiveCalendarModal } from '../modals/SelectiveCalendarModal';
 import { GameTitle } from '../common/GameTitle';
 import { GlassPlayButton } from '../common/MediaIcons';
@@ -682,12 +683,11 @@ export function CalendarTab({ data, selectedDateStr, onClearSelectedDate, isActi
   const startDate = startOfWeek(monthStart);
   const endDate = endOfWeek(monthEnd);
 
-  const logsArray = Object.values(data.logs);
+  // 기록 목록·날짜 표는 기록이 바뀔 때만 다시 (예전엔 탭을 오갈 때마다 달력 칸마다 전체 기록을 훑었음)
+  const logsArray = useMemo(() => Object.values(data.logs), [data.logs]);
+  const logByDate = useMemo(() => { const m = new Map<string, (typeof logsArray)[number]>(); for (const l of logsArray) if (l?.date && !m.has(l.date)) m.set(l.date, l); return m; }, [logsArray]);
 
-  const getLogForDate = (date: Date) => {
-    const formattedStr = format(date, 'yyyy-MM-dd');
-    return logsArray.find(log => log.date === formattedStr);
-  };
+  const getLogForDate = (date: Date) => logByDate.get(format(date, 'yyyy-MM-dd'));
 
   const formatTimeRange = (time: string, endTime?: string, durationHours?: number) => {
     if (!time) return '';
@@ -1425,7 +1425,7 @@ export function CalendarTab({ data, selectedDateStr, onClearSelectedDate, isActi
                             ) : ytId ? (
                               <div
                                 onClick={(e) => {
-                                  if (!isVertical) { openAiCard(ytId, title, e.currentTarget); return; }
+                                  if (!isVertical) { openVideoCard(ytId, title, e.currentTarget); return; }
                                   const list = validShorts.filter((x: any) => x?.url).map((x: any) => ({ url: x.url, title: x.title }));
                                   setShortsAt({ items: list.length ? list : [{ url: video.url || '', title }], i: Math.max(0, list.findIndex((x) => x.url === video.url)) });
                                 }}
@@ -2023,7 +2023,7 @@ export function CalendarTab({ data, selectedDateStr, onClearSelectedDate, isActi
                                 {ytId ? (
                                   <button
                                     type="button"
-                                    onClick={(e) => { const id = extractYoutubeId(v.url); if (id) openAiCard(id, v.title || '유튜브 편집본', e.currentTarget); }}
+                                    onClick={(e) => { const id = extractYoutubeId(v.url); if (id) openVideoCard(id, v.title || '유튜브 편집본', e.currentTarget); }}
                                     className="inline-flex items-center gap-1.5 text-left text-red-600 dark:text-red-400 font-semibold hover:underline cursor-pointer group/btn"
                                     title="브라우저에서 바로 재생"
                                   >

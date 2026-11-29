@@ -18,6 +18,8 @@ import { motion, AnimatePresence } from 'motion/react';
 import { RecommendPrefsPanel } from './settings/RecommendPrefsPanel';
 import { usePushNotification, PushSettings } from '../hooks/usePushNotification';
 import { SystemConfig } from '../types';
+import { BetaJoinSheet, MAIN_URL } from './BetaJoinSheet';
+import { isBetaSite } from '../utils/channel';
 import { RemuteSheet } from './common/HourWheel';
 import { markAiCacheStale } from '../utils/aiCache';
 import { BgmControl } from './common/BgmControl';
@@ -91,7 +93,7 @@ export function SettingsView({
   const isAdmin = isAdminUser(user);
   const [showAdminVerifyModal, setShowAdminVerifyModal] = useState(false);
   const deviceLinked = Boolean(useDeviceLink());
-  const [activeSection, setActiveSection] = useState<'notification' | 'viewPrefs' | 'recommend' | 'theme' | 'sound' | 'share' | 'devices' | 'deviceInfo' | 'labs' | 'channels' | 'disclaimer' | 'preface' | 'fontLicense' | null>(() => initialSection || null);
+  const [activeSection, setActiveSection] = useState<'notification' | 'viewPrefs' | 'recommend' | 'theme' | 'sound' | 'share' | 'devices' | 'deviceInfo' | 'channels' | 'disclaimer' | 'preface' | 'fontLicense' | null>(() => initialSection || null);
   // 긴 항목을 접었을 때(다른 항목을 열어서 닫힌 경우 포함): 다음 항목(또는 연 항목)이 화면 가운데 살짝 위에 오게 스크롤 (끝까지 가서 더 못 가면 거기까지)
   const prevSectionRef = useRef<string | null>(activeSection);
   useEffect(() => {
@@ -183,6 +185,7 @@ export function SettingsView({
   // 알림 켜짐 = 구독 중 + 그 종류가 켜짐 + 잠깐 꺼 둔 시간이 아님
   const muteLeft = (key: string) => Math.max(0, Number(settings.mute?.[key] || 0) - Date.now());
   const isOn = (key: keyof PushSettings) => Boolean(isSubscribed && (settings[key] ?? true) && !muteLeft(key as string));
+  const [betaJoin, setBetaJoin] = useState(false);
   const [remute, setRemute] = useState<{ key: keyof PushSettings; label: string } | null>(null);
   const PUSH_LABEL: Record<string, string> = { notifyLive: '생방송 시작 알림', notifyAbsence: '휴방 사유 알림', notifyPeakProb: '최고 확률 시간 알림', notifyReports: '신고 처리 알림', notifyNewVideo: '새 영상 알림' };
   const handleTogglePush = async (key: keyof PushSettings) => {
@@ -888,7 +891,7 @@ export function SettingsView({
                       <div className="flex items-center justify-between pt-3.5">
                         <div>
                           <p className="text-sm font-medium text-zinc-800 dark:text-zinc-200 font-hanna font-pro">인트로 소리</p>
-                          <p className="text-xs text-zinc-500 dark:text-zinc-400">채널 인트로 노래와 함께 (아이폰은 실험실에서 따로 켜야 해요)</p>
+                          <p className="text-xs text-zinc-500 dark:text-zinc-400">채널 인트로 노래와 함께 (아이폰은 소리가 막혀 있으면 조용히 나와요)</p>
                         </div>
                         <button
                           type="button"
@@ -1073,42 +1076,28 @@ export function SettingsView({
       </section>
       <section className="space-y-1.5">
         <h3 className="text-xs font-semibold text-zinc-500 dark:text-zinc-400 px-3 tracking-wider">
-          실험실
+          베타 테스트
         </h3>
-        <div className="bg-zinc-50 dark:bg-zinc-900/60 border border-zinc-200/80 dark:border-zinc-800/80 rounded-[24px] overflow-hidden divide-y divide-zinc-200/60 dark:divide-zinc-800/60">
-          {/* 실험실: 아직 다듬는 중인 기능 켜고 끄기 */}
-          <div>
-            <button
-              type="button"
-              onClick={() => setActiveSection(activeSection === 'labs' ? null : 'labs')}
-              data-settings-section="labs"
-              className="w-full flex items-center justify-between p-3.5 sm:p-4 text-left hover:bg-zinc-100/80 dark:hover:bg-zinc-800/50 transition-colors"
-            >
-              <div className="flex items-center gap-3">
-                <FlaskConical className="w-5 h-5 text-zinc-600 dark:text-zinc-300" />
-                <span className="text-sm font-semibold text-zinc-900 dark:text-white">실험실</span>
+        <div className="bg-zinc-50 dark:bg-zinc-900/60 border border-zinc-200/80 dark:border-zinc-800/80 rounded-[24px] overflow-hidden">
+          {/* 정식: 안내를 읽고 베타 링크로 / 베타: 정식 버전으로 돌아가기 */}
+          <button
+            type="button"
+            data-settings-section="beta"
+            onClick={() => { if (isBetaSite()) { try { window.open(MAIN_URL, '_blank', 'noopener'); } catch { location.href = MAIN_URL; } } else setBetaJoin(true); }}
+            className="w-full flex items-center justify-between p-3.5 sm:p-4 text-left hover:bg-zinc-100/80 dark:hover:bg-zinc-800/50 transition-colors"
+          >
+            <div className="flex items-center gap-3 min-w-0">
+              <FlaskConical className="w-5 h-5 text-zinc-600 dark:text-zinc-300 shrink-0" />
+              <div className="min-w-0">
+                <span className="block text-sm font-semibold text-zinc-900 dark:text-white">{isBetaSite() ? '정식 버전으로 가기' : '베타 테스트 참여하기'}</span>
+                <span className="block text-xs text-zinc-500 dark:text-zinc-400 break-keep">{isBetaSite() ? '지금은 베타예요 · uzuhama.web.app 을 열어요' : '새 기능을 먼저 써 보고 의견 보내기'}</span>
               </div>
-              <ChevronRight className={cn("w-4 h-4 text-zinc-400 transition-transform duration-200", activeSection === 'labs' && "rotate-90")} />
-            </button>
-            <AnimatePresence initial={false}>
-              {activeSection === 'labs' && (
-                <motion.div key="settings-accordion-labs" initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} exit={{ opacity: 0, height: 0 }} transition={{ duration: 0.28, ease: [0.32, 0.72, 0, 1] }} className="overflow-hidden">
-                  <div className="px-4 pb-4 pt-2 bg-white/50 dark:bg-black/30 border-t border-zinc-200/50 dark:border-zinc-800/50 space-y-2">
-                    <p className="text-xs text-zinc-500 break-keep">아직 다듬는 중인 기능이에요. 마음에 안 들면 꺼 둘 수 있어요.</p>
-                    <LabToggle k="labAiSummary" title="AI 영상 요약" desc="영상 ⋮ 메뉴와 검색 결과에 AI가 정리한 이야기별 요약·노가리를 보여 줘요. AI는 실수할 수 있어요." />
-                    <LabToggle k="labAiCard" title="카드 펼쳐 요약과 함께 보기" desc="AI 요약이 끝난 영상 카드의 썸네일을 누르면 카드가 커지면서 위에서 바로 재생되고, 제목 아래에 요약이 펼쳐져요. 스포일러는 가릴 수 있어요. (쇼츠·목록 보기 제외)" />
-                    <LabToggle k="labIntroTap" title="아이폰: 화면 눌러 인트로 소리 재생" desc="아이폰은 앱을 켤 때 소리를 막아요. 켜 두면 인트로가 화면을 누를 때까지 기다렸다가, 누르면 채널 인트로 노래와 함께 재생돼요." />
-                    <LabToggle k="labYtSave" title="내 유튜브 재생목록에 바로 저장" desc="준비 중이에요. 만들어지면 저장 창에서 구글 계정으로 내 유튜브 재생목록에 바로 담을 수 있어요. 그전까지는 유튜브를 열어 저장해요. 끄면 저장 창에서 유튜브 칸을 숨겨요." />
-                    <LabToggle k="labShake" title="흔들어서 문제 신고" desc="화면이 멈추거나 이상할 때 휴대폰을 몇 번 세게 흔들면 '뭔가 이상했나요?' 창이 뜨고, 거기서 바로 문제를 알려 줄 수 있어요. 아이폰은 켤 때 움직임 센서 허락을 물어봐요." />
-                    <LabToggle k="labCafeOld" title="과거 영상 생방 연동" desc="2020년 전 영상에 팬카페 정리 글을 보고 이어 붙인 생방송 다시보기·영상·쇼츠도 보여 줘요. 예전 기록이라 날짜나 짝이 조금 틀릴 수 있어요." />
-                  </div>
-                </motion.div>
-              )}
-            </AnimatePresence>
-          </div>
-
+            </div>
+            <ChevronRight className="w-4 h-4 text-zinc-400 shrink-0" />
+          </button>
         </div>
       </section>
+      <BetaJoinSheet open={betaJoin} onClose={() => setBetaJoin(false)} />
 
       {/* 4. 정보 섹션 (기존 푸터 기능 및 채널 링크 완벽 통합) */}
       <section className="space-y-1.5">
@@ -1626,24 +1615,3 @@ function ViewPrefsPanel() {
   );
 }
 
-/** 실험실 켜고 끄기 */
-function LabToggle({ k, title, desc }: { k: 'labAiSummary' | 'labAiCard' | 'labCafeOld' | 'labIntroTap' | 'labYtSave' | 'labShake'; title: string; desc: string }) {
-  const prefs = usePrefs();
-  const on = Boolean(prefs[k]);
-  const flip = async () => {
-    // 흔들기: 아이폰은 켜는 순간(누른 손길) 움직임 센서 허락을 받아야 함
-    if (k === 'labShake' && !on && !(await askMotionPermission())) { uiToast('움직임 센서를 허락해야 쓸 수 있어요', 'info'); return; }
-    setPref(k, !on);
-  };
-  return (
-    <button type="button" role="switch" aria-checked={on} onClick={flip} className="w-full flex items-center justify-between gap-3 p-3 rounded-2xl bg-white dark:bg-zinc-900 border border-zinc-200/80 dark:border-zinc-800 text-left cursor-pointer">
-      <span className="min-w-0">
-        <span className="block text-sm font-semibold text-zinc-900 dark:text-white">{title}</span>
-        <span className="block text-[length:calc(11.5px*var(--fs,1))] text-zinc-500 break-keep">{desc}</span>
-      </span>
-      <span className={cn('relative shrink-0 w-11 h-6 rounded-full transition-colors', on ? 'bg-purple-600' : 'bg-zinc-300 dark:bg-zinc-700')}>
-        <span className={cn('absolute top-0.5 w-5 h-5 rounded-full bg-white shadow transition-all', on ? 'left-[22px]' : 'left-0.5')} />
-      </span>
-    </button>
-  );
-}

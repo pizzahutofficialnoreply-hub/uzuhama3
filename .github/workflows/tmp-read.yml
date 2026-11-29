@@ -1,8 +1,0 @@
-name: tmp-read
-on: workflow_dispatch
-jobs:
-  r:
-    runs-on: ubuntu-latest
-    steps:
-      - run: |
-          curl -s "https://firestore.googleapis.com/v1/projects/uzuhama/databases/(default)/documents/config/system?key=AIzaSyD33dUT30Gn5Vr2OKA_X3sI1HAddVsMZoM&mask.fieldPaths=recurringMaintenance&mask.fieldPaths=maintenance&mask.fieldPaths=maintenanceStart&mask.fieldPaths=maintenanceEnd" | python3 -c "import json,sys; d=json.load(sys.stdin); print(json.dumps(d.get('fields',{}), ensure_ascii=False))"

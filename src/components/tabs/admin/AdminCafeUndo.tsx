@@ -137,7 +137,7 @@ export function AdminCafeUndo({ data, onAddLog, onUpdateLog, onDeleteLog, cafeId
       if (c.kind === 'added-log' && !c.mixed && !next.cafe) { next.cafe = 1; touched = true; }
       if (touched) { await onUpdateLog(next); n++; setMsg(`표시 다는 중… ${n}개 기록`); }
     }
-    setMsg(`표시를 달았어요 (기록 ${n}개). 설정 › 실험실 '과거 영상 생방 연동'을 끄면 2020년 전 것이 안 보여요.`);
+    setMsg(`표시를 달았어요 (기록 ${n}개). (과거 영상 생방 연동은 이제 늘 켜져 있어요)`);
     setBusy('');
   };
 

@@ -844,3 +844,6 @@ html.dark :is(select, input[type="text"], input[type="search"], input[type="date
 
 /* 바텀시트 안 스크롤(시간 휠·목록)이 끝에 닿아도 뒤 화면으로 이어지지 않게 (주소창이 줄었다 늘며 시트가 들리던 것) */
 .sheet-fill, .sheet-fill * { overscroll-behavior: contain; }
+
+/* 갤럭시 등: 그림을 길게 누르면 '이미지 저장' 같은 브라우저 메뉴·끌기가 안 생기게 */
+img, a, [data-lp] { -webkit-user-drag: none; -webkit-touch-callout: none; }

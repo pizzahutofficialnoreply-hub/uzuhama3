@@ -9,7 +9,7 @@ import { useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'reac
 import { format, parseISO, subDays } from 'date-fns';
 import { ko } from 'date-fns/locale';
 import { ChevronRight, ChevronDown, Gamepad2, CalendarDays, Clock, Film } from 'lucide-react';
-import { openAiCard } from '../common/AiCardExpand';
+import { openVideoCard } from '../common/openVideoCard';
 import type { AppData, BroadcastLog } from '../../types';
 import { extractYoutubeId } from '../../utils/urlUtils';
 import { useChannelVideos } from '../../hooks/useChannelVideos';
@@ -70,7 +70,7 @@ export function TossHome({ data, onOpenDate, onOpenStats, onOpenVideo }: {
 }) {
   const logs = useMemo(() => Object.values(data.logs || {}).filter((l) => l?.date && !l.isAbsence).sort((a, b) => (b.date + (b.time || '')).localeCompare(a.date + (a.time || ''))), [data.logs]);
 
-  const recent = logs.slice(0, 3);
+  const recent = logs.slice(0, 8);
 
   // 최근 30일에 방송이 있으면 그 기간, 없으면(긴 휴방) 마지막으로 방송한 해
   const month = useMemo(() => {
@@ -100,23 +100,6 @@ export function TossHome({ data, onOpenDate, onOpenStats, onOpenVideo }: {
     }
     return out.sort((a, b) => b.t.localeCompare(a.t)).slice(0, 8);
   }, [logs, channel]);
-  // 새 영상: 처음 3개 → '더보기'(흐린 끝 + 글자)를 누르면 카드가 늘어나며 8개까지 → 그다음은 '자세히 보기'(검색 탭)
-  const [moreVideos, setMoreVideos] = useState(false);
-  // 높이는 실제 줄 높이로: 접힘 = 3번째 줄 절반까지, 펼침 = 전체 (글자 크기를 바꿔도 맞게)
-  const boxRef = useRef<HTMLDivElement>(null);
-  const [boxH, setBoxH] = useState<number | null>(null);
-  useLayoutEffect(() => {
-    const el = boxRef.current; if (!el) return;
-    const rows = el.children as HTMLCollectionOf<HTMLElement>;
-    const measure = () => {
-      if (rows.length <= 3) { setBoxH(null); return; }
-      setBoxH(moreVideos ? el.scrollHeight : rows[2].offsetTop + rows[2].offsetHeight * 0.55);
-    };
-    measure();
-    const ro = new ResizeObserver(measure); ro.observe(el);
-    return () => ro.disconnect();
-  }, [moreVideos, newVideos.length]);
-
   if (!logs.length) return null;
   const dayText = (d: string) => format(parseISO(d), 'M월 d일 (E)', { locale: ko });
   // 새 영상: 유튜브에 올린 날 (한국 시간 · 모르면 방송일)
@@ -125,15 +108,17 @@ export function TossHome({ data, onOpenDate, onOpenStats, onOpenVideo }: {
   return (
     <div id="summary-home" className="space-y-3 stagger scroll-mt-24">
       <Section title="최근 방송" onMore={() => onOpenDate(recent[0].date)}>
-        {recent.map((l) => {
-          const t = thumbOf(l.vods?.[0]?.url) || thumbOf(l.edited?.[0]?.url);
-          return (
-            <Row key={l.id || l.date} onClick={() => onOpenDate(l.date)}
-              icon={<Thumb src={t} fallback={<Tint tone="purple"><Gamepad2 /></Tint>} />}
-              caption={[dayText(l.date), hoursText(l.durationHours)].filter(Boolean).join(' · ')}
-              value={gamesOf(l) || '방송'} />
-          );
-        })}
+        <FoldList onMore={() => onOpenDate(recent[0].date)}>
+          {recent.map((l) => {
+            const t = thumbOf(l.vods?.[0]?.url) || thumbOf(l.edited?.[0]?.url);
+            return (
+              <Row key={l.id || l.date} onClick={() => onOpenDate(l.date)}
+                icon={<Thumb src={t} fallback={<Tint tone="purple"><Gamepad2 /></Tint>} />}
+                caption={[dayText(l.date), hoursText(l.durationHours)].filter(Boolean).join(' · ')}
+                value={gamesOf(l) || '방송'} />
+            );
+          })}
+        </FoldList>
       </Section>
 
       <Section title={month.label} onMore={() => onOpenStats('trend', month.start, month.end)}>
@@ -144,32 +129,62 @@ export function TossHome({ data, onOpenDate, onOpenStats, onOpenVideo }: {
 
       {newVideos.length > 0 && (
         <Section title="새 영상" onMore={() => onOpenVideo(null)}>
-          <div className="relative">
-            <div ref={boxRef} className="overflow-hidden transition-[height] duration-500 ease-[cubic-bezier(0.2,0.8,0.2,1)]" style={{ height: boxH ?? undefined }}>
-              {newVideos.map((v) => {
-                const id = extractYoutubeId(v.url);
-                return (
-                  <Row key={v.url} lp={id}
-                    onClick={(el) => (id ? openAiCard(id, v.title, el, `${upText(v)} 업로드`, { revealOnClose: true }) : onOpenVideo(null))}
-                    icon={<Thumb src={thumbOf(v.url)} fallback={<Tint tone="zinc"><Film /></Tint>} />}
-                    caption={`${upText(v)} 업로드`} value={v.title} />
-                );
-              })}
-            </div>
-            {/* 접혀 있을 때: 마지막 줄 위로 흐린 덮개 (누를 수 없음 — 누르는 건 아래 버튼) */}
-            {!moreVideos && newVideos.length > 3 && (
-              <div aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 h-12 bg-gradient-to-b from-white/0 to-white dark:from-zinc-900/0 dark:to-zinc-900" />
-            )}
-          </div>
-          {newVideos.length > 3 && (
-            <button type="button" onClick={() => (moreVideos ? onOpenVideo(null) : setMoreVideos(true))}
-              className="press-row w-full py-3 rounded-2xl text-[length:calc(14px*var(--fs,1))] font-bold font-hanna font-pro text-zinc-600 dark:text-zinc-300 flex items-center justify-center gap-1">
-              {moreVideos ? <>자세히 보기<ChevronRight className="w-4 h-4" /></> : <>더보기<ChevronDown className="w-4 h-4" /></>}
-            </button>
-          )}
+          <FoldList onMore={() => onOpenVideo(null)}>
+            {newVideos.map((v) => {
+              const id = extractYoutubeId(v.url);
+              return (
+                <Row key={v.url} lp={id}
+                  onClick={(el) => (id ? openVideoCard(id, v.title, el, `${upText(v)} 업로드`, { revealOnClose: true }) : onOpenVideo(null))}
+                  icon={<Thumb src={thumbOf(v.url)} fallback={<Tint tone="zinc"><Film /></Tint>} />}
+                  caption={`${upText(v)} 업로드`} value={v.title} />
+              );
+            })}
+          </FoldList>
         </Section>
       )}
 
     </div>
+  );
+}
+
+/**
+ * 처음 3개 → '더보기'(흐린 끝 + 글자)를 누르면 카드가 늘어나며 전부 → 그다음은 '자세히 보기'
+ *  높이는 실제 줄 높이로: 접힘 = 3번째 줄 절반까지, 펼침 = 전체 (글자 크기를 바꿔도 맞게)
+ */
+function FoldList({ children, onMore }: { children: ReactNode; onMore: () => void }) {
+  const [open, setOpen] = useState(false);
+  const boxRef = useRef<HTMLDivElement>(null);
+  const [boxH, setBoxH] = useState<number | null>(null);
+  const [n, setN] = useState(0);
+  useLayoutEffect(() => {
+    const el = boxRef.current; if (!el) return;
+    const rows = el.children as HTMLCollectionOf<HTMLElement>;
+    const measure = () => {
+      setN(rows.length);
+      if (rows.length <= 3) { setBoxH(null); return; }
+      setBoxH(open ? el.scrollHeight : rows[2].offsetTop + rows[2].offsetHeight * 0.55);
+    };
+    measure();
+    const ro = new ResizeObserver(measure); ro.observe(el);
+    return () => ro.disconnect();
+  }, [open]);
+  return (
+    <>
+      <div className="relative">
+        <div ref={boxRef} className="overflow-hidden transition-[height] duration-500 ease-[cubic-bezier(0.2,0.8,0.2,1)] [contain:layout_paint]" style={{ height: boxH ?? undefined }}>
+          {children}
+        </div>
+        {/* 접혀 있을 때: 마지막 줄 위로 흐린 덮개 (누를 수 없음 — 누르는 건 아래 버튼) */}
+        {!open && n > 3 && (
+          <div aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 h-12 bg-gradient-to-b from-white/0 to-white dark:from-zinc-900/0 dark:to-zinc-900" />
+        )}
+      </div>
+      {n > 3 && (
+        <button type="button" onClick={() => (open ? onMore() : setOpen(true))}
+          className="press-row w-full py-3 rounded-2xl text-[length:calc(14px*var(--fs,1))] font-bold font-hanna font-pro text-zinc-600 dark:text-zinc-300 flex items-center justify-center gap-1">
+          {open ? <>자세히 보기<ChevronRight className="w-4 h-4" /></> : <>더보기<ChevronDown className="w-4 h-4" /></>}
+        </button>
+      )}
+    </>
   );
 }

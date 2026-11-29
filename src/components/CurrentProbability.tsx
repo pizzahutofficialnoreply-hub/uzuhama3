@@ -78,7 +78,7 @@ export function CurrentProbability({
   system?: SystemConfig;
   onNavigateToRecommend?: (category?: string, searchTerm?: string, pinnedVideoId?: string) => void;
 }) {
-  const streamLogs = logs.filter((l) => !l.isAbsence);
+  const streamLogs = useMemo(() => logs.filter((l) => !l.isAbsence), [logs]);
   // 마지막 방송 후 지난 날수 (오래 쉬면 문구가 달라짐)
   const waitDays = (() => {
     const today = new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10);
@@ -157,11 +157,11 @@ export function CurrentProbability({
     return () => unsubscribe();
   }, []);
 
-  const sortedLogs = [...streamLogs].sort(
+  const sortedLogs = useMemo(() => [...streamLogs].sort(
     (a, b) =>
       new Date(`${b.date}T${b.time}`).getTime() -
       new Date(`${a.date}T${a.time}`).getTime(),
-  );
+  ), [streamLogs]);
   const recentLog = sortedLogs[0];
   let recentInfo = null;
   let recentEndTime: Date | null = null;

@@ -87,7 +87,19 @@ const schedule = () => { if (!raf) raf = requestAnimationFrame(check); };
 export function startOverlayScrollLock() {
   if (typeof window === 'undefined' || (window as any).__overlayLock) return;
   (window as any).__overlayLock = true;
-  new MutationObserver(schedule).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['role', 'aria-modal', 'data-overlay', 'hidden'] });
+  // 화면이 바뀔 때마다 전부 다시 재면(레이아웃 강제) 목록·애니메이션이 끊겨서: 창이 될 만한 것이 붙거나 떨어질 때만 확인
+  const SEL = '.fixed, [role="dialog"], [aria-modal="true"], [data-overlay="true"]';
+  const relevant = (n: Node) => n.nodeType === 1 && ((n as Element).matches(SEL) || !!(n as Element).querySelector(SEL));
+  new MutationObserver((recs) => {
+    if (raf) return;
+    for (const r of recs) {
+      if (r.type === 'attributes') { schedule(); return; }
+      for (const n of r.addedNodes) if (relevant(n)) { schedule(); return; }
+      for (const n of r.removedNodes) if (relevant(n)) { schedule(); return; }
+    }
+  }).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['role', 'aria-modal', 'data-overlay', 'hidden'] });
+  // 잠겨 있는 동안만 가끔 다시 확인 (글자 class 로 숨기는 창처럼 위에서 못 잡는 경우 대비)
+  window.setInterval(() => { if (locked && !raf) schedule(); }, 800);
   // 다른 화면(PDF 미리보기 등)에 갔다 돌아오면 다시 확인: 떠 있는 창이 없으면 잠금·overflow 모두 풀기
   const recheck = () => { check(); if (!anyOverlay() && document.body.style.overflow === 'hidden' && !document.querySelector('[role="dialog"]')) document.body.style.overflow = ''; };
   window.addEventListener('pageshow', recheck);

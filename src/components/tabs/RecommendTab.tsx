@@ -59,7 +59,7 @@ import { usePlaylists } from '../../hooks/usePlaylists';
 import { useChannelVideos } from '../../hooks/useChannelVideos';
 import { useRecentSearches, addRecentSearch, removeRecentSearch, clearRecentSearches } from '../../hooks/useRecentSearches';
 import { getPrefs, usePrefs } from '../../utils/userPrefs';
-import { buildVocab, correctQuery, isKeysmash, squash, type Correction } from '../../utils/smartSearch';
+import { buildVocab, buildVocabIdle, correctQuery, isKeysmash, squash, type Correction } from '../../utils/smartSearch';
 import { isDateQuery as isDateQueryFn, titleMatches, titleHasHashtag } from '../../utils/videoSearch';
 import { buildGameCatalog, buildPlaylistGameMap } from '../../utils/playlistGames';
 import { useSearchIndex, matchTag, matchRelated, gamesMatchingKeyword, normSearch } from '../../hooks/useSearchIndex';
@@ -99,8 +99,19 @@ function mergeShorts(...lists: (any[] | undefined)[]): { url: string; title?: st
 }
 
 /** 영상이 걸친 방송들의 생방송 다시보기 링크 (날짜순, 같은 링크는 한 번) */
+// 날짜 → 그날 기록들 (기록 묶음마다 한 번만 만듦: 목록의 줄마다 전체 기록을 훑어서 느렸음)
+const LOGS_BY_DATE = new WeakMap<object, Map<string, any[]>>();
+function logsOnDate(allLogs: any, d: string): any[] {
+  if (!allLogs || typeof allLogs !== 'object') return [];
+  let m = LOGS_BY_DATE.get(allLogs);
+  if (!m) {
+    m = new Map();
+    for (const l of (Array.isArray(allLogs) ? allLogs : Object.values(allLogs)) as any[]) { if (!l?.date) continue; const a = m.get(l.date); if (a) a.push(l); else m.set(l.date, [l]); }
+    LOGS_BY_DATE.set(allLogs, m);
+  }
+  return m.get(d) || [];
+}
 export function liveLinksFor(video: any, allLogs: any, dates?: string[]): { url: string; title: string }[] {
-  const all: any[] = Array.isArray(allLogs) ? allLogs : Object.values(allLogs || {});
   const out: { url: string; title: string }[] = [];
   const seen = new Set<string>();
   const push = (d: string, list: any[]) => list.filter((v: any) => v?.url).forEach((v: any, i: number, arr: any[]) => {
@@ -110,7 +121,7 @@ export function liveLinksFor(video: any, allLogs: any, dates?: string[]): { url:
   });
   const ds = dates?.length ? dates : Array.isArray(video?.allBroadcastDates) && video.allBroadcastDates.length ? [...new Set(video.allBroadcastDates as string[])].sort((a, b) => b.localeCompare(a)) : [video?.parentLog?.date];
   ds.forEach((d: string) => {
-    const logs = all.filter((l: any) => l?.date === d);
+    const logs = logsOnDate(allLogs, d);
     (logs.length ? logs : video?.parentLog?.date === d ? [video.parentLog] : []).forEach((l: any) => push(d, Array.isArray(l?.vods) ? l.vods : []));
   });
   if (!out.length) push(video?.parentLog?.date || '', Array.isArray(video?.parentLog?.vods) ? video.parentLog.vods : []);
@@ -1245,11 +1256,14 @@ export function RecommendTab({
     });
 
     // 몰아보기 영상: 연동된 모든 생방 로그로부터 등록된 게임들을 누락 없이 모두 수집
+    //  날짜 → 기록 표를 한 번만 만듦 (예전엔 영상·날짜마다 전체 기록을 훑어서 검색 탭 처음 열 때 멈칫했음)
+    const logByDate = new Map<string, any>();
+    Object.values(data.logs).forEach((l: any) => { if (l?.date && !logByDate.has(l.date)) logByDate.set(l.date, l); });
     videoMap.forEach((v) => {
       if (v.isCompilation && Array.isArray(v.allBroadcastDates)) {
         const existingNames = new Set(v.games.map((g: any) => g.name?.trim().toLowerCase()));
         v.allBroadcastDates.forEach((dateStr: string) => {
-          const matchedLog = (data.logs as any)[dateStr] || Object.values(data.logs).find((l: any) => l.date === dateStr);
+          const matchedLog = (data.logs as any)[dateStr] || logByDate.get(dateStr);
           if (matchedLog) {
             if (Array.isArray(matchedLog.edited)) {
               matchedLog.edited.forEach((e: any) => {
@@ -1326,7 +1340,8 @@ export function RecommendTab({
   const prefs = usePrefs();
   // 자판 설정은 없앰: 어떤 자판이든 오타 모양만 보고 고침
   const keyboard = 'unknown' as const;
-  const searchVocab = useMemo(() => {
+  //  사전은 검색어를 칠 때만 필요 → 검색 탭을 처음 열 때 바로 만들지 않고, 한가할 때(또는 검색어를 치는 순간) 만듦
+  const vocabTexts = React.useCallback(() => {
     const texts: string[] = [];
     allVideos.forEach((v: any) => {
       texts.push(v.videoTitle || '', v.category || '', v.parentLog?.game || '', v.parentLog?.category || '');
@@ -1335,8 +1350,22 @@ export function RecommendTab({
       if (e) texts.push(...String(e.t || '').split('|'), ...(e.k || []), ...(e.g || []));
     });
     Object.entries(gameKeywordMap).forEach(([, kws]) => Array.isArray(kws) && texts.push(...kws));
-    return buildVocab(texts);
+    return texts;
   }, [allVideos, searchIndex, gameKeywordMap]);
+  const buildSearchVocab = React.useCallback(() => buildVocab(vocabTexts()), [vocabTexts]);
+  const [idleVocab, setIdleVocab] = useState<{ fn: unknown; v: ReturnType<typeof buildVocab> } | null>(null);
+  const wantVocab = Boolean(searchTerm && searchTerm.trim());
+  useEffect(() => {
+    if (idleVocab?.fn === buildSearchVocab) return;
+    // 한 번에 다 만들면 스크롤이 멈칫해서: 한가한 틈마다 조금씩 (buildVocabIdle)
+    const fn = buildSearchVocab;
+    return buildVocabIdle(vocabTexts(), (v) => setIdleVocab({ fn, v }));
+  }, [buildSearchVocab, vocabTexts, idleVocab]);
+  const searchVocab = useMemo(() => {
+    if (idleVocab?.fn === buildSearchVocab) return idleVocab.v;
+    if (idleVocab && !wantVocab) return idleVocab.v; // 새로 만드는 동안은 예전 것
+    return wantVocab ? buildSearchVocab() : { words: [], corpus: '' };
+  }, [idleVocab, buildSearchVocab, wantVocab]);
   // 홈에서 검색하면 제목이 맞는 쇼츠를 위쪽 'Shorts' 줄에 따로 (생방송과 연결이 없는 쇼츠도)
   const channelShorts = useChannelShorts();
   const shortsRelatedMap = useShortsRelated();
@@ -1457,12 +1486,14 @@ export function RecommendTab({
   }, [searchIndex, shortsByVideo]);
   // 그 말이 제목·게임에 들어간 영상 수 (드물수록 중요한 단어)
   const dfOf = useMemo(() => {
-    const docs = allVideos.map(docOf);
+    // 검색어를 칠 때 처음 필요해지면 그때 정리 (검색 탭을 열기만 할 땐 안 함)
+    let docs: SearchDoc[] | null = null;
     const cache = new Map<string, number>();
     return (t: string) => {
       let n = cache.get(t);
       if (n === undefined) {
         n = 0;
+        if (!docs) docs = allVideos.map(docOf);
         for (const d of docs) if (hasTerm(d.title, d.titleSq, t) || hasTerm(d.games, d.gamesSq, t)) n++;
         cache.set(t, n);
       }
@@ -2093,8 +2124,11 @@ export function RecommendTab({
       });
     } else if (effectiveSortOrder === 'upload') {
       // 업로드 최신순: 유튜브에 올린 날 (모르면 방송일 기준 시각)
-      const up = (v: any) => { const pub = v.publishedAt || pubOf.get(extractYoutubeId(v.videoUrl) || v.id); const t = pub ? Date.parse(pub) : NaN; return isNaN(t) ? getVideoSortTime(v) : t; };
-      scoredVids.sort((a, b) => (up(b) - up(a)) || (getVideoSortTime(b) - getVideoSortTime(a)));
+      //  (정렬 비교 때마다 날짜를 다시 읽지 않게 영상마다 한 번만 계산)
+      const upKey = new Map<any, number>(); const stKey = new Map<any, number>();
+      const st = (v: any) => { let t = stKey.get(v); if (t === undefined) { t = getVideoSortTime(v); stKey.set(v, t); } return t; };
+      const up = (v: any) => { let k = upKey.get(v); if (k !== undefined) return k; const pub = v.publishedAt || pubOf.get(extractYoutubeId(v.videoUrl) || v.id); const t = pub ? Date.parse(pub) : NaN; k = isNaN(t) ? st(v) : t; upKey.set(v, k); return k; };
+      scoredVids.sort((a, b) => (up(b) - up(a)) || (st(b) - st(a)));
     } else if (effectiveSortOrder === 'desc') {
       scoredVids.sort((a, b) => {
         const timeA = getVideoSortTime(a);

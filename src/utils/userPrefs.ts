@@ -98,7 +98,8 @@ export function getPrefs(): UserPrefs {
     if (s.labCafeOldV !== 2) s.labCafeOld = true;
     // 정렬 기본값: 업로드 최신순 (예전에 저장된 값은 한 번 새 기본으로)
     if (s.sortV !== 3) { s.recommendSort = 'upload'; s.shortsSortBy = 'upload'; s.shortsOrder = 'desc'; }
-    return { ...DEFAULT_PREFS, ...s };
+    // 실험실이 없어지며 정식 기능이 된 것: 늘 켜짐 (AI 영상 요약 · 카드 펼쳐 보기 · 과거 영상 생방 연동)
+    return { ...DEFAULT_PREFS, ...s, labAiSummary: true, labAiCard: true, labCafeOld: true };
   } catch {
     return { ...DEFAULT_PREFS };
   }

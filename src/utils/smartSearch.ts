@@ -261,6 +261,52 @@ export function buildVocab(texts: string[]): Vocab {
   };
 }
 
+/**
+ * buildVocab 과 같은 결과를, 브라우저가 한가한 틈마다 조금씩 나눠 만듦 (화면이 멈칫하지 않게)
+ *  - 돌려주는 함수를 부르면 그만둠
+ */
+export function buildVocabIdle(texts: string[], done: (v: Vocab) => void): () => void {
+  const freq = new Map<string, { text: string; freq: number }>();
+  const corpusParts: string[] = [];
+  const add = (w: string) => {
+    const key = squash(w);
+    if (key.length < 2 || key.length > 20 || /^\d+$/.test(key)) return;
+    const prev = freq.get(key);
+    if (prev) prev.freq += 1; else freq.set(key, { text: w.trim(), freq: 1 });
+  };
+  let i = 0; let entries: [string, { text: string; freq: number }][] | null = null; let j = 0;
+  const words: Vocab['words'] = [];
+  let stopped = false; let handle = 0;
+  const w = globalThis as any;
+  const ric: (cb: (d: { timeRemaining: () => number; didTimeout?: boolean }) => void, o?: { timeout: number }) => number =
+    w.requestIdleCallback ? w.requestIdleCallback.bind(w) : (cb) => setTimeout(() => { const t0 = performance.now(); cb({ timeRemaining: () => Math.max(0, 8 - (performance.now() - t0)) }); }, 16);
+  const cic: (h: number) => void = w.cancelIdleCallback ? w.cancelIdleCallback.bind(w) : (h: number) => clearTimeout(h);
+  const step = (d: { timeRemaining: () => number }) => {
+    if (stopped) return;
+    const t0 = performance.now();
+    const more = () => d.timeRemaining() > 1 && performance.now() - t0 < 10;
+    while (i < texts.length && more()) {
+      for (let k = 0; k < 40 && i < texts.length; k++, i++) {
+        const t = texts[i]; if (!t) continue;
+        corpusParts.push(squash(t));
+        const tokens = t.split(TOKEN_SPLIT).filter(Boolean);
+        tokens.forEach(add);
+        for (let q = 0; q + 1 < tokens.length; q++) add(`${tokens[q]} ${tokens[q + 1]}`);
+      }
+    }
+    if (i >= texts.length) {
+      if (!entries) entries = [...freq.entries()];
+      while (j < entries.length && more()) {
+        for (let k = 0; k < 60 && j < entries.length; k++, j++) { const [key, v] = entries[j]; words.push({ text: v.text, key, keys: toKeys(key), freq: v.freq }); }
+      }
+      if (j >= entries.length) { done({ words, corpus: `\u0001${corpusParts.join('\u0001')}\u0001` }); return; }
+    }
+    handle = ric(step, { timeout: 1500 });
+  };
+  handle = ric(step, { timeout: 1500 });
+  return () => { stopped = true; try { cic(handle); } catch { /* */ } };
+}
+
 /** 단어 하나의 가장 가까운 사전 단어 (같은 사전·자판이면 기억해 둠: 글자를 이어 칠 때 앞 단어는 다시 계산 안 함) */
 type Nearest = { text: string; d: number; freq: number } | null;
 const NEAREST_CACHE = new WeakMap<Vocab, Map<string, Nearest>>();

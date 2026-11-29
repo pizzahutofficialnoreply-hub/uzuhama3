@@ -2,8 +2,18 @@
  * Extract YouTube Video ID from various URL formats
  * (e.g. watch?v=, youtu.be/, shorts/, live/, embed/, m.youtube.com, music.youtube.com, etc.)
  */
+// 같은 주소를 화면마다 수천 번 읽어서: 한 번 읽은 건 기억 (검색 탭 처음 열 때 멈칫하던 원인 중 하나)
+const YT_ID_CACHE = new Map<string, string | null>();
 export function extractYoutubeId(input: string | undefined | null): string | null {
   if (!input || typeof input !== 'string') return null;
+  const hit = YT_ID_CACHE.get(input);
+  if (hit !== undefined) return hit;
+  const out = extractYoutubeIdRaw(input);
+  if (YT_ID_CACHE.size > 20000) YT_ID_CACHE.clear();
+  YT_ID_CACHE.set(input, out);
+  return out;
+}
+function extractYoutubeIdRaw(input: string): string | null {
   // Clean surrounding whitespace, brackets, quotes, markdown angle brackets
   const str = input.trim().replace(/^[<\"\'\(\[]+|[>\"\'\)\]]+$/g, '').trim();
   if (!str) return null;

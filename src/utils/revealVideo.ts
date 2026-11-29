@@ -26,7 +26,7 @@ export function waitForCard(id: string, ms = 1500): Promise<HTMLElement | null> 
 }
 
 /** 그 칸을 화면 가운데로 (탭 바꿀 때 스크롤 되돌리기 등이 뒤따라 움직여도 자리 잡을 때까지 다시 맞춤) */
-export function settleIntoView(el: HTMLElement, ms = 1600): Promise<HTMLElement | null> {
+export function settleIntoView(el: HTMLElement, ms = 900): Promise<HTMLElement | null> {
   // 목록이 기본 정렬로 다시 그려지는 게 조금 늦게 끝나서, 그 칸의 문서 안 위치가 한동안 안 바뀔 때까지 기다림
   const t0 = Date.now(); let ok = 0; let prev = NaN;
   return new Promise((res) => {
@@ -40,7 +40,7 @@ export function settleIntoView(el: HTMLElement, ms = 1600): Promise<HTMLElement 
       prev = docTop;
       if (r.top < 40 || r.bottom > window.innerHeight - 40) { el.scrollIntoView({ block: 'center', behavior: 'instant' as ScrollBehavior }); ok = 0; }
       const t = Date.now() - t0;
-      if ((ok >= 12 && t > 450) || t > ms) { rebaseOverlayScroll(); return res(el); }
+      if ((ok >= 5 && t > 140) || t > ms) { rebaseOverlayScroll(); return res(el); }
       requestAnimationFrame(step);
     };
     step();

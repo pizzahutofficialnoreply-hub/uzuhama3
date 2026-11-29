@@ -17,7 +17,6 @@ import { extractYoutubeId } from '../../utils/urlUtils';
 
 const HOLD_MS = 450;
 const MOVE_PX = 9;
-const SELECTOR = '[data-lp], a[href^="http"]';
 
 type Target = {
   kind: 'video' | 'link';
@@ -107,13 +106,23 @@ export function LongPressPreview() {
     // 갤럭시 크롬은 링크를 길게 누르면 자기 메뉴를 띄움 → 우리 미리보기가 맡는 곳에서는 막음
     // 브라우저 길게 누르기 메뉴(우클릭 메뉴): 터치 화면이면 영상·링크 위에서는 늘 막음
     //  (갤럭시 탭 '데스크톱 버전'처럼 그 메뉴가 우리 미리보기보다 먼저 뜨면 겹쳐서 안 보였음 → 그 신호로 바로 미리보기)
-    const coarse = () => { try { return navigator.maxTouchPoints > 0 && !window.matchMedia('(hover: hover) and (pointer: fine)').matches; } catch { return false; } };
+    // 마지막으로 화면을 누른 게 손가락인지 (갤럭시 '데스크톱 버전'은 화면 정보가 컴퓨터처럼 나와서 media query 로는 못 가림)
+    let lastTouch = 0;
+    const onPtr = (e: PointerEvent) => { if (e.pointerType === 'touch' || e.pointerType === 'pen') lastTouch = Date.now(); };
+    const coarse = () => { try { return Date.now() - lastTouch < 2500 || (navigator.maxTouchPoints > 0 && !window.matchMedia('(hover: hover) and (pointer: fine)').matches); } catch { return false; } };
     const onMenu = (e: Event) => {
-      const el = (e.target as HTMLElement | null)?.closest?.(SELECTOR);
-      if (!el) return;
-      if (start || holding || Date.now() - firedAt.current < 1500 || coarse()) e.preventDefault();
+      const tgt = e.target as HTMLElement | null;
+      // 글자 입력칸은 브라우저 메뉴(붙여넣기 등)가 필요 → 그대로
+      if (tgt?.closest?.('input, textarea, [contenteditable="true"], [data-allow-menu]')) return;
+      const touchy = coarse() || !!start || holding;
+      // 손가락으로 길게 누른 거면: 어디든(썸네일 그림·버튼 포함) 브라우저 메뉴는 안 띄움
+      if (touchy || Date.now() - firedAt.current < 1500) e.preventDefault();
       if (start && !holding && timer) { const fire = timer; window.clearTimeout(fire); timer = 0; fireNow(); }
     };
+    window.addEventListener('pointerdown', onPtr, { passive: true, capture: true });
+    // 갤럭시 탭: 그림·링크를 길게 누르면 '끌어서 옮기기'가 시작돼 미리보기를 가림 → 손가락일 땐 막음
+    const onDrag = (e: DragEvent) => { const tg = e.target as HTMLElement | null; if (tg?.closest?.('input, textarea, [contenteditable="true"], [draggable="true"]')) return; if (coarse() || tg instanceof HTMLImageElement || (tg as any)?.tagName === 'A') e.preventDefault(); };
+    window.addEventListener('dragstart', onDrag, true);
     window.addEventListener('touchstart', onStart, { passive: true, capture: true }); // 먼저 받기 (쇼츠 뷰어처럼 손가락을 안에서 막는 화면에서도)
     window.addEventListener('touchmove', onMove, { passive: true, capture: true }); // 먼저 받기 (쇼츠 뷰어처럼 손가락을 안에서 막는 화면에서도)
     window.addEventListener('touchend', onEnd, { passive: true, capture: true }); // 먼저 받기 (쇼츠 뷰어처럼 손가락을 안에서 막는 화면에서도)
@@ -130,6 +139,8 @@ export function LongPressPreview() {
       window.removeEventListener('scroll', clear, true);
       window.removeEventListener('click', swallow, true);
       window.removeEventListener('contextmenu', onMenu, true);
+      window.removeEventListener('pointerdown', onPtr, true);
+      window.removeEventListener('dragstart', onDrag, true);
     };
   }, []);
 

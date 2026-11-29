@@ -17,6 +17,8 @@
     <!-- Web App Manifest -->
     <link rel="manifest" href="/manifest.json" />
 
+    <!-- 베타 사이트(vercel.app · uzuhama-beta): 앱 이름 '(Beta)' · 아이콘에 Beta 띠 -->
+    <script>(function(){try{var h=location.hostname,q=new URLSearchParams(location.search).get('channel');if(q)sessionStorage.setItem('uzuhama_channel',q);var f=q||sessionStorage.getItem('uzuhama_channel');var b=f?f==='beta':(/\.vercel\.app$/.test(h)||h.indexOf('uzuhama-beta')===0);if(!b)return;document.documentElement.classList.add('is-beta');var s=function(sel,a,v){var e=document.querySelector(sel);if(e)e.setAttribute(a,v);};s('link[rel="manifest"]','href','/manifest-beta.json');s('link[rel="apple-touch-icon"]','href','/apple-touch-icon-beta.png?v=1');s('link[rel="icon"]','href','/favicon-beta.png?v=1');s('meta[name="apple-mobile-web-app-title"]','content','우주하마 (Beta)');document.title='우주하마 방송 예측 (Beta)';}catch(e){}})();</script>
     <meta name="theme-color" media="(prefers-color-scheme: light)" content="#f2f4f6" />
     <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#101012" />
     <meta name="mobile-web-app-capable" content="yes" />

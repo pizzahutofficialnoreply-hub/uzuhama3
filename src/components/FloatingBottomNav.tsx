@@ -100,12 +100,15 @@ export function FloatingBottomNav({
     backdropFilter: `blur(${24 + nudgePx}px) saturate(180%)`,
     backgroundColor: isDark ? 'rgba(39, 39, 42, 0.78)' : 'rgba(255, 255, 255, 0.86)',
     borderColor: isDark ? 'rgba(255, 255, 255, 0.10)' : 'rgba(0, 0, 0, 0.06)',
+    // 나타나고 사라질 때의 흐려짐은 바깥 묶음이 아니라 유리 자신에게 (아래 DOCK_FADE 참고)
+    opacity: 'var(--dock-o, 1)' as any,
   };
   const glassStyle: React.CSSProperties = {
     WebkitBackdropFilter: `blur(${Math.max(20, tabGlass.config.blurPx) + nudgePx}px) saturate(180%)`,
     backdropFilter: `blur(${Math.max(20, tabGlass.config.blurPx) + nudgePx}px) saturate(180%)`,
     backgroundColor: isDark ? tabGlass.config.darkBg : tabGlass.config.lightBg,
     borderColor: isDark ? tabGlass.config.darkBorder : tabGlass.config.lightBorder,
+    opacity: 'var(--dock-o, 1)' as any,
   };
 
   // 키보드 상태: 사용자가 검색창을 직접 탭했을 때만 키보드가 활성화됨 (자동 포커스 금지)
@@ -432,6 +435,8 @@ export function FloatingBottomNav({
             "flex items-center justify-center pointer-events-auto w-full relative",
             "max-w-[440px]"
           )}>
+            {/* DOCK_FADE: 갤럭시(크롬)는 부모가 반투명(opacity)인 동안 그 안 유리의 블러를 안 그림 → 전환이 끝나야 블러가 '늦게' 들어갔음.
+                부모는 위치(x)만 움직이고, 흐려짐(--dock-o)은 유리 각자의 opacity 로 → 아이폰처럼 처음부터 블러가 보임 */}
             <AnimatePresence mode="popLayout" initial={false}>
               {!isSearchActive ? (
                 // ==========================================
@@ -440,9 +445,9 @@ export function FloatingBottomNav({
                 // ==========================================
                 <motion.div
                   key="standard-tab-dock"
-                  initial={{ opacity: 0, x: -50 }}
-                  animate={{ opacity: 1, x: 0 }}
-                  exit={{ opacity: 0, x: -50 }}
+                  initial={{ ['--dock-o' as any]: 0, x: -50 }}
+                  animate={{ ['--dock-o' as any]: 1, x: 0 }}
+                  exit={{ ['--dock-o' as any]: 0, x: -50 }}
                   transition={{ type: "spring", stiffness: 280, damping: 23, mass: 0.75 }}
                   className="flex items-center gap-[8.5px] w-full justify-between"
                 >
@@ -521,9 +526,9 @@ export function FloatingBottomNav({
                 // ==========================================
                 <motion.div
                   key="search-mode-dock"
-                  initial={{ opacity: 0, x: 50 }}
-                  animate={{ opacity: 1, x: 0 }}
-                  exit={{ opacity: 0, x: 50 }}
+                  initial={{ ['--dock-o' as any]: 0, x: 50 }}
+                  animate={{ ['--dock-o' as any]: 1, x: 0 }}
+                  exit={{ ['--dock-o' as any]: 0, x: 50 }}
                   transition={{ type: "spring", stiffness: 280, damping: 23, mass: 0.75 }}
                   className="w-full flex items-center gap-[13px] px-[7.5px] -translate-y-[6.5px]"
                 >
