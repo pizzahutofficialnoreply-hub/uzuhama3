@@ -23,7 +23,10 @@ export function triggerHaptic(duration: number | number[] = 12): void {
 
   try {
     if ('vibrate' in navigator && typeof navigator.vibrate === 'function') {
-      navigator.vibrate(duration);
+      // 안드로이드는 세기를 못 정하고 길이만 정할 수 있어서, 길이를 줄여 약하게 (아이폰의 가벼운 '톡'과 비슷하게)
+      //  기본 12ms → 6ms · 패턴은 울리는 칸만 절반 (너무 짧으면 안 울리는 폰이 있어 최소 5ms)
+      const soft = (ms: number) => Math.max(5, Math.round(ms * 0.5));
+      navigator.vibrate(Array.isArray(duration) ? duration.map((ms, i) => (i % 2 === 0 ? soft(ms) : ms)) : soft(duration));
     }
   } catch {
     // 진동 API 미지원 또는 차단 시 오류 없이 통과
