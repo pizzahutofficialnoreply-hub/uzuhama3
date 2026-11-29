@@ -26,9 +26,19 @@ import { computeBroadcastProbability, dateBoostFor } from './probability';
 describe('날짜 보정: 확률 올리기 (관리자 데이터)', () => {
   const ov = [{ date: '2026-11-30', type: 'boost', min: 40, note: '10주년' }, { date: '2026-11-29', type: 'boost', min: 12, note: '10주년 전날' }];
   it('지정한 날만', () => {
-    expect(dateBoostFor({ dateOverrides: ov } as any, '2026-11-30')).toEqual({ min: 40, note: '10주년' });
+    expect(dateBoostFor({ dateOverrides: ov } as any, '2026-11-30')).toEqual({ mult: 1, min: 40, note: '10주년' }); // 예전 방식(최소 %)
     expect(dateBoostFor({ dateOverrides: ov } as any, '2026-11-28')).toBeNull();
     expect(dateBoostFor({ events: [{ id: 'a', title: '10주년', date: '2026-11-30', active: true }] } as any, '2026-11-30')).toBeNull(); // D-day 이름만으로는 안 올림
+  });
+  it('배율: 승산에 곱해서 평소 계산을 따라 올라감 (최소 % 는 무시)', () => {
+    const logs = Array.from({ length: 60 }, (_, i) => ({ id: `l${i}`, date: new Date(Date.UTC(2026, 9, 1 + i)).toISOString().slice(0, 10), time: '20:00', vods: [{ url: 'x' }] }));
+    const at = new Date('2026-11-30T03:00:00Z');
+    const base = computeBroadcastProbability(logs as any, at, {});
+    const p = computeBroadcastProbability(logs as any, at, { system: { dateOverrides: [{ date: '2026-11-30', type: 'boost', mult: 3, min: 90 }] } as any });
+    expect(dateBoostFor({ dateOverrides: [{ date: '2026-11-30', type: 'boost', mult: 3, min: 90 }] } as any, '2026-11-30')).toEqual({ mult: 3, min: 0, note: '' });
+    expect(p.pattern.label).toContain('×3');
+    expect(p.dayProb).toBeGreaterThan(base.dayProb);
+    expect(p.dayProb).toBeLessThan(90);
   });
   it('오래 쉬는 중이어도 그날 하루 확률이 최소 40% · 휴방일이면 안 올림', () => {
     const logs = Array.from({ length: 60 }, (_, i) => ({ id: `l${i}`, date: new Date(Date.UTC(2026, 4, 1 + i)).toISOString().slice(0, 10), time: '20:00', vods: [{ url: 'x' }] }));
