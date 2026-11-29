@@ -118,7 +118,7 @@ export function VideoListRow({
 
       <div className={cn("min-w-0 flex-1 pointer-events-none", !dense && 'pt-0.5')}>
         {held && <p className="mb-0.5 text-[length:calc(11px*var(--fs,1))] font-bold text-zinc-500 flex items-center gap-1"><ShieldAlert className="w-3 h-3" />{HELD_TEXT}</p>}
-        <p className={cn("font-bold font-hanna font-pro leading-snug text-zinc-900 dark:text-zinc-100 line-clamp-2 break-keep", dense ? 'text-[length:calc(14px*var(--fs,1))] sm:text-[length:calc(15px*var(--fs,1))]' : 'text-[length:calc(14.5px*var(--fs,1))] sm:text-[length:calc(15.5px*var(--fs,1))]')}>{title}</p>
+        <p className={cn("font-bold font-hanna font-pro leading-snug text-zinc-900 dark:text-zinc-100 line-clamp-3 break-keep", dense ? 'text-[length:calc(14px*var(--fs,1))] sm:text-[length:calc(15px*var(--fs,1))]' : 'text-[length:calc(14.5px*var(--fs,1))] sm:text-[length:calc(15.5px*var(--fs,1))]')}>{title}</p>
         {(badge || isCompilation) && (
           <p className="mt-1 text-[length:calc(12px*var(--fs,1))] font-semibold text-purple-600 dark:text-purple-400 flex items-center gap-1">
             {isCompilation && <Layers className="w-3 h-3" />}

@@ -160,7 +160,9 @@ function ensure(host: Element) {
 export function setupIosTapHaptics(): () => void {
   if (typeof document === 'undefined' || !IS_IOS) return () => {};
   const css = document.createElement('style');
-  css.textContent = ':where([data-hxh]){position:relative}label[data-hx]{touch-action:manipulation}';
+  // @layer base 안에: 층 밖(unlayered) 규칙은 Tailwind 의 absolute·fixed 같은 클래스(utilities 층)보다 무조건 이겨서
+  //  덮는 링크가 자리를 차지해 여백이 넓어지는 등 배치가 깨졌음 → 가장 약한 base 층에 넣어 다른 위치 규칙이 늘 이기게
+  css.textContent = '@layer base{:where([data-hxh]){position:relative}label[data-hx]{touch-action:manipulation}}';
   document.head.appendChild(css);
   // 화면이 바뀔 때마다 큰 묶음을 통째로 다시 훑으면 누르는 순간 폰이 바빠져 반응이 늦어짐 →
   //  새로 붙은 것만 훑고(subtree), 지워진 쪽은 그 칸 하나만 다시 확인

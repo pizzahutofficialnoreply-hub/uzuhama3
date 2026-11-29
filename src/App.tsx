@@ -455,11 +455,17 @@ function MainApp() {
 
   // 점검 모드 시간 체크 (1초마다 갱신하여 시작/종료 시간에 도달하면 즉시 자동 시작 및 자동 종료)
   const [nowTime, setNowTime] = useState(() => Date.now());
+  const nowKeyRef = useRef<(t: number) => string>(() => '');
   useEffect(() => {
     // 앱을 내린 동안(배경음으로 살아 있을 때)은 멈춤: 매초 화면 전체를 다시 그리면 돌아올 때 밀린 일이 많아 까만 화면이 길어짐
+    // 그리고 점검·서비스 단계가 실제로 바뀔 때만 다시 그림: 예전엔 매초 앱 전체(한 번 연 검색 탭까지)를 다시 그려서
+    //  검색 탭을 한 번 연 뒤 다른 탭에서 탭바·버튼 반응이 굼떠졌음
+    let last = '';
     const timer = window.setInterval(() => {
       if (document.hidden) return;
-      setNowTime(Date.now());
+      const t = Date.now();
+      const k = nowKeyRef.current(t);
+      if (k !== last) { last = k; setNowTime(t); }
     }, 1000);
     return () => window.clearInterval(timer);
   }, []);
@@ -923,6 +929,16 @@ function MainApp() {
   }, [data?.system, systemLive]);
   const gateBypass = (typeof navigator !== 'undefined' && (navigator as any).webdriver === true)
     || (() => { try { return Number(localStorage.getItem(SELFTEST_FLAG) || 0) > Date.now(); } catch { return false; } })();
+  // 매초 확인: 점검·서비스 단계 판단 결과가 바뀌었는지 (바뀔 때만 다시 그림)
+  nowKeyRef.current = (t: number) => {
+    try {
+      const gc = cachedGate();
+      const sys = data?.system;
+      const m = sys ? checkMaintenanceStatus(effectiveMaintenanceSystem(sys, t), t) : null;
+      const gs = systemLive || sys?.serviceMode ? sys : (gc || sys);
+      return JSON.stringify([m, gs ? serviceGateOf(gs, t) : null, gc ? serviceGateOf(gc, t) : null]);
+    } catch { return String(Math.floor(t / 1000)); }
+  };
   // DB 하루 한도가 다 차면 자동 점검 화면 (한도가 초기화되면 저절로 열림 · 관리자 페이지는 그대로)
   if (dbDown && !gateBypass) { const sys = autoDbMaintenance(Date.now(), nextQuotaReset()); return <MaintenanceScreen system={sys} maintSystem={sys} onEnd={openWithIntro} />; }
   // 서버 설정을 받기 전: 지난번에 막혀 있었으면 앱 화면 대신 그 화면부터 (점검이면 빈 화면으로 가림)
@@ -1261,6 +1277,7 @@ function MainApp() {
  {mountedTabs.has('calendar') && (
               <div id="calendar-tab-view" className={activeTab === 'calendar' ? 'block tab-enter' : 'hidden'}>
                 <Suspense fallback={<CalendarTabSkeleton />}>
+                <AfterPaint fallback={<CalendarTabSkeleton />}>
                 <CalendarTab 
                   data={data} 
                   fetchLogs={fetchLogsByDateRange} 
@@ -1268,12 +1285,14 @@ function MainApp() {
                   onClearSelectedDate={() => setSelectedCalendarDate(null)}
                   isActive={activeTab === 'calendar'}
                 />
+                </AfterPaint>
                 </Suspense>
               </div>
               )}
               {mountedTabs.has('detailed') && (
               <div id="detailed-tab-view" className={activeTab === 'detailed' ? 'block tab-enter' : 'hidden'}>
                 <Suspense fallback={<StatsTabSkeleton />}>
+                <AfterPaint fallback={<StatsTabSkeleton />}>
                 <DetailedStatsTab 
                   data={data} 
                   fetchLogs={fetchLogsByDateRange} 
@@ -1281,12 +1300,14 @@ function MainApp() {
                   onNavigateToCalendar={handleNavigateToCalendar}
                   onNavigateToRecommend={handleNavigateToRecommend}
                 />
+                </AfterPaint>
                 </Suspense>
               </div>
               )}
               {mountedTabs.has('recommend') && (
               <div id="recommend-tab-view" className={activeTab === 'recommend' ? 'block tab-enter' : 'hidden'}>
                 <Suspense fallback={<SearchTabSkeleton />}>
+                <AfterPaint fallback={<SearchTabSkeleton />}>
                 <RecommendTab 
                   data={data} 
                   rateVideo={rateVideo} 
@@ -1303,6 +1324,7 @@ function MainApp() {
                   onNavigateToCalendar={handleNavigateToCalendar}
                   isActive={activeTab === 'recommend'}
                 />
+                </AfterPaint>
                 </Suspense>
               </div>
               )}
@@ -1524,6 +1546,20 @@ function resumeInfo() {
   if (resumeCache !== undefined) return resumeCache;
   try { const r = JSON.parse(localStorage.getItem('uzuhama_resume') || 'null'); resumeCache = r && Date.now() - r.t < 30 * 60 * 1000 ? r : null; } catch { resumeCache = null; }
   return resumeCache;
+}
+
+/**
+ * 탭을 처음 열 때: 먼저 탭을 바꾸고(스켈레톤) 다음 화면에서 실제 내용을 그림
+ *  (한 번에 하면 무거운 탭은 누른 뒤 화면이 바뀌기까지 멈춘 것처럼 보임) · 한 번 그린 뒤엔 계속 붙여 둠
+ */
+function AfterPaint({ children, fallback }: { children: React.ReactNode; fallback: React.ReactNode }) {
+  const [go, setGo] = useState(false);
+  useEffect(() => {
+    let r2 = 0;
+    const r1 = requestAnimationFrame(() => { r2 = requestAnimationFrame(() => startTransition(() => setGo(true))); });
+    return () => { cancelAnimationFrame(r1); cancelAnimationFrame(r2); };
+  }, []);
+  return <>{go ? children : fallback}</>;
 }
 
 export default function App() {
