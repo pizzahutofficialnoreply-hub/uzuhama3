@@ -1,0 +1,12 @@
+name: tmp-read
+on: workflow_dispatch
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: mkdir -p /tmp/t && cd /tmp/t && npm init -y >/dev/null && npm i sharp@0.33 >/dev/null
+      - run: NODE_PATH=/tmp/t/node_modules node --experimental-default-type=module -e "import('/tmp/t/node_modules/sharp/lib/index.js').then(()=>console.log('sharp ok'))" || true
+      - run: cp .github/tmp/thumbs.mjs /tmp/t/ && cp -r .github/tmp /tmp/t/.github_tmp && cd /tmp/t && mkdir -p .github && cp -r .github_tmp .github/tmp && node thumbs.mjs
