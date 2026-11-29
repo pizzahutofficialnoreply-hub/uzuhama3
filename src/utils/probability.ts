@@ -131,16 +131,17 @@ export function dateOverrideFor(system: SystemConfig | undefined, dayStr: string
 }
 
 /**
- * 날짜 보정 '확률 올리기' (관리자 › 휴방·건강 › 날짜 지정): 기념일 배율 · 이유
- *  - 배율(mult)은 '그날 방송할 가능성(승산)'에 곱함 → 평소 계산(요일·쉰 기간·시간대)을 그대로 따라가며 올라감
- *    (시간이 지나 평소 켜는 시각을 넘기면 저절로 내려감 · 예전 '최소 N%'처럼 하루 내내 한 값으로 고정되지 않음)
- *  - 예전 데이터(min 만 있음)는 그대로 최소 % 로
+ * 날짜 보정 '확률 올리기' (관리자 › 휴방·건강 › 날짜 지정): 기념일 가능성 % · 이유
+ *  - '기념일이라 켤 가능성'(chance)을 평소 계산과 합침: 하루 확률 = 1 − (1 − 평소)(1 − 기념일)
+ *    → 평소 확률이 높은 날이면 더 올라가고, 오래 쉬는 중이면 기념일 몫만큼
+ *  - 시간대는 평소 켜는 시각을 따르되 넓게 (기념일엔 평소와 다른 시각에 켤 수도 있어서) → 시간이 지나면 저절로 내려감
+ *  - 예전 데이터의 min(최소 %)은 같은 숫자의 기념일 가능성으로 · mult(배율)도 함께 쓰면 승산에 곱함
  */
-export function dateBoostFor(system: SystemConfig | undefined, dayStr: string): { mult: number; min: number; note: string } | null {
+export function dateBoostFor(system: SystemConfig | undefined, dayStr: string): { chance: number; mult: number; note: string } | null {
   const list = Array.isArray((system as any)?.dateOverrides) ? (system as any).dateOverrides : [];
-  const o = list.find((x: any) => x && x.date === dayStr && x.type === 'boost' && (Number(x.mult) > 1 || Number(x.min) > 0));
+  const o = list.find((x: any) => x && x.date === dayStr && x.type === 'boost' && (Number(x.chance) > 0 || Number(x.min) > 0 || Number(x.mult) > 1));
   if (!o) return null;
-  return { mult: Math.min(200, Math.max(1, Number(o.mult) || 1)), min: Number(o.mult) > 1 ? 0 : Math.min(95, Number(o.min) || 0), note: String(o.note || '').trim() };
+  return { chance: Math.min(95, Math.max(0, Number(o.chance) || Number(o.min) || 0)), mult: Math.min(200, Math.max(1, Number(o.mult) || 1)), note: String(o.note || '').trim() };
 }
 
 export function computeBroadcastProbability(
@@ -281,17 +282,17 @@ export function computeBroadcastProbability(
   // 방송 예정일: 그날만 최소 92% (원래 계산이 더 높으면 그대로)
   let dayP = patternState === 'scheduled' ? Math.max(baseDayP, 0.92) : baseDayP;
   if (patternState === 'scheduled') patternLogOdds = logit(dayP) - logit(Math.min(0.999, Math.max(0.001, baseDayP)));
-  if (boost && boost.mult > 1) {
-    // 기념일 배율: 승산(odds)에 곱함 = 로그 승산에 ln(배율)을 더함
-    dayP = Math.min(0.97, sigmoid(logit(Math.min(0.999, Math.max(0.001, dayP))) + Math.log(boost.mult)));
-    patternLogOdds += Math.log(boost.mult);
-    patternState = 'special';
-    patternLabel = `날짜 보정${boost.note ? ` · ${boost.note}` : ''} (×${boost.mult})`;
-  } else if (boost && boost.min > 0 && dayP < boost.min / 100) {
-    dayP = boost.min / 100;
-    patternLogOdds = logit(dayP) - logit(sigmoid(logit(smoothed) + gapLogOdds));
-    patternState = 'special';
-    patternLabel = `날짜 보정${boost.note ? ` · ${boost.note}` : ''} (최소 ${boost.min}%)`;
+  if (boost) {
+    const before = dayP;
+    if (boost.mult > 1) dayP = sigmoid(logit(Math.min(0.999, Math.max(0.001, dayP))) + Math.log(boost.mult));
+    if (boost.chance > 0) dayP = 1 - (1 - dayP) * (1 - boost.chance / 100);
+    dayP = Math.min(0.97, dayP);
+    if (dayP > before) {
+      patternLogOdds += logit(Math.min(0.999, dayP)) - logit(Math.min(0.999, Math.max(0.001, before)));
+      patternState = 'special';
+      const parts = [boost.chance > 0 ? `기념일 +${boost.chance}%` : '', boost.mult > 1 ? `×${boost.mult}` : ''].filter(Boolean).join(' · ');
+      patternLabel = `날짜 보정${boost.note ? ` · ${boost.note}` : ''} (${parts})`;
+    }
   }
   const scheduledTime = patternState === 'scheduled' ? parseMinute(dateOverrideFor(options.system, todayStr)?.time || '') : null;
 
@@ -309,7 +310,8 @@ export function computeBroadcastProbability(
     p.w * ((1 - blendSame) + (p.sameDow ? blendSame * (pts.length / Math.max(1, sameDowCount)) : 0));
   const fallback = [{ m: toBroadcastMinute(20 * 60), w: 1, sameDow: true }];
   // 시간대 분포: 평소 시작 시각들 (점마다 가중치·폭)
-  const baseBw = hasTime ? TIME_BANDWIDTH : 120;
+  // 기념일(날짜 보정): 평소와 다른 시각에 켤 수도 있어서 시간대를 1.8배 넓게 → 저녁 늦게까지 천천히 내려감
+  const baseBw = (hasTime ? TIME_BANDWIDTH : 120) * (patternState === 'special' ? 1.8 : 1);
   const basePts = (hasTime ? pts : fallback).map((p) => ({ m: p.m, w: weightOf(p), bw: baseBw }));
   const baseTotal = basePts.reduce((a, p) => a + p.w, 0) || 1;
   // 예정일에 시각을 정해 뒀으면: 공지 시각(앞뒤 30분 정도)을 65%, 평소 시간대 패턴을 35% 섞음

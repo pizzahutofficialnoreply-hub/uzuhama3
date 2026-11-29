@@ -102,9 +102,11 @@ export interface DateOverride {
   type: 'on' | 'off' | 'boost'; // on: 방송 예정일, off: 휴방일, boost: 확률 올리기 (기념일 등)
   time?: string; // HH:MM (예정 시각, 선택)
   note?: string; // 공지 문구 (선택) · boost 는 이유 (예: 10주년)
-  /** boost: 기념일 배율 (그날 방송할 승산에 곱함 · 평소 계산을 따라가며 올라감) */
+  /** boost: 기념일이라 켤 가능성 % (평소 계산과 합침: 1 − (1 − 평소)(1 − 기념일)) */
+  chance?: number;
+  /** boost (선택): 승산 배율 */
   mult?: number;
-  /** boost (예전 방식): 그날 '오늘 방송할 확률' 최소 % — mult 가 있으면 무시 */
+  /** boost (예전 이름): chance 와 같은 뜻 */
   min?: number;
 }
 

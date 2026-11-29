@@ -242,13 +242,13 @@ function DateOverridesCard({ list, onChange, onSave, saving }: { list: DateOverr
   const kstToday = new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10);
   const [date, setDate] = React.useState(kstToday);
   const [type, setType] = React.useState<'on' | 'off' | 'boost'>('off');
-  const [mult, setMult] = React.useState(3);
+  const [chance, setChance] = React.useState(40);
   const [time, setTime] = React.useState('');
   const [note, setNote] = React.useState('');
   const sorted = [...list].sort((a, b) => a.date.localeCompare(b.date));
   const add = () => {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return;
-    const item: DateOverride = { date, type, ...(type === 'on' && time ? { time } : {}), ...(type === 'boost' ? { mult: Math.max(1.1, Math.min(200, Math.round(mult * 10) / 10)) } : {}), ...(note.trim() ? { note: note.trim() } : {}) };
+    const item: DateOverride = { date, type, ...(type === 'on' && time ? { time } : {}), ...(type === 'boost' ? { chance: Math.max(1, Math.min(95, Math.round(chance))) } : {}), ...(note.trim() ? { note: note.trim() } : {}) };
     onChange([...list.filter((o) => o.date !== date), item]);
     setNote('');
     setTime('');
@@ -263,7 +263,7 @@ function DateOverridesCard({ list, onChange, onSave, saving }: { list: DateOverr
       <p className="text-xs text-zinc-500 dark:text-zinc-400 leading-relaxed">
         공지로 "0월 0일 다시 옵니다", "0월 0일 휴방합니다"처럼 알렸을 때 그 날짜만 확률을 맞춰요. 지정한 날이 아니면 원래 계산 그대로예요.
         예정일은 최소 92%, 시각을 적으면 그 시각이 유력 시간이 돼요. 휴방일은 장기 휴방과 같은 정도로 낮춰요. 새벽 6시 전은 전날 방송으로 쳐요.
-        '확률 올리기'는 기념일처럼 방송할 것 같은 날, 평소 계산(요일·쉰 기간·시간대)에 배율을 곱해요. 예: 평소 하루 확률이 10%인데 ×4 면 약 31% (승산에 곱함) · 시간이 지나 평소 켜는 시각을 넘기면 저절로 내려가요. 문구 칸에 이유(예: 10주년)를 적으면 메인 카드에 보여요. </p>
+        '확률 올리기'는 기념일처럼 방송할 것 같은 날, '기념일이라 켤 가능성 %'를 평소 계산과 합쳐요 (하루 확률 = 1 − (1 − 평소)(1 − 기념일) · 평소 확률이 높은 날이면 더 올라감). 시간대는 평소 켜는 시각을 넓게 따라가서 밤이 깊어질수록 저절로 내려가요. 문구 칸에 이유(예: 10주년)를 적으면 메인 카드에 보여요. </p>
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
         <input type="date" value={date} onChange={(e) => setDate(e.target.value)} className={field} aria-label="날짜" />
         <select value={type} onChange={(e) => setType(e.target.value as 'on' | 'off' | 'boost')} className={field} aria-label="종류">
@@ -272,7 +272,7 @@ function DateOverridesCard({ list, onChange, onSave, saving }: { list: DateOverr
           <option value="boost">확률 올리기</option>
         </select>
         {type === 'boost'
-          ? <label className={`${field} flex items-center gap-1`}>배율 ×<input type="number" min={1.1} max={200} step={0.5} value={mult} onChange={(e) => setMult(Number(e.target.value) || 1)} className="w-14 bg-transparent outline-none tabular-nums" aria-label="기념일 배율" /></label>
+          ? <label className={`${field} flex items-center gap-1`}>기념일 <input type="number" min={1} max={95} value={chance} onChange={(e) => setChance(Number(e.target.value) || 0)} className="w-12 bg-transparent outline-none tabular-nums" aria-label="기념일이라 켤 가능성(%)" />%</label>
           : <input type="time" value={time} onChange={(e) => setTime(e.target.value)} disabled={type !== 'on'} className={`${field} disabled:opacity-40`} aria-label="예정 시각 (선택)" />}
         <button type="button" onClick={add} className="inline-flex items-center justify-center gap-1 rounded-xl bg-purple-600 text-white text-xs font-bold px-3 py-2 cursor-pointer">
           <Plus className="w-3.5 h-3.5" /> 추가
@@ -284,7 +284,7 @@ function DateOverridesCard({ list, onChange, onSave, saving }: { list: DateOverr
           {sorted.map((o) => (
             <div key={o.date} className={`flex items-center gap-3 px-3 py-2.5 text-xs ${o.date < kstToday ? 'opacity-50' : ''}`}>
               <span className="font-bold tabular-nums w-24 shrink-0">{o.date}</span>
-              <span className={`px-2 py-0.5 rounded-md font-bold shrink-0 ${o.type === 'on' ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300' : o.type === 'boost' ? 'bg-amber-100 text-amber-700 dark:bg-amber-950/50 dark:text-amber-300' : 'bg-zinc-100 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300'}`}>{o.type === 'on' ? `방송 예정${o.time ? ` ${o.time}` : ''}` : o.type === 'boost' ? ((o as any).mult > 1 ? `확률 ×${(o as any).mult}` : `최소 ${o.min ?? 0}%`) : '휴방'}</span>
+              <span className={`px-2 py-0.5 rounded-md font-bold shrink-0 ${o.type === 'on' ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300' : o.type === 'boost' ? 'bg-amber-100 text-amber-700 dark:bg-amber-950/50 dark:text-amber-300' : 'bg-zinc-100 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300'}`}>{o.type === 'on' ? `방송 예정${o.time ? ` ${o.time}` : ''}` : o.type === 'boost' ? `기념일 +${(o as any).chance ?? o.min ?? 0}%${(o as any).mult > 1 ? ` ×${(o as any).mult}` : ''}` : '휴방'}</span>
               <span className="flex-1 min-w-0 truncate text-zinc-500">{o.note || (o.date < kstToday ? '지난 날짜' : '')}</span>
               <button type="button" onClick={() => onChange(list.filter((x) => x.date !== o.date))} className="p-1.5 rounded-lg text-zinc-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-950/30 cursor-pointer" aria-label={`${o.date} 삭제`}>
                 <Trash2 className="w-3.5 h-3.5" />
