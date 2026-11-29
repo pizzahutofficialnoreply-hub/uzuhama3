@@ -27,12 +27,22 @@ import { VideoCard } from '../RecommendTab';
 import { usePlaylists, type Playlist } from '../../../hooks/usePlaylists';
 import { buildGameCatalog, inferPlaylistGame } from '../../../utils/playlistGames';
 import { usePrefs } from '../../../utils/userPrefs';
+import { getVideo } from '../../../utils/videoRegistry';
+import { shortEditMap } from '../../../utils/shortEdits';
 export type { Playlist, PlaylistItem } from '../../../hooks/usePlaylists';
 const CARDS_PER_PAGE = 9;
 // iOS 처럼 살짝 감기며 멈추는 스프링
 const IOS_SPRING = { type: 'spring' as const, stiffness: 340, damping: 32, mass: 1 };
 
 /** 유튜브 영상 ID → 그 영상이 등록된 방송 기록 (생방송·쇼츠 버튼, 카드 미리보기용) */
+/** 재생목록 영상의 쇼츠: 그 방송 쇼츠 중 이 편집본과 짝인 것(+짝을 모르는 것)만 */
+function pairedShorts(hit: { log: any; edit: any } | undefined): any[] {
+  const list = Array.isArray(hit?.log?.shorts) ? hit!.log.shorts : [];
+  if (!hit?.edit?.url) return list;
+  const pair = shortEditMap(hit.log);
+  return list.filter((x: any) => { const e = pair.get(extractYoutubeId((typeof x === 'string' ? x : x?.url) || '') || ''); return !e || e === hit.edit.url; });
+}
+
 export function useLogIndex(logs: any) {
   // 편집본 + 생방(다시보기)도: 내 재생목록에는 생방이 담길 수도 있음
   return useMemo(() => {
@@ -140,6 +150,9 @@ function PlaylistDetail({ playlist, channelTitle, channelThumbnail, matchedIds, 
             <div className="flex flex-col gap-1.5">
               {pageItems.map((it, i) => {
                 const hit = logIndex.get(it.videoId);
+                const canon = getVideo(it.videoId);
+                const comp = Boolean(canon?.isCompilation);
+                const multi = comp || (canon?.allBroadcastDates?.length || 0) > 1;
                 return (
                   <VideoListRow
                     key={`${it.videoId}-${i}`}
@@ -148,9 +161,11 @@ function PlaylistDetail({ playlist, channelTitle, channelThumbnail, matchedIds, 
                     videoId={it.videoId}
                     title={it.title}
                     href={`https://www.youtube.com/watch?v=${it.videoId}&list=${playlist.id}`}
-                    liveUrl={hit?.log?.vods?.find((v: any) => v?.url)?.url}
-                    shorts={hit?.log?.shorts || []}
-                    badge={!hit && playlistGame ? playlistGame.name : undefined}
+                    // 몰아보기·여러 생방송이면 한 방송의 생방송·쇼츠를 붙이지 않고 '몰아보기'로 (카드를 열면 방송마다 한 카드)
+                    isCompilation={comp}
+                    liveUrl={multi ? undefined : hit?.log?.vods?.find((v: any) => v?.url)?.url}
+                    shorts={multi ? [] : pairedShorts(hit)}
+                    badge={comp ? `몰아보기 · ${canon.games?.length || canon.allBroadcastDates?.length || 0}개 게임` : multi ? `${canon.allBroadcastDates.length}개 생방` : !hit && playlistGame ? playlistGame.name : undefined}
                     highlighted={matchedIds?.has(it.videoId)}
                     shareText={() => formatRecommendShareText({ id: it.videoId, videoTitle: it.title, videoUrl: `https://www.youtube.com/watch?v=${it.videoId}`, parentLog: hit?.log, allBroadcastDates: hit?.log?.date ? [hit.log.date] : [] }, logs)}
                   />
@@ -161,10 +176,12 @@ function PlaylistDetail({ playlist, channelTitle, channelThumbnail, matchedIds, 
             <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4 px-1.5">
               {pageItems.map((it, i) => {
                 const hit = logIndex.get(it.videoId);
+                const canon = getVideo(it.videoId);
+                const multi = Boolean(canon?.isCompilation) || (canon?.allBroadcastDates?.length || 0) > 1;
                 return (
                   <VideoCard
                     key={`${it.videoId}-${i}`}
-                    video={{
+                    video={multi ? canon : {
                       id: it.videoId,
                       videoTitle: it.title,
                       videoUrl: `https://www.youtube.com/watch?v=${it.videoId}`,
@@ -177,7 +194,7 @@ function PlaylistDetail({ playlist, channelTitle, channelThumbnail, matchedIds, 
                     }}
                     allLogs={logs}
                     onPick={onPick}
-                    linkedShorts={(hit?.log?.shorts || []).length ? (hit.log.shorts as any[]).map((x: any) => (typeof x === 'string' ? { url: x } : { url: x?.url, title: x?.title })).filter((x: any) => x.url) : undefined}
+                    linkedShorts={!multi && pairedShorts(hit).length ? pairedShorts(hit).map((x: any) => (typeof x === 'string' ? { url: x } : { url: x?.url, title: x?.title })).filter((x: any) => x.url) : undefined}
                     onNavigateToCalendar={onNavigateToCalendar}
                   />
                 );

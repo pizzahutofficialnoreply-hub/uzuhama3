@@ -52,6 +52,7 @@ import { useViewStyle } from '../../hooks/useViewStyle';
 import { YoutubeLogo, ShortsIcon, PlaySquare, GlassPlayButton } from '../common/MediaIcons';
 import { PlaylistsFeed, HomePlaylists } from './recommend/PlaylistsFeed';
 import { REVEAL_EVENT, takePendingReveal } from '../../utils/revealVideo';
+import { setVideos } from '../../utils/videoRegistry';
 import { MyPlaylists } from './recommend/MyPlaylists';
 import { currentSeason, isSeasonDate, type Season } from '../../utils/seasonal';
 import { usePlaylists } from '../../hooks/usePlaylists';
@@ -1304,6 +1305,8 @@ export function RecommendTab({
 
     return Array.from(videoMap.values());
   }, [data, playlistGameMap, channelVideos]);
+  // 재생목록 카드 등에서 같은 영상 정보(몰아보기 합친 것)를 쓰도록
+  useEffect(() => { setVideos(allVideos, (v) => extractYoutubeId(v.videoUrl) || v.id); }, [allVideos]);
 
   // 태그·썸네일 글자 검색 색인 (한 번 받아 기기에 저장, 없는 영상만 서버가 한 번씩 추출)
   const knownYtIds = useMemo(() => [...new Set(allVideos.map((v: any) => extractYoutubeId(v.videoUrl) || v.id).filter((id: any) => typeof id === 'string' && /^[A-Za-z0-9_-]{11}$/.test(id)))] as string[], [allVideos]);

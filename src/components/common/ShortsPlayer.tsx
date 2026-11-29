@@ -16,6 +16,7 @@ import { extractYoutubeId } from '../../utils/urlUtils';
 import { cleanShortsTitle } from '../../utils/videoSearch';
 import { PlaySquare, YoutubeLogo } from './MediaIcons';
 import { openAiCard, appLogs } from './AiCardExpand';
+import { shortLinks } from '../../utils/shortEdits';
 import { loadDetail, SummaryBody, CompilationSummary, goSearch } from './AiSummaryHost';
 import { VideoCardInfo, findVideo } from './VideoCardInfo';
 import { SimilarVideos } from './SimilarVideos';
@@ -118,7 +119,7 @@ export function ShortsPlayer({ items, startIndex, onClose, allLogs, autoNext = f
   const loadedId = useRef('');
 
   const idOf = (i: number) => extractYoutubeId(items[i]?.url || '') || '';
-  const cur = items[index];
+  let cur = items[index];
 
   const command = useCallback((func: string, args: any[] = []) => frameCommand(func, args), []);
 
@@ -349,6 +350,12 @@ export function ShortsPlayer({ items, startIndex, onClose, allLogs, autoNext = f
   };
 
   if (!cur) return null;
+  // 생방송·편집본 버튼: 넘겨받은 게 없으면 방송 기록에서 찾음 (편집본은 이 쇼츠와 짝인 것만)
+  if (!cur.liveUrl || !cur.editUrl) {
+    const d = shortLinks(idOf(index), allLogs || appLogs);
+    if (!cur.liveUrl && d.liveUrl) cur = { ...cur, liveUrl: d.liveUrl };
+    if (!cur.editUrl && d.editUrl) cur = { ...cur, editUrl: d.editUrl };
+  }
   const translate = `translateY(calc(${-index * 100}% + ${drag}px))`;
 
   const stop = { onTouchStart: (e: React.TouchEvent) => e.stopPropagation(), onTouchMove: (e: React.TouchEvent) => e.stopPropagation(), onTouchEnd: (e: React.TouchEvent) => e.stopPropagation() };

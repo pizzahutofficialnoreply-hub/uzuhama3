@@ -225,7 +225,12 @@ export function AiCardExpandHost({ logs }: { logs?: Record<string, any> } = {}) 
         if (!r.width || !r.height) { setPlay(null); setDock(null); return; }
       }
       if (L && r) {
-        L.style.transform = `translate(${r.left}px, ${r.top}px)`;
+        // 닫힌 뒤(이어서 재생): 페이지에 붙여 둠(absolute + 문서 좌표) → 스크롤하면 브라우저가 그대로 같이 움직임
+        //  (예전엔 fixed 로 두고 매 프레임 따라가서, 아이폰에서 스크롤할 때 한 박자 늦게 따라왔음)
+        const docked = !t;
+        L.style.position = docked ? 'absolute' : 'fixed';
+        const x = r.left + (docked ? window.scrollX : 0), y = r.top + (docked ? window.scrollY : 0);
+        L.style.transform = `translate(${x}px, ${y}px)`;
         L.style.width = `${r.width}px`; L.style.height = `${r.height}px`;
         L.style.borderRadius = radius;
       }

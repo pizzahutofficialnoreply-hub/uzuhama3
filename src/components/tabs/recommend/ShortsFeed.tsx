@@ -15,6 +15,7 @@ import { tokensOf } from '../../../utils/interest';
 import { cleanShortsTitle } from '../../../utils/videoSearch';
 import { applyShortsOverrides, useLinkOverrides } from '../../../utils/linkOverrides';
 import { isHit, makeDoc, scoreDoc, type QueryPlan } from '../../../utils/searchPlan';
+import { shortEditMap } from '../../../utils/shortEdits';
 
 /** 추천 영상 > Shorts 탭: 채널 쇼츠 전체 + 기록에 등록된 쇼츠 + #shorts 몰아보기 (업로드순 기본 / 생방일순) */
 interface ShortsFeedProps {
@@ -119,9 +120,10 @@ export function ShortsFeed({ logs, searchTerm, plan, chosung = true, exclude, se
   const allShorts = useMemo(() => {
     const list = Array.isArray(logs) ? logs : Object.values(logs || {});
     const byId = new Map<string, ShortEntry>();
-    const linksOf = (log: any) => ({
+    // 편집본: 같은 방송의 편집본 중 이 쇼츠와 짝인 것 (제목·게임으로 · 애매하면 없음) — 예전엔 첫 편집본을 무조건 붙였음
+    const linksOf = (log: any, shortId?: string) => ({
       liveUrl: (Array.isArray(log?.vods) ? log.vods : []).find((v: any) => v?.url)?.url,
-      editUrl: (Array.isArray(log?.edited) ? log.edited : []).find((v: any) => v?.url && !v.isCompilation && !v.compilationId)?.url,
+      editUrl: shortId ? shortEditMap(log).get(shortId) : (Array.isArray(log?.edited) ? log.edited : []).find((v: any) => v?.url && !v.isCompilation && !v.compilationId)?.url,
     });
     // 같은 쇼츠가 여러 방송에 들어 있으면(여러 방송 장면을 모은 쇼츠) → 몰아보기로
     const multi = new Map<string, any[]>();
@@ -140,7 +142,7 @@ export function ShortsFeed({ logs, searchTerm, plan, chosung = true, exclude, se
           category: (typeof s === 'string' ? '' : s?.category) || log?.category || '',
           genres: genresOfLog ? genresOfLog(log) : [],
           gameNames: gameNamesOfLog(log),
-          ...linksOf(log),
+          ...linksOf(log, id),
         });
       });
       // 2) 제목이나 카테고리에 #shorts 가 붙은 몰아보기
@@ -220,7 +222,7 @@ export function ShortsFeed({ logs, searchTerm, plan, chosung = true, exclude, se
       if (!rel) return;
       const relLog = logOfRel(rel);
       if (logByLive.has(rel)) { if (!e.liveUrl) e.liveUrl = `https://www.youtube.com/watch?v=${rel}`; }
-      else if (!e.editUrl) e.editUrl = `https://www.youtube.com/watch?v=${rel}`;
+      else e.editUrl = `https://www.youtube.com/watch?v=${rel}`; // 쇼츠 아래에 올린 사람이 직접 건 영상이 제일 확실 (짝 맞추기보다 먼저)
       if (relLog) {
         const l = linksOf(relLog);
         if (!e.liveUrl && l.liveUrl) e.liveUrl = l.liveUrl;

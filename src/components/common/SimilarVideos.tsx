@@ -3,6 +3,7 @@ import { liveTitle } from '../../utils/liveTitle';
 import { VideoCardInfo } from './VideoCardInfo';
 import type { BroadcastLog } from '../../types';
 import { useVideoMeta, formatDuration, formatRelativeTime } from '../../hooks/useVideoDuration';
+import { shortEditMap } from '../../utils/shortEdits';
 
 /**
  * 펼친 영상 아래 '비슷한 영상' (유튜브 앱처럼 영상 밑에 이어서)
@@ -85,9 +86,16 @@ export function SimilarVideos({ id, title, logs, ai, onPick, onShorts, part }: {
       const isLive = (l.vods || []).some((v) => ytId(v?.url) === id);
       const push = (v: any, kind: 'video' | 'live' | 'short') => { const vid = ytId(v?.url); if (!vid || seen.has(vid)) return; seen.add(vid); out.push({ id: vid, title: v.title || '', kind, date: l.date, games }); };
       if (!isLive) (l.vods || []).forEach((v) => push(v, 'live'));
+      // 쇼츠 ↔ 편집본 짝 (같은 방송에 편집본이 여럿일 때 제목·게임으로): 쇼츠면 짝 편집본만, 편집본이면 자기 쇼츠(+짝 모르는 쇼츠)만
+      const pair = shortEditMap(l);
+      const isShort = (l.shorts || []).some((v) => ytId(v?.url) === id);
+      const myEdit = isShort ? pair.get(id) : undefined;
+      const thisEditUrl = (l.edited || []).find((v: any) => ytId(v?.url) === id)?.url;
       // 몰아보기·웃음참기처럼 여러 방송을 묶은 영상은 '이 영상의 생방송'이 아님 (같은 날 기록에 들어 있을 뿐)
-      (l.edited || []).filter((v: any) => !v?.isCompilation && !v?.compilationId && !((v?.allBroadcastDates?.length || 0) > 2) && !/웃음\s*참기|몰아\s*보기/.test(v?.title || '')).forEach((v) => push(v, 'video'));
-      (l.shorts || []).forEach((v) => push(v, 'short'));
+      (l.edited || []).filter((v: any) => !v?.isCompilation && !v?.compilationId && !((v?.allBroadcastDates?.length || 0) > 2) && !/웃음\s*참기|몰아\s*보기/.test(v?.title || ''))
+        .filter((v: any) => !myEdit || v.url === myEdit)
+        .forEach((v) => push(v, 'video'));
+      (l.shorts || []).filter((v: any) => { if (!thisEditUrl) return true; const e = pair.get(ytId(v?.url) || ''); return !e || e === thisEditUrl; }).forEach((v) => push(v, 'short'));
     }
     return out.slice(0, 12);
   }, [id, logs]);
