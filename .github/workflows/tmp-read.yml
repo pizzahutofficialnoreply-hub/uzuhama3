@@ -1,0 +1,26 @@
+name: tmp-read
+on: workflow_dispatch
+jobs:
+  r:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          mkdir -p out/thumbs out/ai
+          cat .github/tmpdata/ids.txt | xargs -P 24 -I{} sh -c 'curl -sf -m 20 -o out/thumbs/{}.jpg https://i.ytimg.com/vi/{}/hqdefault.jpg || true'
+          ls out/thumbs | wc -l
+          curl -s "https://uzuhama.vercel.app/api/videos/search-index?ai=ids" -o out/ai/ids.json
+          python3 - <<'PY'
+          import json,urllib.request
+          j=json.load(open('out/ai/ids.json'))
+          print({k:(len(v) if isinstance(v,list) else v) for k,v in j.items()} if isinstance(j,dict) else type(j))
+          done=(j.get('done') or [])[:0] if isinstance(j,dict) else []
+          want=['p59s4mXoBrs']+list((j.get('done') or [])[-12:])
+          for i in want:
+            try:
+              d=urllib.request.urlopen(f"https://uzuhama.vercel.app/api/videos/search-index?ai=video&id={i}",timeout=30).read()
+              open(f'out/ai/{i}.json','wb').write(d)
+            except Exception as e: print('fail',i,e)
+          PY
+      - uses: actions/upload-artifact@v4
+        with: { name: promo, path: out }
