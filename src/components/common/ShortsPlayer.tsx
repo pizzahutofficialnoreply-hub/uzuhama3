@@ -15,8 +15,11 @@ import { CompilationDetail } from './LazyCompilationDetail';
 import { extractYoutubeId } from '../../utils/urlUtils';
 import { cleanShortsTitle } from '../../utils/videoSearch';
 import { PlaySquare, YoutubeLogo } from './MediaIcons';
-import { openAiCard } from './AiCardExpand';
+import { openAiCard, appLogs } from './AiCardExpand';
 import { loadDetail, SummaryBody, CompilationSummary, goSearch } from './AiSummaryHost';
+import { VideoCardInfo, findVideo } from './VideoCardInfo';
+import { SimilarVideos } from './SimilarVideos';
+import { GameLinkCard } from './GameLinkCard';
 import { usePrefs } from '../../utils/userPrefs';
 
 /**
@@ -82,6 +85,8 @@ export function ShortsPlayer({ items, startIndex, onClose, allLogs, autoNext = f
   const [ready, setReady] = useState(false);
   const [sheetOpen, setSheetOpen] = useState(false);
   const [sheetFull, setSheetFull] = useState(false); // 자세히 보기 판: 처음엔 반쯤, 위로 끌면 크게
+  const [infoOpen, setInfoOpen] = useState(false); // 제목을 눌렀을 때: 이 쇼츠 정보 판
+  const [infoFull, setInfoFull] = useState(false);
   // 다음 쇼츠로 넘어가는 동안은 플레이어를 숨기고 썸네일을 보여 줌 (이전 영상이 잠깐 보이지 않게)
   const [switching, setSwitching] = useState(true);
   const pausedRef = useRef(false);
@@ -427,8 +432,11 @@ export function ShortsPlayer({ items, startIndex, onClose, allLogs, autoNext = f
 
           {/* 아래: 제목·날짜·링크 */}
           <div className="absolute bottom-0 inset-x-0 p-4 pb-[calc(max(1rem,env(safe-area-inset-bottom))+14px)] bg-gradient-to-t from-black/75 via-black/35 to-transparent pointer-events-none">
-            <p className="text-[length:calc(15px*var(--fs,1))] font-bold leading-snug line-clamp-2 break-keep">{cleanShortsTitle(cur.title) || '유튜브 쇼츠'}</p>
-            {cur.caption && <p className="mt-1 text-xs text-white/70">{cur.caption}</p>}
+            {/* 제목·날짜를 누르면: 카드 확장의 내용(영상 칸·추천 영상 빼고)이 아래에서 반쯤 올라옴 */}
+            <button type="button" onClick={() => { setInfoFull(false); setInfoOpen(true); }} className="pointer-events-auto block w-full text-left cursor-pointer active:opacity-70" aria-label="이 쇼츠 자세히 보기">
+              <p className="text-[length:calc(15px*var(--fs,1))] font-bold leading-snug line-clamp-2 break-keep">{cleanShortsTitle(cur.title) || '유튜브 쇼츠'}</p>
+              {cur.caption && <p className="mt-1 text-xs text-white/70">{cur.caption}</p>}
+            </button>
             <div className="mt-3 flex items-center gap-2 pointer-events-auto">
               {cur.liveUrl && (
                 <button type="button" data-lp={extractYoutubeId(cur.liveUrl) || undefined} data-lp-title={`${cur.caption || ''} 생방송`.trim()} onClick={() => openVideo(cur.liveUrl!, `${cur.caption || ''} 생방송`.trim(), '생방송')} className="h-9 px-3 rounded-full bg-white/15 backdrop-blur-md flex items-center gap-1.5 text-xs font-semibold cursor-pointer">
@@ -516,6 +524,31 @@ export function ShortsPlayer({ items, startIndex, onClose, allLogs, autoNext = f
         ) : null}
       </AnimatePresence>
 
+      <AnimatePresence>
+        {infoOpen && (
+          <>
+            <motion.div key="info-dim" className="absolute inset-0 z-30 bg-black/40" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => setInfoOpen(false)} />
+            <motion.div key="info"
+              role="dialog" aria-label="쇼츠 정보"
+              className="absolute inset-x-0 bottom-0 z-30 mx-auto w-full max-w-[min(100vw,calc(100dvh*9/16))] flex flex-col transition-[height] duration-300 rounded-t-[28px] bg-white dark:bg-zinc-950 text-zinc-900 dark:text-white pb-[env(safe-area-inset-bottom)]"
+              style={{ height: infoFull ? '92dvh' : '55dvh' }}
+              initial={{ y: '100%' }} animate={{ y: 0 }} exit={{ y: '100%' }} transition={{ type: 'spring', stiffness: 380, damping: 38 }}
+              drag="y" dragConstraints={{ top: 0, bottom: 0 }} dragElastic={{ top: 0.15, bottom: 0.6 }}
+              onDragEnd={(_, info) => {
+                if (info.offset.y < -50 || info.velocity.y < -500) setInfoFull(true);
+                else if (info.offset.y > 90 || info.velocity.y > 600) { if (infoFull) setInfoFull(false); else setInfoOpen(false); }
+              }}
+            >
+              <div className="pt-2.5 pb-1 flex justify-center shrink-0"><span className="w-10 h-1.5 rounded-full bg-zinc-300 dark:bg-zinc-700" /></div>
+              <div className="flex-1 min-h-0 overflow-y-auto px-4 pb-6" onPointerDownCapture={(e) => e.stopPropagation()} onScroll={(e) => { if ((e.currentTarget as HTMLDivElement).scrollTop > 40 && !infoFull) setInfoFull(true); }}>
+                <ShortsInfo id={idOf(index)} title={cleanShortsTitle(cur.title) || '유튜브 쇼츠'} logs={allLogs || appLogs}
+                  onPick={(id, title) => { setInfoOpen(false); openVideo(`https://www.youtube.com/watch?v=${id}`, title, ''); }}
+                  onSeek={(t) => { setInfoOpen(false); command('seekTo', [t, true]); command('playVideo'); setPaused(false); }} />
+              </div>
+            </motion.div>
+          </>
+        )}
+      </AnimatePresence>
       </div>
       {/* 길게 누르면: 아래에서 올라오는 메뉴 (⋯ 메뉴와 같은 순서) */}
       <div className="contents [&>*]:pointer-events-auto">
@@ -563,6 +596,25 @@ export function ShortsPlayer({ items, startIndex, onClose, allLogs, autoNext = f
     </div>
     </>,
     document.body
+  );
+}
+
+/** 제목을 눌렀을 때 판: 카드 확장과 같은 내용 (제목·날짜·게임 → 연결된 생방송·편집본·쇼츠 → AI 요약) · 영상 칸·추천 영상은 뺌 */
+function ShortsInfo({ id, title, logs, onPick, onSeek }: { id: string; title: string; logs?: any; onPick: (id: string, title: string) => void; onSeek: (t: number) => void }) {
+  const found = findVideo(id, logs);
+  const games: any[] = found ? ((found.it?.games?.length ? found.it.games : found.log?.games) || []).filter((g: any) => g?.name) : [];
+  return (
+    <div>
+      <VideoCardInfo id={id} title={title} logs={logs} card hideGames />
+      {games.length > 0 && (
+        <div className="mt-4">
+          <p className="mb-2 text-[length:calc(13px*var(--fs,1))] font-black">이 방송의 게임</p>
+          <div className="space-y-2">{games.map((g, i) => <GameLinkCard key={`${g.name}-${i}`} name={g.name} link={g.link} category={g.category} />)}</div>
+        </div>
+      )}
+      <SimilarVideos part="linked" id={id} title={title} logs={logs} onPick={(vid, t) => onPick(vid, t)} />
+      <SheetSummary id={id} onSeek={onSeek} />
+    </div>
   );
 }
 

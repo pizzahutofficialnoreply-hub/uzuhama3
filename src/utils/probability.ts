@@ -130,11 +130,17 @@ export function dateOverrideFor(system: SystemConfig | undefined, dayStr: string
   return (list.find((o: any) => o && o.date === dayStr && (o.type === 'on' || o.type === 'off')) || null) as { date: string; type: 'on' | 'off'; time?: string; note?: string } | null;
 }
 
-/** 날짜 보정 '확률 올리기' (관리자 › 휴방·건강 › 날짜 지정): 그날 하루 방송 확률 최소 % · 이유 */
-export function dateBoostFor(system: SystemConfig | undefined, dayStr: string): { min: number; note: string } | null {
+/**
+ * 날짜 보정 '확률 올리기' (관리자 › 휴방·건강 › 날짜 지정): 기념일 배율 · 이유
+ *  - 배율(mult)은 '그날 방송할 가능성(승산)'에 곱함 → 평소 계산(요일·쉰 기간·시간대)을 그대로 따라가며 올라감
+ *    (시간이 지나 평소 켜는 시각을 넘기면 저절로 내려감 · 예전 '최소 N%'처럼 하루 내내 한 값으로 고정되지 않음)
+ *  - 예전 데이터(min 만 있음)는 그대로 최소 % 로
+ */
+export function dateBoostFor(system: SystemConfig | undefined, dayStr: string): { mult: number; min: number; note: string } | null {
   const list = Array.isArray((system as any)?.dateOverrides) ? (system as any).dateOverrides : [];
-  const o = list.find((x: any) => x && x.date === dayStr && x.type === 'boost' && Number(x.min) > 0);
-  return o ? { min: Math.min(95, Number(o.min)), note: String(o.note || '').trim() } : null;
+  const o = list.find((x: any) => x && x.date === dayStr && x.type === 'boost' && (Number(x.mult) > 1 || Number(x.min) > 0));
+  if (!o) return null;
+  return { mult: Math.min(200, Math.max(1, Number(o.mult) || 1)), min: Number(o.mult) > 1 ? 0 : Math.min(95, Number(o.min) || 0), note: String(o.note || '').trim() };
 }
 
 export function computeBroadcastProbability(
@@ -275,7 +281,13 @@ export function computeBroadcastProbability(
   // 방송 예정일: 그날만 최소 92% (원래 계산이 더 높으면 그대로)
   let dayP = patternState === 'scheduled' ? Math.max(baseDayP, 0.92) : baseDayP;
   if (patternState === 'scheduled') patternLogOdds = logit(dayP) - logit(Math.min(0.999, Math.max(0.001, baseDayP)));
-  if (boost && dayP < boost.min / 100) {
+  if (boost && boost.mult > 1) {
+    // 기념일 배율: 승산(odds)에 곱함 = 로그 승산에 ln(배율)을 더함
+    dayP = Math.min(0.97, sigmoid(logit(Math.min(0.999, Math.max(0.001, dayP))) + Math.log(boost.mult)));
+    patternLogOdds += Math.log(boost.mult);
+    patternState = 'special';
+    patternLabel = `날짜 보정${boost.note ? ` · ${boost.note}` : ''} (×${boost.mult})`;
+  } else if (boost && boost.min > 0 && dayP < boost.min / 100) {
     dayP = boost.min / 100;
     patternLogOdds = logit(dayP) - logit(sigmoid(logit(smoothed) + gapLogOdds));
     patternState = 'special';
