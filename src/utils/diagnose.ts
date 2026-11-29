@@ -48,6 +48,9 @@ export function deviceInfo(model = ''): DeviceInfo {
   const ios = ua.match(/OS (\d+)[._](\d+)?(?:[._](\d+))? like Mac/);
   const safariVer = Number(ua.match(/Version\/(\d+)/)?.[1] || 0);
   const and = ua.match(/Android (\d+(?:\.\d+)?)/);
+  // 갤럭시 탭 등은 기본이 '데스크톱 버전'이라 Linux PC 처럼 보냄 → 터치 화면이 있는 Linux 는 안드로이드 태블릿으로
+  const uadPlat = String((navigator as any).userAgentData?.platform || '');
+  const desktopAndroid = !and && /Linux/.test(ua) && !/CrOS/.test(ua) && (navigator.maxTouchPoints > 1 || uadPlat === 'Android');
   const isIpad = /iPad/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
   const isIphone = /iPhone/.test(ua);
   let device = 'PC';
@@ -61,13 +64,14 @@ export function deviceInfo(model = ''): DeviceInfo {
     device = m && m !== 'K' ? (named ? `${named} (${m})` : m) : 'Android 기기';
   } else if (/Mac/.test(ua)) device = 'Mac';
   else if (/Windows/.test(ua)) device = 'Windows PC';
+  else if (desktopAndroid) device = (model && GALAXY.find(([re]) => re.test(model))?.[1]) || (model ? model : (/SamsungBrowser/.test(ua) || Math.min(screen.width, screen.height) >= 600 ? '안드로이드 태블릿' : '안드로이드 기기'));
   else if (/Linux/.test(ua)) device = 'Linux';
   const guessed = device;
   const named = getDeviceName();
   if (named) device = named;
   // iOS 26부터 사파리가 OS 버전을 옛 값으로 고정해 보냄 → 사파리 버전(= iOS 버전)을 씀
   const iosVer = ios ? (safariVer >= 26 ? `${safariVer}${ua.match(/Version\/\d+\.(\d+)/)?.[1] && ua.match(/Version\/\d+\.(\d+)/)![1] !== '0' ? `.${ua.match(/Version\/\d+\.(\d+)/)![1]}` : ''}` : `${ios[1]}${ios[2] ? `.${ios[2]}` : ''}`) : '';
-  const os = ios ? `${isIpad ? 'iPadOS' : 'iOS'} ${iosVer}` : and ? `Android ${and[1]}` : /Windows NT 10/.test(ua) ? 'Windows 10/11' : /Mac OS X ([\d_]+)/.test(ua) ? `macOS ${(ua.match(/Mac OS X ([\d_]+)/)?.[1] || '').replace(/_/g, '.')}` : navigator.platform || '';
+  const os = ios ? `${isIpad ? 'iPadOS' : 'iOS'} ${iosVer}` : and ? `Android ${and[1]}` : desktopAndroid ? 'Android (데스크톱 모드)' : /Windows NT 10/.test(ua) ? 'Windows 10/11' : /Mac OS X ([\d_]+)/.test(ua) ? `macOS ${(ua.match(/Mac OS X ([\d_]+)/)?.[1] || '').replace(/_/g, '.')}` : navigator.platform || '';
   const browser = /CriOS|Chrome\//.test(ua) && !/Edg|SamsungBrowser|Whale/.test(ua) ? `Chrome ${ua.match(/(?:CriOS|Chrome)\/(\d+)/)?.[1] || ''}` : /SamsungBrowser\/(\d+)/.test(ua) ? `삼성 인터넷 ${ua.match(/SamsungBrowser\/(\d+)/)?.[1]}` : /Whale\/(\d+)/.test(ua) ? `웨일 ${ua.match(/Whale\/(\d+)/)?.[1]}` : /Edg\/(\d+)/.test(ua) ? `Edge ${ua.match(/Edg\/(\d+)/)?.[1]}` : /Firefox\/(\d+)/.test(ua) ? `Firefox ${ua.match(/Firefox\/(\d+)/)?.[1]}` : /Safari/.test(ua) ? `Safari ${safariVer || ''}` : '기타';
   const standalone = window.matchMedia?.('(display-mode: standalone)').matches || (navigator as any).standalone;
   let notes: any[] = [];

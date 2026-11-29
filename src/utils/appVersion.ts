@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { onThisSite, padBuild } from './channel';
 
 /**
  * 앱 버전 = 가장 최근 패치노트(개발자 노트 제외)의 버전
@@ -18,8 +19,9 @@ const today = () => new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10
 
 export function latestReleaseVersion(notes: any[]): string {
   const t = today();
+  // 베타 링크는 베타·공통 글, 메인은 메인·공통 글의 가장 높은 버전
   return (Array.isArray(notes) ? notes : [])
-    .filter((n) => n && n.category !== 'dev' && /^\d+(\.\d+)+/.test(String(n.version || '')) && n.version !== '0.0.0' && (!n.date || n.date <= t))
+    .filter((n) => n && n.category !== 'dev' && onThisSite(n) && /^\d+(\.\d+)+/.test(String(n.version || '')) && n.version !== '0.0.0' && (!n.date || n.date <= t))
     .map((n) => String(n.version))
     .sort((a, b) => cmpVer(b, a))[0] || '';
 }
@@ -37,7 +39,7 @@ function ensureFetched() {
   }).catch(() => {});
 }
 
-export const formatVersion = (v: string) => (v ? (v.startsWith('v') ? v : `v${v}`) : '');
+export const formatVersion = (v: string) => (v ? padBuild(v.startsWith('v') ? v : `v${v}`) : '');
 
 export function useAppVersion(fallback?: string): string {
   const [v, setV] = useState(() => latestReleaseVersion(readCache()));

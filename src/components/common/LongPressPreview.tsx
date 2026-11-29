@@ -61,6 +61,17 @@ export function LongPressPreview() {
     let releaseXY: { x: number; y: number } | null = null;
     const clear = () => { if (timer) clearTimeout(timer); timer = 0; start = null; };
     // 터치 이벤트로 받음: 아이폰은 '손가락 터치' 안에서 시작한 타이머여야 진동(스위치 방식)을 허락할 가능성이 큼
+    const fireNow = () => {
+      const st = start; clear();
+      if (!st || !st.el.isConnected) return;
+      const tg = readTarget(st.el, st.from);
+      if (!tg) return;
+      firedAt.current = Date.now();
+      holding = true;
+      iosHaptic();
+      triggerHaptic(14);
+      setT(tg);
+    };
     const onStart = (e: TouchEvent) => {
       if (e.touches.length !== 1) { clear(); return; }
       const from = e.target as HTMLElement | null;
@@ -72,17 +83,7 @@ export function LongPressPreview() {
       const tch = e.touches[0];
       lastXY = { x: tch.clientX, y: tch.clientY };
       start = { x: tch.clientX, y: tch.clientY, el, from };
-      timer = window.setTimeout(() => {
-        const st = start; clear();
-        if (!st || !st.el.isConnected) return;
-        const tg = readTarget(st.el, st.from);
-        if (!tg) return;
-        firedAt.current = Date.now();
-        holding = true;
-        iosHaptic();
-        triggerHaptic(14);
-        setT(tg);
-      }, HOLD_MS);
+      timer = window.setTimeout(fireNow, HOLD_MS);
     };
     const onMove = (e: TouchEvent) => {
       const tch = e.touches[0];
@@ -104,9 +105,14 @@ export function LongPressPreview() {
       }
     };
     // 갤럭시 크롬은 링크를 길게 누르면 자기 메뉴를 띄움 → 우리 미리보기가 맡는 곳에서는 막음
+    // 브라우저 길게 누르기 메뉴(우클릭 메뉴): 터치 화면이면 영상·링크 위에서는 늘 막음
+    //  (갤럭시 탭 '데스크톱 버전'처럼 그 메뉴가 우리 미리보기보다 먼저 뜨면 겹쳐서 안 보였음 → 그 신호로 바로 미리보기)
+    const coarse = () => { try { return navigator.maxTouchPoints > 0 && !window.matchMedia('(hover: hover) and (pointer: fine)').matches; } catch { return false; } };
     const onMenu = (e: Event) => {
       const el = (e.target as HTMLElement | null)?.closest?.(SELECTOR);
-      if (el && (start || holding || Date.now() - firedAt.current < 1500)) e.preventDefault();
+      if (!el) return;
+      if (start || holding || Date.now() - firedAt.current < 1500 || coarse()) e.preventDefault();
+      if (start && !holding && timer) { const fire = timer; window.clearTimeout(fire); timer = 0; fireNow(); }
     };
     window.addEventListener('touchstart', onStart, { passive: true, capture: true }); // 먼저 받기 (쇼츠 뷰어처럼 손가락을 안에서 막는 화면에서도)
     window.addEventListener('touchmove', onMove, { passive: true, capture: true }); // 먼저 받기 (쇼츠 뷰어처럼 손가락을 안에서 막는 화면에서도)

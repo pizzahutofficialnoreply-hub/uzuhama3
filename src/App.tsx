@@ -55,7 +55,7 @@ export function formatNoticeText(text: string): React.ReactNode {
 
 import { useInstallPrompt } from './hooks/useInstallPrompt';
 import { useRealtimeNotification } from './hooks/useRealtimeNotification';
-import { Download, LogIn, ArrowLeft, Settings as SettingsIcon } from 'lucide-react';
+import { Download, LogIn, ArrowLeft, Settings as SettingsIcon, MessageSquareText } from 'lucide-react';
 // 설정·처음 시작 화면은 열 때만 불러옴
 const SettingsView = lazy(() => import('./components/SettingsView').then((m) => ({ default: m.SettingsView })));
 import { Tutorial, TUTORIAL_START_EVENT } from './components/Tutorial';
@@ -96,6 +96,8 @@ import { wideAt } from './utils/layoutSize';
 import { setGameCategories } from './utils/gameCategory';
 import { initBgm } from './utils/bgm';
 import { startShake } from './utils/shake';
+import { isBetaSite } from './utils/channel';
+import { BetaWelcome, betaWelcomeSeen } from './components/BetaWelcome';
 import { REVEAL_EVENT } from './utils/revealVideo';
 import { ShakeSheet } from './components/common/ShakeSheet';
 import { triggerHaptic } from './utils/haptics';
@@ -210,6 +212,10 @@ function MainApp() {
       window.history.pushState({ view: 'feedback' }, '', window.location.pathname);
     } catch {}
   };
+
+  // 베타 링크: 처음 한 번 '베타 프로그램에 오신 걸 환영해요' (끝나야 처음 시작 화면이 뜸)
+  const beta = isBetaSite();
+  const [betaWelcome, setBetaWelcome] = useState(() => beta && !betaWelcomeSeen());
 
   // 실험실 '흔들어서 문제 신고': 흔들면 의견 보내기 창
   const openFeedbackRef = useRef(openFeedback); openFeedbackRef.current = openFeedback;
@@ -988,7 +994,7 @@ function MainApp() {
       {(() => {
         if (dismissedSystemNotice) return null;
         
-        const activeModalNotices = (data.system?.noticeList || []).map(n => (newBuild && String(n.id).startsWith('auto-patch')
+        const activeModalNotices = (data.system?.noticeList || []).filter((n: any) => isBetaSite() || !String(n?.id || '').startsWith('auto-')).map(n => (newBuild && String(n.id).startsWith('auto-patch')
           ? { ...n, links: [{ title: '새로고침해서 새 버전 쓰기', url: RELOAD_LINK }, ...(n.links || [])] }
           : n)).filter(n => {
           if (!n.active) return false;
@@ -1096,6 +1102,7 @@ function MainApp() {
               title="홈(요약)으로 이동 및 최상단 스크롤"
             >
               <HeaderTitle decor={(data?.system as any)?.titleDecor} events={data?.system?.events} />
+              {beta && <span className="shrink-0 px-1.5 py-0.5 rounded-md bg-purple-600 text-white text-[10px] font-black tracking-wider leading-none" aria-label="베타">BETA</span>}
             </button>
             {(() => { const dd = activeDdays(data?.system?.events); return dd.length > 0 ? <HeaderDday items={dd} /> : null; })()}
           </div>
@@ -1118,6 +1125,13 @@ function MainApp() {
               )}
             </AnimatePresence>
 
+            {/* 베타: 의견 보내기를 설정 밖으로 (바로 누를 수 있게) */}
+            {beta && (
+              <button type="button" id="header-feedback-btn" onClick={() => openFeedback()} aria-label="의견 보내기" title="의견 보내기"
+                className="flex items-center justify-center min-w-[36px] min-h-[36px] p-1.5 rounded-xl transition-all touch-manipulation cursor-pointer shrink-0 border shadow-2xs bg-zinc-100 dark:bg-zinc-800 hover:bg-zinc-200 dark:hover:bg-zinc-700 active:scale-95 text-zinc-700 dark:text-zinc-300 border-zinc-200/60 dark:border-zinc-700/60">
+                <MessageSquareText className="w-[18px] h-[18px]" />
+              </button>
+            )}
             <button 
               type="button"
               id="header-settings-btn"
@@ -1144,7 +1158,7 @@ function MainApp() {
 
       {/* 헤더 바로 밑 위치 띠 공지 (점검 예고는 노란색, 점검 완료는 초록색, 기본 공지는 보라색 유지) */}
       {(() => {
-        const bannerNotices = (data.system?.noticeList || []).filter(
+        const bannerNotices = (data.system?.noticeList || []).filter((n: any) => isBetaSite() || !String(n?.id || '').startsWith('auto-')).filter(
           n => n.active && (n.type === 'small' || n.type === 'both' || !n.type || (n.type !== 'big' && (data.system?.noticeType === 'small' || data.system?.noticeType === 'both')))
         ).map(n => (newBuild && String(n.id).startsWith('auto-patch')
           // 새 버전이 나왔는데 아직 예전 화면이면: 공지에 새로고침 버튼
@@ -1481,7 +1495,8 @@ function MainApp() {
         </Suspense>
       )}
       {/* 처음 시작 화면: 아직 안 본(또는 관리자가 버전을 올린) 경우에만 불러옴 */}
-      {data.system?.onboardingEnabled !== false && onboardingSeenVersion() < (Number(data.system?.onboardingVersion) || 1) && (
+      {betaWelcome && <BetaWelcome onDone={() => setBetaWelcome(false)} onExplore={() => navigate('/patch')} />}
+      {!betaWelcome && data.system?.onboardingEnabled !== false && onboardingSeenVersion() < (Number(data.system?.onboardingVersion) || 1) && (
         <Suspense fallback={null}>
           <Onboarding
             enabled

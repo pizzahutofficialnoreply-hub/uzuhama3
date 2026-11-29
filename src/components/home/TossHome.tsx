@@ -119,6 +119,8 @@ export function TossHome({ data, onOpenDate, onOpenStats, onOpenVideo }: {
 
   if (!logs.length) return null;
   const dayText = (d: string) => format(parseISO(d), 'M월 d일 (E)', { locale: ko });
+  // 새 영상: 유튜브에 올린 날 (한국 시간 · 모르면 방송일)
+  const upText = (v: { t?: string; date: string }) => { const ms = v.t && /T\d{2}:\d{2}:\d{2}(\.\d+)?Z$/.test(v.t) ? Date.parse(v.t) : NaN; return isNaN(ms) ? dayText(v.date) : dayText(new Date(ms + 9 * 3600000).toISOString().slice(0, 10)); };
 
   return (
     <div id="summary-home" className="space-y-3 stagger scroll-mt-24">
@@ -148,9 +150,9 @@ export function TossHome({ data, onOpenDate, onOpenStats, onOpenVideo }: {
                 const id = extractYoutubeId(v.url);
                 return (
                   <Row key={v.url} lp={id}
-                    onClick={(el) => (id ? openAiCard(id, v.title, el, `${dayText(v.date)} 영상`, { revealOnClose: true }) : onOpenVideo(null))}
+                    onClick={(el) => (id ? openAiCard(id, v.title, el, `${upText(v)} 업로드`, { revealOnClose: true }) : onOpenVideo(null))}
                     icon={<Thumb src={thumbOf(v.url)} fallback={<Tint tone="zinc"><Film /></Tint>} />}
-                    caption={dayText(v.date)} value={v.title} />
+                    caption={`${upText(v)} 업로드`} value={v.title} />
                 );
               })}
             </div>

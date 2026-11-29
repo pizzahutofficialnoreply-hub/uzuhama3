@@ -38,6 +38,8 @@ type Note = {
   updatedAt?: string;
   /** 자동 패치(사이트 수정 모음)로 만든 글 */
   auto?: boolean;
+  /** 보이는 곳: beta(베타 링크만) · main(메인만) · both — 없으면 자동 글은 beta, 나머지는 both */
+  channel?: 'beta' | 'main' | 'both';
 };
 
 const toIso = (v: any) => (v?.toDate ? v.toDate().toISOString() : typeof v === 'string' ? v : undefined);
@@ -450,14 +452,15 @@ async function maybeHotfix(db: any, notes: Note[]) {
     const { points, ai } = hp;
     const kind: 'feature' | 'fix' = hp.kind;
     // 기준: 가장 높은 버전 (관리자가 새 버전을 냈으면 그 버전+1, 아니면 지난 자동 버전의 빌드 번호 +1)
-    const base = [st.version, ...notes.filter((n) => n.category !== 'dev' && VER_RE.test(n.version) && n.version !== '0.0.0').map((n) => n.version)]
+    // (메인만 낸 급한 수정 버전은 빼고: 베타는 베타 흐름대로 1.3.0+N …)
+    const base = [st.version, ...notes.filter((n) => n.category !== 'dev' && n.channel !== 'main' && VER_RE.test(n.version) && n.version !== '0.0.0').map((n) => n.version)]
       .filter(Boolean).sort((a, b) => verCmp(String(b), String(a)))[0] || '1.0.0';
     const ver = bumpVersion(String(base), kind);
     const { md, hm, day } = kstParts(newest);
     const content = [`## ${md} 패치 (v${ver})`, '', `패치 일시: ${md} ${hm} 경`, '', ...points.map((x) => `- ${x}`), '', '겪고 계신 오류는 설정 → 의견 보내기로 알려 주세요.'].join('\n');
     await db.collection('patch_notes').doc(`auto-${ver}`).set({
       version: ver, title: `${md} 패치 진행 사항`, category: kind === 'feature' ? 'patch' : 'hotfix', date: day, content, highlights: points.slice(0, 3),
-      author: '운영진', auto: true, commits: msgs.length, ai, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(),
+      author: '운영진', auto: true, channel: 'beta', commits: msgs.length, ai, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(),
     });
     const notice = {
       id: `auto-hotfix-${ver}`, title: `${md} ${hm} 패치 진행 사항 안내`, content: hotfixNoticeBody(ver, newest, points),
@@ -612,6 +615,7 @@ export default async function handler(req: any, res: any) {
         author: x.author || '운영진',
         ...(x.kind ? { kind: x.kind } : {}),
         ...(x.auto ? { auto: true } : {}),
+        ...(x.channel ? { channel: x.channel } : {}),
         source: 'firestore',
         updatedAt: toIso(x.updatedAt) || toIso(x.createdAt),
       };

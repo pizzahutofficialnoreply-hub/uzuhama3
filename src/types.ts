@@ -360,6 +360,8 @@ export interface SavedDraft {
 export type PatchCategory = 'patch' | 'hotfix' | 'update' | 'dev';
 
 export interface PatchNote {
+  /** 보이는 곳: beta(베타 링크만) · main(메인만) · both — 없으면 자동 패치는 beta, 나머지는 both */
+  channel?: 'beta' | 'main' | 'both';
   id: string;
   version: string; // e.g., '0.0.1', '1.0.0'
   title: string;

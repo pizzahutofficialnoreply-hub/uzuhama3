@@ -16,6 +16,7 @@ import { usePatchNotes } from '../hooks/usePatchNotes';
 import { useAuth } from '../hooks/useAuth';
 import { PatchCategory, PatchNote } from '../types';
 import { cn } from '../utils';
+import { onThisSite } from '../utils/channel';
 
 const CATEGORY_MAP: Record<PatchCategory | 'all', { label: string; color: string; bg: string; border: string }> = {
   all: {
@@ -164,7 +165,9 @@ export function PatchNotesPage({ version: propVersion }: { version?: string } = 
   const paramVersion = propVersion ?? routeVersion;
   const location = useLocation();
   const navigate = useNavigate();
-  const { patchNotes, loading } = usePatchNotes();
+  const { patchNotes: allNotes, loading } = usePatchNotes();
+  // 베타 링크는 베타·공통 글만, 메인은 메인·공통 글만
+  const patchNotes = React.useMemo(() => allNotes.filter(onThisSite), [allNotes]);
   const { user } = useAuth();
   const isAdmin = isAdminEmail(user?.email);
 

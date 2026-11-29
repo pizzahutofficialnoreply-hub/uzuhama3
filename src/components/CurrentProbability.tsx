@@ -219,8 +219,11 @@ export function CurrentProbability({
     () => computeBroadcastProbability(logs, currentTime, { system, isLive }),
     [logs, currentTime, system, isLive],
   );
-  const prob = useMemo(() => (typeof test?.prob === 'number' ? { ...probReal, finalProb: test.prob, dayProb: test.prob } : probReal), [probReal, test?.prob]);
+  const prob = useMemo(() => (typeof test?.prob === 'number' ? { ...probReal, finalProb: test.prob, dayProb: test.prob, next2hProb: test.prob } : probReal), [probReal, test?.prob]);
   const finalProb = prob.finalProb;
+  // 큰 숫자: '지금부터 2시간 안에 켤 확률' — 평소 켜는 시각을 따라 아침엔 낮고, 평소 시각 전에 가장 높고, 밤늦게 다시 낮아짐
+  //  (예전엔 '오늘 안에 켤 확률'이라 아침에 가장 높고 시간이 갈수록 내려가기만 했음 · 그 값은 아래 작은 줄로)
+  const nowProb = isLive ? 100 : Math.min(97, Math.max(0.1, prob.next2hProb));
   const aiMessages = useStatusMessages(system, currentTime);
   const daysSinceLastStream = prob.gap.daysSince ?? 0;
   const hasStreamedToday = prob.pattern.state === "streamedToday";
@@ -267,8 +270,8 @@ export function CurrentProbability({
   }
 
   useEffect(() => {
-    onProbChange?.(isLive ? 100 : finalProb);
-  }, [finalProb, isLive, onProbChange]);
+    onProbChange?.(isLive ? 100 : nowProb);
+  }, [nowProb, isLive, onProbChange]);
 
   // 15분 단위로 안정적으로 유지되면서도 시간대별로 다채롭게 전환되는 시드 인덱스
   // 15분마다 바뀌는 시드 (하루 96칸, 날짜마다 시작점이 달라 같은 시각에도 다른 문구)
@@ -517,9 +520,14 @@ export function CurrentProbability({
             className="text-7xl sm:text-8xl font-black text-zinc-900 dark:text-white tracking-[0.02em] sm:tracking-[0.025em] pl-0.5"
             style={{ WebkitTextStroke: '0.95px currentColor' }}
           >
-            <CountUp value={finalProb} />
+            <CountUp value={nowProb} />
             <span className="text-4xl sm:text-5xl ml-1 tracking-normal font-bold" style={{ WebkitTextStroke: '0.45px currentColor' }}>%</span>
           </div>
+          {!isLive && (
+            <p className="text-[length:calc(12.5px*var(--fs,1))] text-zinc-500 dark:text-zinc-400 font-medium font-hanna font-pro">
+              지금부터 2시간 안 · 오늘 안에 켤 확률 <span className="font-bold text-zinc-700 dark:text-zinc-200">{finalProb.toFixed(1)}%</span>
+            </p>
+          )}
           {peakFormattedTime && prob.time.hasData && (
             <p className="text-[length:calc(12.5px*var(--fs,1))] text-zinc-500 dark:text-zinc-400 mt-1.5 font-medium font-hanna font-pro">
               {prob.time.peakIsToday ? "오늘 가장 유력한 시간" : "다음 유력 시간 · 내일"}{" "}
@@ -657,6 +665,12 @@ export function CurrentProbability({
                       value: finalProb,
                       deltaValue: st.final,
                       prev: st.day,
+                    },
+                    {
+                      label: "지금부터 2시간 안",
+                      sub: "남은 시간 중 평소 켜는 시각이 지금 가까이에 얼마나 몰려 있는지 (위 큰 숫자)",
+                      value: nowProb,
+                      prev: finalProb,
                     },
                   ];
                   return (

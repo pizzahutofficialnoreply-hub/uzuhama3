@@ -24,6 +24,7 @@ import Markdown from 'react-markdown';
 import { RichTextEditor } from '../../common/RichTextEditor';
 import { confirmSheet } from '../../../utils/ui';
 import { PATCH_DRAFTS, type PatchDraft } from '../../../data/patchDrafts';
+import { noteChannel, type Channel } from '../../../utils/channel';
 
 const TEMPLATES: Record<PatchCategory, { title: string; highlights: string[]; content: string }> = {
   patch: {
@@ -76,6 +77,7 @@ export function AdminPatchesTab() {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [version, setVersion] = useState('1.0.1');
   const [category, setCategory] = useState<PatchCategory>('patch');
+  const [channel, setChannel] = useState<Channel>('both'); // 보이는 곳: 베타·메인 둘 다 / 베타만 / 메인만
   const [title, setTitle] = useState('');
   const [date, setDate] = useState(() => new Date().toISOString().split('T')[0]);
   const [author, setAuthor] = useState('우주하마 통계팀');
@@ -101,6 +103,7 @@ export function AdminPatchesTab() {
     setEditingId(null);
     setVersion('1.0.1');
     setCategory('patch');
+    setChannel('both');
     setTitle('');
     setDate(new Date().toISOString().split('T')[0]);
     setAuthor('우주하마 통계팀');
@@ -114,6 +117,7 @@ export function AdminPatchesTab() {
     setEditingId(note.id);
     setVersion(note.version);
     setCategory(note.category);
+    setChannel(noteChannel(note));
     setTitle(note.title);
     setDate(note.date);
     setAuthor(note.author || '우주하마 통계팀');
@@ -153,6 +157,7 @@ export function AdminPatchesTab() {
           id: editingId,
           version: cleanVersion,
           category,
+          channel,
           title: title.trim(),
           date,
           author: author.trim(),
@@ -164,6 +169,7 @@ export function AdminPatchesTab() {
         await addPatchNote({
           version: cleanVersion,
           category,
+          channel,
           title: title.trim(),
           date,
           author: author.trim(),
@@ -338,6 +344,14 @@ export function AdminPatchesTab() {
                 <option value="update">업데이트 공지 (Update)</option>
                 <option value="dev">개발자 노트 (Dev Notes)</option>
               </select>
+              <label className="block text-xs font-bold text-zinc-700 dark:text-zinc-300 mt-3 mb-1">보이는 곳</label>
+              <select value={channel} onChange={(e) => setChannel(e.target.value as Channel)}
+                className="w-full px-3.5 py-2.5 rounded-xl bg-zinc-50 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 text-xs font-bold text-zinc-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-purple-500">
+                <option value="both">베타·메인 둘 다 (새 버전 정식 출시: 예 1.4.0)</option>
+                <option value="beta">베타만 (베타 링크에서 시험 중인 것)</option>
+                <option value="main">메인만 (메인 급한 버그·보안 수정: 예 1.4.1)</option>
+              </select>
+              <p className="mt-1 text-[11px] text-zinc-500 break-keep">베타: uzuhama.vercel.app · uzuhama-beta.web.app / 메인: uzuhama.web.app. '둘 다'로 새 버전을 내면 두 곳 모두 그 버전이 되고, 베타는 그 뒤 자동 패치가 +01, +02 … 로 쌓여요.</p>
             </div>
 
             <div>
