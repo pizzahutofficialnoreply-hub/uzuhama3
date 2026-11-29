@@ -25,8 +25,10 @@ export function shortEditMap(log: any): Map<string, string> {
   if (!log || typeof log !== 'object') return new Map();
   const hit = cache.get(log); if (hit) return hit;
   const out = new Map<string, string>();
-  const edits = (Array.isArray(log.edited) ? log.edited : []).filter(isEdit);
   const shorts = (Array.isArray(log.shorts) ? log.shorts : []).filter((s: any) => s?.url);
+  // 쇼츠가 편집본 목록에도 잘못 들어간 경우가 있어서(같은 주소) 그건 편집본에서 뺌
+  const shortIds = new Set(shorts.map((s: any) => extractYoutubeId(s.url) || ''));
+  const edits = (Array.isArray(log.edited) ? log.edited : []).filter(isEdit).filter((e: any) => !shortIds.has(extractYoutubeId(e.url) || ''));
   const sid = (s: any) => extractYoutubeId(s.url) || '';
   if (edits.length === 1) shorts.forEach((s: any) => out.set(sid(s), edits[0].url));
   else if (edits.length > 1 && shorts.length) {

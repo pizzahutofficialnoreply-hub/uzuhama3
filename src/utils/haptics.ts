@@ -149,6 +149,9 @@ function makeOverlay(): HTMLLabelElement {
 function ensure(host: Element) {
   const el = host as HTMLElement;
   if (el.matches('input, select, textarea, label')) return;
+  // 상자가 없는 것(display: contents)·위치를 일부러 static 으로 둔 것은 덮개가 바깥 큰 칸 전체를 덮어 버림
+  //  (예: 기록 탭 날짜 칸의 게임 썸네일 링크 → 칸 전체가 스팀 링크가 됐음) → 덮지 않음
+  if (el.classList.contains('contents') || el.classList.contains('static') || el.style.display === 'contents') { el.querySelector(':scope > label[data-hx]')?.remove(); return; }
   const first = el.firstElementChild;
   const has = first && first.hasAttribute('data-hx') ? first : null;
   // 안쪽에 글자 입력칸·영상이 있으면 덮지 않음 (우리 숨긴 스위치는 checkbox 라 선택자에 안 걸림) · 첫 하나만 찾아 가볍게
