@@ -1,5 +1,7 @@
 name: tmp-read
 on: workflow_dispatch
+permissions:
+  contents: write
 jobs:
   r:
     runs-on: ubuntu-latest
@@ -22,5 +24,7 @@ jobs:
               open(f'out/ai/{i}.json','wb').write(d)
             except Exception as e: print('fail',i,e)
           PY
-      - uses: actions/upload-artifact@v4
-        with: { name: promo, path: out }
+      - run: |
+          cd out && git init -q && git checkout -q -b tmp-promo-data && git add -A
+          git -c user.name=bot -c user.email=bot@example.com commit -qm data
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" tmp-promo-data
