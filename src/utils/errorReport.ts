@@ -9,7 +9,17 @@ import { checkSubmit, noteSubmit, visitorId } from './submitGuard';
  * - 개인정보는 보내지 않음 (오류 문구, 화면 경로, 브라우저 종류만)
  */
 const IGNORE = /ResizeObserver loop|Script error\.?$|chrome-extension:|moz-extension:|safari-extension:|Non-Error promise rejection|Load failed|Failed to fetch|NetworkError|The operation was aborted|AbortError|cancelled|QuotaExceeded|play\(\) request was interrupted/i;
-const VERSION_RE = /Failed to fetch dynamically imported module|Importing a module script failed|ChunkLoadError/i;
+const VERSION_RE = /Failed to fetch dynamically imported module|Importing a module script failed|ChunkLoadError|error loading dynamically imported module|Expected a JavaScript.*MIME type/i;
+/** 새 버전 배포 직후: 옛 화면이 지워진 코드 파일을 찾다 실패하면 새로 고침 (30초에 한 번까지 · 예전엔 한 세션에 한 번뿐이라 두 번째 배포 땐 그대로 멈췄음) */
+export function reloadForNewVersion(): boolean {
+  try {
+    const last = Number(sessionStorage.getItem('uzuhama_chunk_reload') || 0);
+    if (Date.now() - last < 30000) return false;
+    sessionStorage.setItem('uzuhama_chunk_reload', String(Date.now()));
+  } catch { /* */ }
+  window.location.reload();
+  return true;
+}
 
 /** 진단 첨부용: 최근 오류 (기기 안에만, 보내지 않음) */
 const recent: { at: string; msg: string; path: string }[] = [];
@@ -21,9 +31,7 @@ function send(message: string, stack = '') {
   if (!msg || IGNORE.test(msg) || IGNORE.test(stack)) return;
   // 새 버전 배포 직후 옛 화면에서 나는 오류는 새로 고치면 해결 → 한 번만 새로 고침
   if (VERSION_RE.test(msg)) {
-    try {
-      if (!sessionStorage.getItem('uzuhama_chunk_reload')) { sessionStorage.setItem('uzuhama_chunk_reload', '1'); window.location.reload(); return; }
-    } catch { /* 무시 */ }
+    if (reloadForNewVersion()) return;
   }
   const key = msg.slice(0, 120);
   if (checkSubmit('error', key)) return;

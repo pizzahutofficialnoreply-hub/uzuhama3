@@ -15,7 +15,7 @@ firebase.initializeApp({
 const messaging = firebase.messaging();
 
 // 2. PWA 캐싱 설정 및 생명주기 관리
-const CACHE_NAME = 'uzuhama-pwa-v3';
+const CACHE_NAME = 'uzuhama-pwa-v4';
 const PRECACHE_ASSETS = ['/', '/index.html', '/manifest.json', '/icon.png'];
 
 self.addEventListener('install', (event) => {
@@ -60,8 +60,9 @@ self.addEventListener('fetch', (event) => {
   }
 
   if (request.mode === 'navigate') {
+    // 화면(index.html)은 늘 서버에 새것인지 물어봄 (브라우저 캐시의 옛 화면이 지워진 옛 코드 파일을 찾다 멈추던 것)
     event.respondWith(
-      fetch(request)
+      fetch(request, { cache: 'no-cache' })
         .then((response) => {
           if (response && response.status === 200) {
             const responseClone = response.clone();
