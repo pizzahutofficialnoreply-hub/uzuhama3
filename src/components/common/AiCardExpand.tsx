@@ -120,6 +120,7 @@ export function AiCardExpandHost({ logs }: { logs?: Record<string, any> } = {}) 
   const [to, setTo] = useState<Rect>(() => (typeof window !== 'undefined' ? finalRect() : { top: 0, left: 0, width: 0, height: 0 }));
   const [data, setData] = useState<any>(null);
   const [open, setOpen] = useState(true);
+  const openRef = useRef(open); openRef.current = open;
   const [spoil, setSpoil] = useState(() => { try { return localStorage.getItem(SPOIL_KEY) !== '0'; } catch { return true; } });
   const [play, setPlay] = useState<{ t: number; id?: string } | null>(null);
   /** 닫았는데 재생 중이던 영상: 원래 카드 썸네일 자리에서 계속 재생 (누르면 다시 펼침) */
@@ -128,6 +129,8 @@ export function AiCardExpandHost({ logs }: { logs?: Record<string, any> } = {}) 
   const [tab, setTab] = useState<'sum' | 'script'>('sum');
   const [subOn, setSubOn] = useState(false);
   const [shortsView, setShortsView] = useState<{ items: { url: string; title?: string }[]; i: number } | null>(null);
+  const shortsRef = useRef(shortsView); shortsRef.current = shortsView;
+  const tRef = useRef(t); tRef.current = t;
   const keepPlay = useRef(false);
   const slotRef = useRef<HTMLDivElement | null>(null);
   const layerRef = useRef<HTMLDivElement | null>(null);
@@ -184,6 +187,17 @@ export function AiCardExpandHost({ logs }: { logs?: Record<string, any> } = {}) 
 
   useEffect(() => {
     const on = (e: any) => {
+      // 펼친 카드에서 연 쇼츠 보기 안에서 다른 영상(생방송·편집본)을 누름: 쇼츠 보기를 닫고 이 카드를 그 영상으로 바꿈
+      //  (카드가 쇼츠 보기 뒤에서 바뀌어 안 보이던 것) · 위의 '이전 영상으로'로 원래 카드에 돌아감
+      if (shortsRef.current && tRef.current && openRef.current) {
+        const prev = tRef.current;
+        setShortsView(null);
+        setParentT((p: any) => p || { ...prev, fromShorts: true });
+        setT({ ...e.detail, from: prev.from, src: prev.src });
+        setData(null); setPlay({ t: typeof e.detail?.start === 'number' ? e.detail.start : 0 }); setBodyReady(true);
+        window.setTimeout(() => scrollEl.current?.scrollTo({ top: 0 }), 0);
+        return;
+      }
       // 썸네일 자리에서 재생 중이던 같은 영상을 다시 펼치면 재생은 그대로
       const same = dockRef.current && dockRef.current.id === e.detail?.id;
       setTo(finalRect()); setSafeTop(safeInsets().top); dragY.set(0); setT(e.detail); setClosing(false); setData(null); setOpen(true); setSettled(false); setBodyReady(false); back.current = null; setParentT(null);
@@ -438,7 +452,7 @@ export function AiCardExpandHost({ logs }: { logs?: Record<string, any> } = {}) 
               <div className={to.wide ? 'pl-5 pr-[calc(env(safe-area-inset-right,0px)+20px)] pt-12 pb-[calc(env(safe-area-inset-bottom,0px)+20px)]' : 'px-5 pt-16 pb-[calc(env(safe-area-inset-bottom,0px)+20px)]'}>
                 {parentT && (
                   <button type="button" onClick={backToParent} className="press-row -ml-2 mb-2 inline-flex items-center gap-1 px-2 py-1.5 rounded-xl text-[length:calc(13px*var(--fs,1))] font-bold text-purple-700 dark:text-purple-300 cursor-pointer">
-                    <ChevronLeft className="w-4 h-4" />{parentT.compilation ? '몰아보기 목록으로' : '목록으로'}
+                    <ChevronLeft className="w-4 h-4" />{parentT.fromShorts ? '이전 영상으로' : parentT.compilation ? '몰아보기 목록으로' : '목록으로'}
                   </button>
                 )}
                 {t.embed || t.compilation || !bodyReady ? (<>
