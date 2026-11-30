@@ -1260,10 +1260,10 @@ export async function aiSearch(db: any, q: string, sceneLimit = 3) {
       if (scenes.length) score += scenes[0].n * 3 + Math.min(3, scenes.filter((x: any) => !x.vague).length) * 0.5;
       const gameText = (v.games || []).map((g: any) => [g.name, g.ko, ...(g.tags || []), ...(g.aliases || []), g.about].join(' ')).join(' ') + ' ' + (v.gameStories || []).map((g: any) => `${g.story} ${g.result}`).join(' ');
       if (has(gameText, toks).length) score += 1.5; else if (has(gameText, extra).length) score += 0.8;
-      // 원래 검색어가 어디에도 안 나오고 AI 가 넓힌 말로만 걸린 영상: 한 장면에 넓힌 말이 2개 이상 겹치고 점수가 넉넉할 때만
-      //  (예: '김수현' → 배우·드라마·목소리 로만 걸린 엉뚱한 영상은 안 보여 줌)
+      // 원래 검색어가 어디에도 안 나오고 AI 가 넓힌 말로만 걸린 영상
+      //  (확실한 장면이 있고 점수가 넉넉할 때만 · 예: '김수현' → 배우·드라마 로만 애매하게 걸린 영상은 안 보여 줌)
       const mainHit = has(v.title || '', toks).length > 0 || toks.some((t) => (v.kw || []).includes(t)) || scenes.some((x: any) => x.main > 0) || has(gameText, toks).length > 0;
-      const weakOnly = extra.length > 0 && !mainHit && !(scenes.some((x: any) => x.ex >= 2 && !x.vague) && score >= 5);
+      const weakOnly = extra.length > 0 && !mainHit && !(scenes.some((x: any) => x.ex >= 1 && !x.vague) && score >= 4);
       return {
         weakOnly,
         id: v.id || d.id, title: v.title, kind: v.kind, publishedAt: v.publishedAt, duration: v.duration,
