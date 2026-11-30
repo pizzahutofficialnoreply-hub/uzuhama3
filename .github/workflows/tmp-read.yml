@@ -1,0 +1,35 @@
+name: tmp-read
+on: workflow_dispatch
+jobs:
+  r:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - env:
+          SA: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_UZUHAMA }}
+        run: |
+          mkdir w && cd w && npm init -y >/dev/null && npm i firebase-admin@14 >/dev/null 2>&1
+          cat > a.mjs <<'JS'
+          import { initializeApp, cert } from 'firebase-admin/app';
+          import { getFirestore } from 'firebase-admin/firestore';
+          const sa = JSON.parse(process.env.SA); sa.private_key = sa.private_key.replace(/\\n/g, '\n');
+          const db = getFirestore(initializeApp({ credential: cert(sa) }));
+          const ref = db.collection('logs_by_month').doc('2020-07');
+          const items = (await ref.get()).data()?.items || {};
+          const logs = Object.values(items).filter((l) => l?.date === '2020-07-14');
+          for (const l of logs) {
+            console.log('LOG', l.id, 'shorts', (l.shorts || []).map((s) => `${s.title} | ${s.url} | ${s.editUrl || ''}`).join(' ;; '));
+            console.log('EDITS', (l.edited || []).map((e) => `${e.title} | ${e.url}`).join(' ;; '));
+            const edit = (l.edited || []).find((e) => /양동이\s*쓴/.test(e.title || ''));
+            let changed = false;
+            const shorts = (l.shorts || []).map((s) => { if (edit && /양동맨/.test(s.title || '') && s.editUrl !== edit.url) { changed = true; return { ...s, editUrl: edit.url }; } return s; });
+            if (changed) {
+              const next = { ...l, shorts };
+              await ref.set({ items: { [l.id]: next }, updatedAt: new Date().toISOString() }, { merge: true });
+              const lr = db.collection('logs').doc(l.id); if ((await lr.get()).exists) await lr.set({ shorts }, { merge: true });
+              console.log('LINKED', l.id, '->', edit.url);
+            } else console.log('NOCHANGE', l.id, !!edit);
+          }
+          JS
+          node a.mjs
