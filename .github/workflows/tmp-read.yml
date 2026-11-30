@@ -1,0 +1,17 @@
+name: tmp-read
+on: workflow_dispatch
+jobs:
+  r:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          curl -s "https://uzuhama.vercel.app/api/patch-notes" -o a.json
+          curl -s "https://uzuhama.vercel.app/api/patch-notes?t=$(date +%s)" -o b.json
+          python3 - <<'PY'
+          import json
+          for f in ['a.json','b.json']:
+            j=json.load(open(f)); n=j.get('notes',[])
+            print('FILE',f,len(n))
+            for x in sorted(n,key=lambda x:(x.get('date') or ''),reverse=True)[:8]:
+              print('N',x.get('version'),x.get('channel'),x.get('category'),x.get('auto'),x.get('id'),x.get('date'),x.get('source'),(x.get('createdAt') or '')[:19])
+          PY
