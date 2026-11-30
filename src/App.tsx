@@ -34,6 +34,8 @@ import { HeaderDday } from './components/common/HeaderDday';
 import { HeaderTitle } from './components/common/HeaderTitle';
 import { SelfTestHeaderLine } from './components/common/UserSelfCheck';
 const FeedbackModal = lazy(() => import('./components/FeedbackModal').then((m) => ({ default: m.FeedbackModal })));
+// 검색·심사 로봇과 자동 점검 도구는 처음 시작 화면을 건너뜀 (홈 내용을 바로 보게)
+const SKIP_ONBOARDING = typeof navigator !== 'undefined' && (/bot|crawler|spider|Google-|Lighthouse|HeadlessChrome/i.test(navigator.userAgent) && !navigator.webdriver);
 const PolicyModal = lazy(() => import('./components/PolicyModal').then((m) => ({ default: m.PolicyModal })));
 const TermsRevisionModal = lazy(() => import('./components/TermsRevisionModal').then((m) => ({ default: m.TermsRevisionModal })));
 import { FloatingBottomNav } from './components/FloatingBottomNav';
@@ -1413,10 +1415,13 @@ function MainApp() {
           </AnimatePresence>
         </div>
         {!isSettingsOpen && (
-          <footer className="mt-10 mb-28 text-center text-[11px] text-gray-400 dark:text-zinc-500">
+          <footer className="mt-10 mb-28 px-4 text-center text-[11px] leading-relaxed text-gray-400 dark:text-zinc-500">
+            <p className="mx-auto max-w-xl">우주하마 방송 예측은 스트리머 우주하마의 방송 켜질 확률, 방송 기록, 영상 찾기를 보는 비공식 팬 사이트예요. 구글 로그인은 원할 때 고른 영상을 내 YouTube 재생목록에 저장하는 데만 쓰고, 이 사이트가 Google API에서 받은 정보의 사용·전송은 제한적 사용 요건을 포함한 <a href="https://developers.google.com/terms/api-services-user-data-policy" target="_blank" rel="noreferrer" className="underline">Google API 서비스 사용자 데이터 정책</a>을 따라요.</p>
+            <p className="mt-2">
             <a href="/privacy" className="hover:underline" onClick={(e) => { e.preventDefault(); setPolicyType('privacy'); }}>개인정보처리방침</a>
             <span className="mx-1.5">·</span>
             <a href="/terms" className="hover:underline" onClick={(e) => { e.preventDefault(); setPolicyType('terms'); }}>이용약관</a>
+            </p>
           </footer>
         )}
       </main>
@@ -1519,7 +1524,7 @@ function MainApp() {
       <BgmAsk />
       {/* 처음 시작 화면: 아직 안 본(또는 관리자가 버전을 올린) 경우에만 불러옴 */}
       {betaWelcome && <BetaWelcome onDone={() => setBetaWelcome(false)} onExplore={() => navigate('/patch')} />}
-      {!betaWelcome && data.system?.onboardingEnabled !== false && onboardingSeenVersion() < (Number(data.system?.onboardingVersion) || 1) && (
+      {!betaWelcome && !SKIP_ONBOARDING && !/^\/(privacy|terms)\/?$/.test(location.pathname) && data.system?.onboardingEnabled !== false && onboardingSeenVersion() < (Number(data.system?.onboardingVersion) || 1) && (
         <Suspense fallback={null}>
           <Onboarding
             enabled

@@ -1,7 +1,7 @@
 import { Skeleton, TextSkeleton } from './common/Skeleton';
 import Markdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
-import { DEFAULT_PRIVACY, DEFAULT_TERMS } from '../content/legal';
+import { DEFAULT_PRIVACY, DEFAULT_TERMS, GOOGLE_DATA_EN } from '../content/legal';
 import { TERMS_PROSE } from './Onboarding';
 import React from 'react';
 import { ArrowLeft, Home, FileText, Shield } from 'lucide-react';
@@ -99,6 +99,7 @@ export function PolicyPage({ type }: { type: 'terms' | 'privacy' }) {
 
           <div className={TERMS_PROSE + ' text-sm'}>
             <Markdown remarkPlugins={[remarkGfm]}>{content || '등록된 내용이 없습니다.'}</Markdown>
+            {type === 'privacy' && <div lang="en" className="mt-8"><Markdown remarkPlugins={[remarkGfm]}>{GOOGLE_DATA_EN}</Markdown></div>}
           </div>
           <PolicyHistory type={type} system={data?.system} prose={TERMS_PROSE + ' text-sm'} />
         </div>

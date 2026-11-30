@@ -304,3 +304,17 @@ export const DEFAULT_PRIVACY = `# 우주하마 방송 예측 개인정보처리�
 2. 내용이 추가·삭제·수정되는 경우 적용 7일 전부터(이용자 권리에 중요한 변경은 30일 전부터) 사이트 안에 알립니다.
 3. 이전 개인정보처리방침은 개인정보처리방침 화면 맨 아래 **개정 이력**에서 볼 수 있습니다.
 `;
+
+/** 구글 앱 심사용 영어 요약 (개인정보처리방침 끝에 항상 붙음) */
+export const GOOGLE_DATA_EN = `## Google user data (English summary)
+
+**우주하마 방송 예측 (uzuhama.web.app)** is a free, non-commercial fan website for the streamer 우주하마. It shows the chance that a live stream starts today, past stream records, and a searchable list of the streamer's public YouTube videos.
+
+**What we access and why.** Only when a user chooses "Save to my YouTube playlist", the site asks Google for the \`https://www.googleapis.com/auth/youtube\` scope and uses it to: (1) list the user's own YouTube playlists (titles and item counts) so the user can choose one, (2) create a new playlist when the user asks, and (3) add the video the user selected to that playlist. We do not read the user's name, email, channel details, watch history, subscriptions, likes or comments through this permission.
+
+**Storage and sharing.** The access token is kept only in the user's browser memory and expires in about one hour. It is never sent to or stored on our servers, and Google user data is not sold, shared with third parties, used for advertising, or used to train AI models.
+
+**Revoking access.** Users can remove access at any time at https://myaccount.google.com/permissions.
+
+**Limited Use.** uzuhama.web.app's use and transfer of information received from Google APIs adheres to the [Google API Services User Data Policy](https://developers.google.com/terms/api-services-user-data-policy), including the Limited Use requirements.
+`;
