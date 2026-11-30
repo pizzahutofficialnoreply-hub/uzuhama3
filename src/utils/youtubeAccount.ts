@@ -98,14 +98,40 @@ async function call(path: string, init: RequestInit = {}) {
 }
 
 export type YtPlaylist = { id: string; title: string; count: number };
+/** 이 탭에서 유튜브에 로그인돼 있는지 (토큰이 아직 살아 있음) → 저장 창에서 유튜브 목록을 먼저·바로 보여 줌 */
+export const isYoutubeSignedIn = () => Boolean(token && token.exp > Date.now());
+/** 마지막으로 불러온 내 유튜브 재생목록 (창을 다시 열 때 바로 보여 주고 뒤에서 새로 고침) */
+let listCache: YtPlaylist[] | null = null;
+export const cachedYoutubePlaylists = () => listCache;
 export async function listMyYoutubePlaylists(): Promise<YtPlaylist[]> {
   const j = await call('/playlists?part=snippet,contentDetails&mine=true&maxResults=50');
-  return (j.items || []).map((p: any) => ({ id: p.id, title: p.snippet?.title || '(제목 없음)', count: Number(p.contentDetails?.itemCount || 0) }));
+  listCache = (j.items || []).map((p: any) => ({ id: p.id, title: p.snippet?.title || '(제목 없음)', count: Number(p.contentDetails?.itemCount || 0) }));
+  return listCache!;
 }
-export async function createYoutubePlaylist(title: string, privacy: 'private' | 'unlisted' | 'public' = 'private'): Promise<YtPlaylist> {
-  const j = await call('/playlists?part=snippet,status', { method: 'POST', body: JSON.stringify({ snippet: { title: title.slice(0, 150), description: '우주하마 방송 예측에서 만든 재생목록' }, status: { privacyStatus: privacy } }) });
-  return { id: j.id, title: j.snippet?.title || title, count: 0 };
+// 같은 일을 겹쳐 부르면(두 번 눌림 등) 한 번만: 예전엔 한 번 누르는데 2개씩 저장되거나 재생목록이 두 개 생겼음
+const inflight = new Map<string, Promise<any>>();
+const once = <T,>(key: string, fn: () => Promise<T>): Promise<T> => {
+  const p = inflight.get(key);
+  if (p) return p as Promise<T>;
+  const q = fn().finally(() => inflight.delete(key));
+  inflight.set(key, q);
+  return q;
+};
+export function createYoutubePlaylist(title: string, privacy: 'private' | 'unlisted' | 'public' = 'private'): Promise<YtPlaylist> {
+  return once(`new:${title}`, async () => {
+    const j = await call('/playlists?part=snippet,status', { method: 'POST', body: JSON.stringify({ snippet: { title: title.slice(0, 150), description: '우주하마 방송 예측에서 만든 재생목록' }, status: { privacyStatus: privacy } }) });
+    const p = { id: j.id, title: j.snippet?.title || title, count: 0 };
+    listCache = [p, ...(listCache || []).filter((x) => x.id !== p.id)];
+    return p;
+  });
 }
-export async function addToYoutubePlaylist(playlistId: string, videoId: string) {
-  await call('/playlistItems?part=snippet', { method: 'POST', body: JSON.stringify({ snippet: { playlistId, resourceId: { kind: 'youtube#video', videoId } } }) });
+/** 재생목록에 영상 담기 · 이미 들어 있으면 또 담지 않음 ('exists') · 확인 1 단위 + 담기 50 단위 */
+export function addToYoutubePlaylist(playlistId: string, videoId: string): Promise<'added' | 'exists'> {
+  return once(`add:${playlistId}:${videoId}`, async () => {
+    const ex = await call(`/playlistItems?part=id&maxResults=1&playlistId=${encodeURIComponent(playlistId)}&videoId=${encodeURIComponent(videoId)}`).catch(() => null);
+    if (ex?.items?.length) return 'exists' as const;
+    await call('/playlistItems?part=snippet', { method: 'POST', body: JSON.stringify({ snippet: { playlistId, resourceId: { kind: 'youtube#video', videoId } } }) });
+    if (listCache) listCache = listCache.map((x) => (x.id === playlistId ? { ...x, count: x.count + 1 } : x));
+    return 'added' as const;
+  });
 }
