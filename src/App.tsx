@@ -1416,7 +1416,7 @@ function MainApp() {
         </div>
         {!isSettingsOpen && (
           <footer className="mt-10 mb-28 px-4 text-center text-[11px] leading-relaxed text-gray-400 dark:text-zinc-500">
-            <p className="mx-auto max-w-xl">우주하마 방송 예측은 스트리머 우주하마의 방송 켜질 확률, 방송 기록, 영상 찾기를 보는 비공식 팬 사이트예요. 구글 로그인은 원할 때 고른 영상을 내 YouTube 재생목록에 저장하는 데만 쓰고, 이 사이트가 Google API에서 받은 정보의 사용·전송은 제한적 사용 요건을 포함한 <a href="https://developers.google.com/terms/api-services-user-data-policy" target="_blank" rel="noreferrer" className="underline">Google API 서비스 사용자 데이터 정책</a>을 따라요.</p>
+            <p className="mx-auto max-w-xl">우주하마 방송 예측은 스트리머 우주하마의 방송 켜질 확률, 방송 기록, 영상 찾기를 보는 비공식 팬 사이트예요. 구글 로그인은 원할 때 고른 영상을 내 YouTube 재생목록에 저장하는 데만 쓰고, 이 사이트가 Google API에서 받은 정보의 사용·전송은 제한적 사용 요건을 포함한 <a href="https://developers.google.com/terms/api-services-user-data-policy" target="_blank" rel="noreferrer" className="underline">Google API 서비스 사용자 데이터 정책</a>을 따라요. 이 사이트는 AI로 사람 이미지를 만들거나 고치지 않으며, Google API를 동의 없는 사적 이미지(NCII) 생성·유포에 쓰지 않아요.</p>
             <p className="mt-2">
             <a href="/privacy" className="hover:underline" onClick={(e) => { e.preventDefault(); setPolicyType('privacy'); }}>개인정보처리방침</a>
             <span className="mx-1.5">·</span>

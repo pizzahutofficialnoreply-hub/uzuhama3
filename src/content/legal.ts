@@ -314,6 +314,8 @@ export const GOOGLE_DATA_EN = `## Google user data (English summary)
 
 **Storage and sharing.** The access token is kept only in the user's browser memory and expires in about one hour. It is never sent to or stored on our servers, and Google user data is not sold, shared with third parties, used for advertising, or used to train AI models.
 
+**No AI imagery of people.** The site does not generate or edit images of people, and never uses Google APIs to create or distribute non-consensual intimate imagery (NCII).
+
 **Revoking access.** Users can remove access at any time at https://myaccount.google.com/permissions.
 
 **Limited Use.** uzuhama.web.app's use and transfer of information received from Google APIs adheres to the [Google API Services User Data Policy](https://developers.google.com/terms/api-services-user-data-policy), including the Limited Use requirements.
