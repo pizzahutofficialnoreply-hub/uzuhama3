@@ -24,6 +24,16 @@
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <script>(function(){try{var u=new URL(location.href);if(u.searchParams.has('_r')){u.searchParams.delete('_r');history.replaceState(history.state,'',u.pathname+u.search+u.hash);}}catch(e){}
+var K='uzuhama_boot_heal',fired=false;function stuck(){return !!document.getElementById('boot-splash');}
+function heal(){if(fired||!stuck())return;fired=true;var t=0;try{t=+sessionStorage.getItem(K)||0;}catch(e){}if(Date.now()-t<60000){btn();return;}try{sessionStorage.setItem(K,String(Date.now()));}catch(e){}
+var p=[];try{if(window.caches)p.push(caches.keys().then(function(ks){return Promise.all(ks.map(function(k){return caches.delete(k);}));}));}catch(e){}
+try{if(navigator.serviceWorker)p.push(navigator.serviceWorker.getRegistrations().then(function(rs){return Promise.all(rs.map(function(r){return r.update().catch(function(){});}));}));}catch(e){}
+var go=function(){try{var u=new URL(location.href);u.searchParams.set('_r',Date.now().toString(36));location.replace(u.toString());}catch(e){location.reload();}};Promise.all(p).then(go,go);setTimeout(go,3000);}
+function btn(){var s=document.getElementById('boot-splash');if(!s||document.getElementById('boot-retry'))return;var b=document.createElement('button');b.id='boot-retry';b.textContent='다시 불러오기';b.style.cssText='margin-top:22px;padding:10px 18px;border-radius:999px;border:0;background:#6383b6;color:#fff;font:600 14px -apple-system,system-ui,sans-serif';b.onclick=function(){try{sessionStorage.removeItem(K);}catch(e){}fired=false;heal();};s.appendChild(b);}
+window.__uzuBootHeal=heal;
+addEventListener('error',function(e){var t=e.target;if(t&&t!==window&&(t.tagName==='SCRIPT'||t.tagName==='LINK')&&/\/assets\//.test(t.src||t.href||''))setTimeout(heal,0);},true);
+var tick=setInterval(function(){if(!stuck()){clearInterval(tick);return;}if(document.readyState==='complete'&&performance.now()>15000&&navigator.onLine!==false){clearInterval(tick);heal();}},1000);})();</script>
     <meta name="apple-mobile-web-app-title" content="우주하마 방송 예측" />
     <meta name="description" content="스트리머 우주하마의 오늘 방송 켜질 확률, 2016년부터의 방송 기록, 게임·영상·쇼츠 찾기, AI 영상 요약을 한곳에서 보는 비공식 팬 사이트예요." />
     <meta name="keywords" content="우주하마, 우주하마 방송, 우주하마 방송 예측, 우주하마 생방송, 우주하마 방송 기록, 우주하마 유튜브, 우주하마 쇼츠, 치지직 우주하마, 방송 예측" />
