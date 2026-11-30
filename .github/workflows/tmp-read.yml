@@ -1,0 +1,17 @@
+name: tmp-read
+on: workflow_dispatch
+jobs:
+  r:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - run: npm i firebase-admin@12 >/dev/null 2>&1
+      - env: { SA: "${{ secrets.FIREBASE_SERVICE_ACCOUNT_UZUHAMA }}" }
+        run: |
+          node -e '
+          const a=require("firebase-admin"); a.initializeApp({credential:a.credential.cert(JSON.parse(process.env.SA))});
+          const db=a.firestore(); const ref=db.collection("config").doc("system");
+          (async()=>{ const before=(await ref.get()).data()?.youtubeOAuthClientId||"";
+            await ref.set({ youtubeOAuthClientId: "8322844637-uuhcecgmgkskdik1g9e0vtserm1o5il8.apps.googleusercontent.com" }, { merge: true });
+            console.log("SET before=", before ? "있었음" : "없었음", "after=", (await ref.get()).data()?.youtubeOAuthClientId.slice(0,12)); })();'
