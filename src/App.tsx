@@ -78,7 +78,9 @@ import { usePrefs } from './utils/userPrefs';
 import { RELOAD_LINK, reloadToNewVersion, useNewBuildAvailable } from './utils/appVersion';
 import { MaintenancePager } from './components/MaintenancePager';
 import { NICE_MD } from './components/common/NiceMarkdown';
-import { useTestMode, withTestLog } from './utils/testMode';
+import { useTestMode, withTestLog, startTestFromUrl } from './utils/testMode';
+// 베타에서 ?testlive=1 로 열면 이 기기에서만 생방송 켜짐 미리보기 (렌더 전에 한 번)
+if (typeof window !== 'undefined') startTestFromUrl(isBetaSite());
 import { useDbDown, nextQuotaReset } from './utils/dbHealth';
 import { PLANNED_PAUSE_UNTIL, plannedPauseOn } from './utils/plannedPause';
 import { openWithIntro } from './utils/openWithIntro';

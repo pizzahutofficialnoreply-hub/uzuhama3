@@ -4,11 +4,25 @@ import { VideoCardInfo } from './VideoCardInfo';
 import type { BroadcastLog } from '../../types';
 import { useVideoMeta, formatDuration, formatRelativeTime } from '../../hooks/useVideoDuration';
 import { shortEditMap } from '../../utils/shortEdits';
+import { searchEntryOf, normSearch } from '../../hooks/useSearchIndex';
 
 /**
  * 펼친 영상 아래 '비슷한 영상' (유튜브 앱처럼 영상 밑에 이어서)
- * 방송 기록에서 같은 게임 > 같은 카테고리 > 제목·AI 키워드가 겹치는 영상 순으로 고름 (같은 영상 빼고)
+ * 방송 기록에서 같은 게임 > 영상 태그·분위기(주제)가 겹치는 영상 > 같은 카테고리 > 제목·AI 키워드 순으로 고름 (같은 영상 빼고)
  */
+// 영상 태그·분위기 (검색 색인) — 거의 모든 영상에 붙은 흔한 태그(채널 이름 등)는 주제가 아니라 뺌
+const topicsOf = (id: string) => { const e = searchEntryOf(id); return [...(e?.k || []), ...(e?.m || [])].map(normSearch).filter((x) => x.length >= 2); };
+let dfCache: { list: any; size: number; common: Set<string> } | null = null;
+function commonTopics(list: { id: string }[]): Set<string> {
+  // 색인이 늦게 채워질 수 있어 채워진 개수가 바뀌면 다시 셈
+  const size = list.reduce((n, c) => n + (searchEntryOf(c.id) ? 1 : 0), 0);
+  if (dfCache && dfCache.list === list && dfCache.size === size) return dfCache.common;
+  const df = new Map<string, number>();
+  for (const c of list) new Set(topicsOf(c.id)).forEach((t) => df.set(t, (df.get(t) || 0) + 1));
+  const common = new Set([...df].filter(([, n]) => n > Math.max(8, size * 0.15)).map(([t]) => t));
+  dfCache = { list, size, common };
+  return common;
+}
 type Cand = { id: string; title: string; games: string[]; cats: string[]; date: string; kind: 'video' | 'live' };
 const ytId = (u: string) => (String(u || '').match(/(?:youtu\.be\/|v=|\/live\/|\/embed\/)([\w-]{11})/) || [])[1] || '';
 const norm = (s: string) => String(s || '').toLowerCase().replace(/[^0-9a-z가-힣]/g, '');
@@ -49,9 +63,13 @@ export function SimilarVideos({ id, title, logs, ai, onPick, onShorts, part }: {
     const myGames = new Set([...(me?.games || []), ...((ai?.games || []).flatMap((g: any) => [g.name, g.ko]))].filter(Boolean).map(norm));
     const myCats = new Set((me?.cats || []).map(norm));
     const myWords = new Set([...words(title), ...((ai?.keywords || []) as string[]).map((k) => k.toLowerCase())]);
+    const common = commonTopics(all);
+    const myTopics = new Set([...topicsOf(id), ...((ai?.keywords || []) as string[]).map(normSearch)].filter((t) => t.length >= 2 && !common.has(t)));
     const scored = all.filter((c) => c.id !== id).map((c) => {
       let s = 0;
       if (c.games.some((g) => myGames.has(norm(g)))) s += 10;
+      // 주제: 태그·분위기가 겹칠수록 (같은 게임이 아니어도 '공포 탈출'·'협동' 같은 비슷한 주제)
+      if (myTopics.size) s += Math.min(4, new Set(topicsOf(c.id).filter((t) => myTopics.has(t))).size) * 2;
       s += Math.min(3, c.cats.filter((x) => myCats.has(norm(x))).length) * 2;
       s += Math.min(4, words(c.title).filter((w) => myWords.has(w)).length);
       if (c.kind === 'video') s += 0.5; // 편집본을 조금 먼저

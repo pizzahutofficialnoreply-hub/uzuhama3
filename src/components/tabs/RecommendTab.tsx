@@ -2249,14 +2249,15 @@ export function RecommendTab({
     const rnd = (k: string) => { let t = (shuffleSeed + k.split('').reduce((a, c) => a + c.charCodeAt(0) * 31, 0)) >>> 0; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
     return list.slice(0, poolSize).map((x) => ({ x, r: rnd(keyOf(x)) })).sort((a, b) => a.r - b.r).slice(0, n).map((o) => o.x);
   };
-  const recShorts = useMemo(() => {
+  // 추천 쇼츠 전체 순서 (관심·추천 수 순) — 홈에는 몇 개만, 보기 화면에서는 이 순서로 끝없이 이어짐
+  const recShortsOrdered = useMemo(() => {
     if (subTab !== 'home') return [];
     const pool = catFilterActive
       ? allShortsLite.filter((x) => (x.interest?.tokens || []).some((t) => selectedCategories.includes(t.slice(2)) || selectedCategories.some((c) => c.toLowerCase() === t.slice(2))))
       : allShortsLite;
-    const ordered = boostByRecs(personalize(pool, (x) => x.interest || { id: x.id || x.url, kind: 'short', tokens: [] }), (x) => x.id || '');
-    return pickWithSeed(ordered, (x) => x.id || x.url, 12, hasInterestProfile(loadInterest()) ? 30 : ordered.length);
-  }, [subTab, allShortsLite, interestEpoch, shuffleSeed, selectedCategories, recsReady]); // eslint-disable-line react-hooks/exhaustive-deps
+    return boostByRecs(personalize(pool, (x) => x.interest || { id: x.id || x.url, kind: 'short', tokens: [] }), (x) => x.id || '');
+  }, [subTab, allShortsLite, interestEpoch, selectedCategories, recsReady]); // eslint-disable-line react-hooks/exhaustive-deps
+  const recShorts = useMemo(() => pickWithSeed(recShortsOrdered, (x) => x.id || x.url, 12, hasInterestProfile(loadInterest()) ? 30 : recShortsOrdered.length), [recShortsOrdered, shuffleSeed]); // eslint-disable-line react-hooks/exhaustive-deps
   const recLives = useMemo(() => {
     if (subTab !== 'recommend') return [];
     const pool = catFilterActive
@@ -2283,6 +2284,8 @@ export function RecommendTab({
   const homeLives = useMemo(() => (homeFeed ? [...liveVideos].sort((a, b) => String(b.parentLog?.date || '').localeCompare(String(a.parentLog?.date || ''))).slice(0, 3) : []), [homeFeed, liveVideos]);
   // 추천 줄: 관심 기록이 있으면 맞춤 쇼츠, 없으면 최근 쇼츠 중에서 골고루 (위 Shorts 칸과 겹치지 않게)
   const homeRec = useMemo(() => { const shown = new Set(homeShorts.map((x) => x.id)); return recShorts.filter((x) => !shown.has(x.id)).slice(0, 10); }, [recShorts, homeShorts]);
+  // 보기 화면용: 홈에 보이는 10개 다음에 나머지 추천 쇼츠를 이어 붙임 (10개 넘어도 계속 추천)
+  const homeRecAll = useMemo(() => { const seen = new Set([...homeShorts, ...homeRec].map((x) => x.id)); return [...homeRec, ...recShortsOrdered.filter((x) => !seen.has(x.id) && !excludedIds.has(x.id || ''))]; }, [homeRec, homeShorts, recShortsOrdered, excludedIds]);
   const personalized = useMemo(() => hasInterestProfile(loadInterest()), [interestEpoch]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // 추천 탭: 이 기기에서 관심 보인 게임·장르 순으로 (이미 본 건 뒤로, 4개마다 새로운 쪽 하나)
@@ -2439,7 +2442,7 @@ export function RecommendTab({
           {homeRec.length > 0 && (
             <section>
               <h3 className="px-1 mb-2.5 text-[length:calc(17px*var(--fs,1))] font-black text-zinc-900 dark:text-white">추천</h3>
-              <ShortsShelf items={homeRec} />
+              <ShortsShelf items={homeRec} playerItems={homeRecAll} />
             </section>
           )}
           {continueItems.length > 0 && (

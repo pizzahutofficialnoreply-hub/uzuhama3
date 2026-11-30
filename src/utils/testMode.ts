@@ -71,3 +71,24 @@ export function withTestLog<T extends Record<string, any>>(logs: T, t: TestMode 
   };
   return { ...logs, __test_log__: log };
 }
+
+/**
+ * 베타 사이트에서만: 주소 끝에 ?testlive=1 을 붙여 열면 이 기기에서만 30분 동안 '생방송 켜짐'으로 보여 줌
+ * (관리자 로그인 없이 운영자가 생방송 화면을 미리 보는 용도 · DB·알림은 안 건드림 · 위 노란 막대의 '끝내기'로 바로 끝)
+ *  선택: &title=방송제목 &cat=카테고리 &min=시작한지몇분
+ */
+export function startTestFromUrl(isBeta: boolean) {
+  try {
+    const u = new URL(window.location.href);
+    if (!u.searchParams.has('testlive')) return;
+    const p = u.searchParams;
+    if (isBeta && p.get('testlive') !== '0') {
+      startTestMode({
+        until: Date.now() + 30 * 60000,
+        live: { title: p.get('title') || '테스트 생방송 · 오늘은 이 게임!', category: p.get('cat') || 'talk', minAgo: Math.max(0, Number(p.get('min')) || 12) },
+      });
+    } else if (p.get('testlive') === '0') endTestMode();
+    ['testlive', 'title', 'cat', 'min'].forEach((k) => p.delete(k));
+    history.replaceState(history.state, '', u.pathname + (p.toString() ? `?${p}` : '') + u.hash);
+  } catch { /* */ }
+}

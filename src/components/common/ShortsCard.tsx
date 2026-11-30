@@ -149,14 +149,14 @@ export function ShortsCard({ url, title, caption, onCaptionClick, liveUrl, editU
 }
 
 /** 가로로 넘겨 보는 쇼츠 선반 (좁은 패널에서도 카드 폭을 일정하게 유지) */
-export function ShortsShelf({ items }: { items: { url: string; title?: string; caption?: string; liveUrl?: string; editUrl?: string; interest?: InterestItem }[] }) {
+export function ShortsShelf({ items, playerItems }: { items: { url: string; title?: string; caption?: string; liveUrl?: string; editUrl?: string; interest?: InterestItem }[]; /** 보기 화면에서 이어 볼 목록 (앞부분이 items 와 같은 순서). 없으면 items */ playerItems?: { url: string; title?: string; caption?: string; liveUrl?: string; editUrl?: string; interest?: InterestItem }[] }) {
   const [playerAt, setPlayerAt] = useState<number | null>(null);
   return (
     <div className="-mx-1 px-1 flex gap-3 overflow-x-auto snap-x snap-mandatory pb-1 no-scrollbar">
       {items.map((s, i) => (
         <ShortsCard key={`${s.url}-${i}`} url={s.url} title={s.title} caption={s.caption} liveUrl={s.liveUrl} editUrl={s.editUrl} interest={s.interest} onPlay={() => setPlayerAt(i)} className="w-[136px] sm:w-[150px] shrink-0 snap-start" />
       ))}
-      {playerAt !== null && <ShortsPlayer items={items} startIndex={playerAt} onClose={() => setPlayerAt(null)} />}
+      {playerAt !== null && <ShortsPlayer items={playerItems || items} startIndex={playerAt} onClose={() => setPlayerAt(null)} />}
     </div>
   );
 }

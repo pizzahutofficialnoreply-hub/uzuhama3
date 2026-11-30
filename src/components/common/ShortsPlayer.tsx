@@ -444,7 +444,7 @@ export function ShortsPlayer({ items, startIndex, onClose, allLogs, autoNext = f
             <button type="button" onClick={close} className="w-10 h-10 rounded-full bg-black/35 backdrop-blur-md flex items-center justify-center cursor-pointer" aria-label="닫기">
               <X className="w-5 h-5" />
             </button>
-            <span className="text-xs font-semibold text-white/80 tabular-nums">{index + 1} / {items.length}</span>
+            <span aria-hidden />
             <button type="button" onClick={toggleMute} className="h-10 px-3 rounded-full bg-black/35 backdrop-blur-md flex items-center gap-1.5 text-xs font-semibold cursor-pointer" aria-label={muted ? '소리 켜기' : '소리 끄기'}>
               {muted ? <VolumeX className="w-5 h-5" /> : <Volume2 className="w-5 h-5" />}
             </button>
