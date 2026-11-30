@@ -1210,7 +1210,9 @@ async function expandQuery(db: any, q: string, tokens: string[]): Promise<string
   const cnt = db.collection('youtube_cache').doc('ai_query_count');
   const c = (await cnt.get()).data() || {};
   const used = c.day === day ? Number(c.n || 0) : 0;
-  if (used >= Number(process.env.AI_QUERY_DAILY || 300) || !aiKey()) return [];
+  // 예전 방식으로 넓혀 둔 말 (새로 못 넓히면 이걸 씀 · 엉뚱한 결과는 aiSearch 쪽 weakOnly 가 거름)
+  const old = cur?.words ? clean(cur.words) : [];
+  if (used >= Number(process.env.AI_QUERY_DAILY || 300) || !aiKey()) return old;
   await cnt.set({ day, n: used + 1 }, { merge: true });
   try {
     const { text } = await gen([{ text: `팬 사이트에서 스트리머 "우주하마"(좜마·우좜마·우잠마·우자마·하마·좜마형·하마형 등으로도 부름)의 게임 방송 영상 장면을 찾는 검색어야: "${q}"
@@ -1222,8 +1224,9 @@ JSON 으로만: {"words":["..."]}` }], true, 12000, ['gemini-3.8-flash', 'gemini
     const words = clean(parseJson(text).words || []);
     await ref.set({ q: q.slice(0, 80), words, at: new Date().toISOString(), v: 3 });
     return words;
-  } catch {
-    return [];
+  } catch (e: any) {
+    console.warn('[expandQuery] AI 실패:', String(e?.message || e).slice(0, 160));
+    return old;
   }
 }
 
