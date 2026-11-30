@@ -123,6 +123,8 @@ export interface BroadcastLog {
   shorts: LinkItem[];
   durationHours: number;
   isAbsence?: boolean;
+  /** 서버가 방송 중에 미리 만들어 둔 기록 (끝나면 사라짐) */
+  liveNow?: boolean;
   absenceReasons?: string[];
   illnessName?: string;
   illnessInfo?: {

@@ -50,6 +50,7 @@ import { motion, AnimatePresence } from "motion/react";
 import { IllnessInfoModal } from "./IllnessInfoModal";
 
 import { WidgetShareButton } from "./common/WidgetShareButton";
+import { YoutubeLogo } from "./common/MediaIcons";
 
 const ChzzkIcon = ({ className }: { className?: string }) => (
   <svg
@@ -448,52 +449,71 @@ export function CurrentProbability({
   };
 
   if (liveData?.status === "OPEN") {
+    // 게임: 관리자가 오늘 방송 기록에 적은 게임 → 없으면 치지직 카테고리 (종합·talk 같은 건 게임이 아니라 안 보임)
+    const liveLog = logs.find((l: any) => l?.liveNow) || null;
+    const adminGames = ((liveLog?.games || []) as any[]).map((g) => g?.name).filter(Boolean) as string[];
+    const cat = String(liveData.liveCategoryValue || '').trim();
+    const gameText = adminGames.length ? adminGames.join(' · ') : /^(talk|종합|etc|none)?$/i.test(cat) ? '' : cat;
+    // 유튜브: 서버가 찾은 동시 송출 영상 → 없으면 채널 생방송 주소(지금 생방송으로 바로 이동)
+    const ytLive = liveData.youtubeLiveUrl || (liveLog?.vods || [])[0]?.url || 'https://www.youtube.com/channel/UC2NFRq9s2neD_Ml0tPhNC2Q/live';
     return (
       <div id="current-prob-live-card" className="bg-white dark:bg-zinc-900 border-2 border-red-500 dark:border-red-500/50 rounded-[28px] p-6 sm:p-8 relative overflow-hidden flex flex-col items-center justify-center text-center">
         <div className="absolute top-4 right-4 z-20">
           <WidgetShareButton targetId="current-prob-live-card" title="생방송 진행 중" />
         </div>
 
-        <div className="relative z-10 flex flex-col items-center gap-4 w-full">
-          <div className="animate-pulse bg-red-100 dark:bg-red-900/30 text-red-600 dark:text-red-400 px-4 py-1.5 rounded-full font-black tracking-widest text-sm flex items-center gap-2 border border-red-200 dark:border-red-800/50">
-            <Radio className="w-4 h-4" />
-            LIVE NOW
+        <div className="relative z-10 flex flex-col items-center gap-3 w-full">
+          {/* 깜빡이는 건 작은 점 하나만 (글자는 가만히) */}
+          <div className="bg-red-50 dark:bg-red-900/25 text-red-600 dark:text-red-400 px-3.5 py-1 rounded-full font-black tracking-widest text-xs flex items-center gap-2 border border-red-200 dark:border-red-800/50">
+            <span className="relative flex w-2 h-2">
+              <span className="absolute inline-flex w-full h-full rounded-full bg-red-500 opacity-60 animate-ping [animation-duration:2s]" />
+              <span className="relative inline-flex w-2 h-2 rounded-full bg-red-500" />
+            </span>
+            LIVE
           </div>
 
           <h2 className="text-3xl sm:text-4xl font-black text-red-600 dark:text-red-400 leading-tight px-4 break-keep">
             우주하마 생방송!
           </h2>
-          <p className="text-lg sm:text-xl font-bold text-zinc-800 dark:text-zinc-200 mt-2 break-keep max-w-2xl">
-            {liveData.liveTitle}
-          </p>
+          {liveData.liveTitle && (
+            <p className="text-base sm:text-lg font-bold text-zinc-800 dark:text-zinc-200 break-keep max-w-2xl">
+              {liveData.liveTitle}
+            </p>
+          )}
 
-          <div className="flex flex-col items-center gap-1">
-            <div className="text-red-600 dark:text-red-400 font-bold text-lg bg-red-50 dark:bg-red-900/10 px-4 py-1 rounded-lg border border-red-100 dark:border-red-900/20">
-              {liveData.liveCategoryValue}
-            </div>
+          <div className="flex flex-col items-center gap-1.5">
+            {gameText && (
+              <div className="text-red-600 dark:text-red-400 font-bold text-base bg-red-50 dark:bg-red-900/10 px-3.5 py-1 rounded-lg border border-red-100 dark:border-red-900/20 break-keep">
+                {gameText}
+              </div>
+            )}
             {liveData.openDate && (
-              <p className="mt-2 text-red-700 dark:text-red-300 text-sm font-medium">
-                방송 시작:{" "}
-                {format(
-                  new Date(liveData.openDate.replace(" ", "T")),
-                  "a h:mm",
-                  {
-                    locale: ko,
-                  },
-                )}
+              <p className="text-red-700 dark:text-red-300 text-sm font-medium">
+                {format(new Date(liveData.openDate.replace(" ", "T")), "a h:mm", { locale: ko })}부터 방송 중
               </p>
             )}
           </div>
 
-          <a
-            href="https://chzzk.naver.com/live/c6e1c8cf1b128bd321cc2684c92b5a00"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="mt-4 bg-zinc-900 dark:bg-black border border-emerald-600/50 hover:bg-emerald-900/30 text-emerald-400 font-bold text-lg py-4 px-8 rounded-xl transition-all shadow-lg hover:shadow-xl hover:-translate-y-0.5 flex items-center gap-2"
-          >
-            <ChzzkIcon className="w-5 h-5" />
-            치지직 방송 보러가기
-          </a>
+          <div className="mt-3 grid grid-cols-2 gap-2.5 w-full max-w-sm">
+            <a
+              href={ytLive}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="flex items-center justify-center gap-2 rounded-2xl py-3 px-3 font-bold text-[15px] bg-red-600 hover:bg-red-700 text-white transition-colors"
+            >
+              <YoutubeLogo className="w-6 h-6 shrink-0" />
+              유튜브
+            </a>
+            <a
+              href="https://chzzk.naver.com/live/c6e1c8cf1b128bd321cc2684c92b5a00"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="flex items-center justify-center gap-1.5 rounded-2xl py-3 px-3 font-bold text-[15px] bg-zinc-900 dark:bg-black border border-emerald-600/50 hover:bg-emerald-950 text-emerald-400 transition-colors"
+            >
+              <ChzzkIcon className="w-7 h-7 shrink-0 -my-1" />
+              치지직
+            </a>
+          </div>
         </div>
       </div>
     );

@@ -64,7 +64,7 @@ export function withTestLog<T extends Record<string, any>>(logs: T, t: TestMode 
   const date = kst.toISOString().slice(0, 10);
   const time = `${String(kst.getUTCHours()).padStart(2, '0')}:00`;
   const log: any = {
-    id: '__test_log__', date, time, endTime: '', isTest: true,
+    id: '__test_log__', date, time, endTime: '', isTest: true, liveNow: !!t.live,
     game: t.log.game || '테스트 게임', games: [{ name: t.log.game || '테스트 게임', link: t.log.gameLink || '' }],
     vods: [], edited: t.log.videoUrl ? [{ title: t.log.videoTitle || '테스트 영상', url: t.log.videoUrl }] : [],
     shorts: t.log.shortUrl ? [{ title: '테스트 쇼츠', url: t.log.shortUrl }] : [],
@@ -75,7 +75,7 @@ export function withTestLog<T extends Record<string, any>>(logs: T, t: TestMode 
 /**
  * 베타 사이트에서만: 주소 끝에 ?testlive=1 을 붙여 열면 이 기기에서만 30분 동안 '생방송 켜짐'으로 보여 줌
  * (관리자 로그인 없이 운영자가 생방송 화면을 미리 보는 용도 · DB·알림은 안 건드림 · 위 노란 막대의 '끝내기'로 바로 끝)
- *  선택: &title=방송제목 &cat=카테고리 &min=시작한지몇분
+ *  선택: &title=방송제목 &cat=카테고리 &min=시작한지몇분 &game=관리자가 적은 게임
  */
 export function startTestFromUrl(isBeta: boolean) {
   try {
@@ -85,10 +85,12 @@ export function startTestFromUrl(isBeta: boolean) {
     if (isBeta && p.get('testlive') !== '0') {
       startTestMode({
         until: Date.now() + 30 * 60000,
-        live: { title: p.get('title') || '테스트 생방송 · 오늘은 이 게임!', category: p.get('cat') || 'talk', minAgo: Math.max(0, Number(p.get('min')) || 12) },
+        live: { title: p.get('title') || '[테스트] 치지직 방송 제목이 여기 보여요', category: p.get('cat') || 'talk', minAgo: Math.max(0, Number(p.get('min')) || 12) },
+        // &game=게임이름: 관리자가 오늘 기록에 게임을 적은 뒤의 모습
+        log: p.get('game') ? { game: p.get('game') || '' } : null,
       });
     } else if (p.get('testlive') === '0') endTestMode();
-    ['testlive', 'title', 'cat', 'min'].forEach((k) => p.delete(k));
+    ['testlive', 'title', 'cat', 'min', 'game'].forEach((k) => p.delete(k));
     history.replaceState(history.state, '', u.pathname + (p.toString() ? `?${p}` : '') + u.hash);
   } catch { /* */ }
 }

@@ -876,7 +876,9 @@ export function CalendarTab({ data, selectedDateStr, onClearSelectedDate, isActi
                   </div>
                   {/* 모바일: 점 대신 방송 시간 */}
                   <div className="flex sm:hidden justify-center items-end h-full w-full pb-0.5">
-                    {log.durationHours > 0
+                    {log.liveNow
+                      ? <span className="text-[length:calc(9px*var(--fs,1))] leading-none font-black text-red-600 dark:text-red-400">LIVE</span>
+                      : log.durationHours > 0
                       ? <span className="text-[length:calc(10px*var(--fs,1))] leading-none font-bold font-hanna font-pro text-purple-800 dark:text-purple-200 tabular-nums">{Math.round(log.durationHours * 10) / 10}h</span>
                       : <span className="w-1.5 h-1.5 rounded-full bg-purple-600" />}
                   </div>

@@ -27,15 +27,69 @@ const PEAK_WINDOW_MIN = 15; // 호출 간격이 들쭉날쭉해도 놓치지 않
 const kstDateTimeToMs = (s: string) => Date.parse(`${s.replace(' ', 'T')}+09:00`);
 const YT_CHANNEL_ID = process.env.YOUTUBE_CHANNEL_ID || 'UC2NFRq9s2neD_Ml0tPhNC2Q';
 
-/** 방송이 켜질 때 유튜브 동시 송출 주소 (검색 1회 = 할당량 100, 방송마다 한 번) */
-async function findYoutubeLiveUrl(): Promise<string> {
+/**
+ * 방송이 켜질 때 유튜브 동시 송출 주소
+ *  1) 채널 업로드 목록 최근 5개 + 영상 정보 (할당량 2) 에서 지금 '생방송 중'인 것
+ *  2) 못 찾으면 가끔만 검색 (할당량 100)
+ */
+async function findYoutubeLiveUrl(useSearch: boolean): Promise<string> {
   const key = process.env.YOUTUBE_API_KEY || process.env.VITE_YOUTUBE_API_KEY;
   if (!key) return '';
+  const k = encodeURIComponent(key);
   try {
-    const r = await fetch(`https://www.googleapis.com/youtube/v3/search?part=id&channelId=${YT_CHANNEL_ID}&eventType=live&type=video&key=${encodeURIComponent(key)}`, { signal: AbortSignal.timeout(6000) });
+    const uploads = 'UU' + YT_CHANNEL_ID.slice(2);
+    const pl = await fetch(`https://www.googleapis.com/youtube/v3/playlistItems?part=contentDetails&maxResults=5&playlistId=${uploads}&key=${k}`, { signal: AbortSignal.timeout(6000) }).then((r) => r.json()).catch(() => null);
+    const ids = (pl?.items || []).map((i: any) => i?.contentDetails?.videoId).filter(Boolean);
+    if (ids.length) {
+      const vs = await fetch(`https://www.googleapis.com/youtube/v3/videos?part=snippet&id=${ids.join(',')}&key=${k}`, { signal: AbortSignal.timeout(6000) }).then((r) => r.json()).catch(() => null);
+      const live = (vs?.items || []).find((v: any) => v?.snippet?.liveBroadcastContent === 'live');
+      if (live?.id) return `https://www.youtube.com/watch?v=${live.id}`;
+    }
+  } catch { /* 아래 검색으로 */ }
+  if (!useSearch) return '';
+  try {
+    const r = await fetch(`https://www.googleapis.com/youtube/v3/search?part=id&channelId=${YT_CHANNEL_ID}&eventType=live&type=video&key=${k}`, { signal: AbortSignal.timeout(6000) });
     const id = (await r.json().catch(() => null))?.items?.[0]?.id?.videoId;
     return id ? `https://www.youtube.com/watch?v=${id}` : '';
   } catch { return ''; }
+}
+
+/** 치지직 카테고리 중 게임이 아닌 것 (종합 등) → 게임으로 안 씀 */
+const realCategory = (c: any) => { const v = String(c || '').trim(); return /^(talk|종합|etc|none|null|undefined)?$/i.test(v) ? '' : v; };
+
+/**
+ * 방송 중: 오늘 방송 기록을 '방송 중' 으로 미리 만들어 둠 → 기록 탭·라이브 목록에 바로 보이고 유튜브 생방 주소도 저장
+ * (끝나면 createAutoLog 가 같은 기록에 끝난 시각·길이를 채움 · 관리자가 이미 같은 시각 기록을 만들었으면 건드리지 않음)
+ */
+async function upsertLiveLog(db: any, live: any) {
+  const open = String(live.openDate || '');
+  if (!/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}/.test(open)) return 'openDate 없음';
+  const date = open.slice(0, 10), time = open.slice(11, 16);
+  const id = `auto_${open.replace(/\D/g, '').slice(0, 12)}`;
+  const monthRef = db.collection('logs_by_month').doc(date.slice(0, 7));
+  const toMin = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5));
+  return db.runTransaction(async (tx: any) => {
+    const items = ((await tx.get(monthRef)).data()?.items || {}) as Record<string, any>;
+    const cur = items[id];
+    if (!cur) {
+      const dup = Object.values(items).find((l: any) => l?.id !== id && l?.date === date && l?.time && Math.abs(toMin(l.time) - toMin(time)) <= 90);
+      if (dup) return `관리자 기록 있음 (${(dup as any).id})`;
+    } else if (!cur.liveNow) return '이미 끝난 기록';
+    const cat = realCategory(live.liveCategoryValue);
+    const url = String(live.youtubeLiveUrl || '');
+    const log = cur
+      ? { ...cur, liveTitle: live.liveTitle || cur.liveTitle || '', ...(url && !(cur.vods || []).length ? { vods: [{ title: live.liveTitle || '생방송', url }] } : {}) }
+      : {
+        id, date, time, endTime: '', durationHours: 0, liveNow: true,
+        game: cat, games: cat ? [{ name: cat, link: '' }] : [], category: '',
+        vods: url ? [{ title: live.liveTitle || '생방송', url }] : [], edited: [], shorts: [],
+        liveTitle: live.liveTitle || '', autoCreated: true, createdAt: new Date().toISOString(),
+      };
+    if (cur && JSON.stringify(cur) === JSON.stringify(log)) return '그대로';
+    tx.set(monthRef, { month: date.slice(0, 7), updatedAt: new Date().toISOString(), items: { [id]: log } }, { merge: true });
+    tx.set(db.collection('logs').doc(id), log);
+    return cur ? '갱신' : '만듦';
+  });
 }
 
 /**
@@ -55,7 +109,7 @@ async function createAutoLog(db: any, prev: any, endMs: number) {
   const end = new Date(endMs + 9 * 3600000);
   const endTime = `${String(end.getUTCHours()).padStart(2, '0')}:${String(end.getUTCMinutes()).padStart(2, '0')}`;
   const id = `auto_${open.replace(/\D/g, '').slice(0, 12)}`;
-  const category = String(prev.liveCategoryValue || '').trim();
+  const category = realCategory(prev.liveCategoryValue);
   const log = {
     id, date, time, endTime, durationHours: hours,
     game: category, games: category ? [{ name: category, link: '' }] : [],
@@ -67,7 +121,16 @@ async function createAutoLog(db: any, prev: any, endMs: number) {
   const toMin = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5));
   const made = await db.runTransaction(async (tx: any) => {
     const items = ((await tx.get(monthRef)).data()?.items || {}) as Record<string, any>;
-    if (items[id]) return 'exists';
+    const cur = items[id];
+    if (cur && cur.liveNow) {
+      // 방송 중에 만들어 둔 기록 → 끝난 시각·길이만 채움 (관리자가 고친 게임·영상은 그대로)
+      const { liveNow, ...rest } = cur; void liveNow;
+      const done = { ...rest, endTime, durationHours: hours, ...(!(cur.vods || []).length && log.vods.length ? { vods: log.vods } : {}), ...(!(cur.games || []).length && log.games.length ? { game: log.game, games: log.games } : {}) };
+      tx.set(monthRef, { month: date.slice(0, 7), updatedAt: new Date().toISOString(), items: { [id]: done } }, { merge: true });
+      tx.set(db.collection('logs').doc(id), done);
+      return 'created';
+    }
+    if (cur) return 'exists';
     const dup = Object.values(items).find((l: any) => l?.date === date && l?.time && Math.abs(toMin(l.time) - toMin(time)) <= 90);
     if (dup) return `admin:${(dup as any).id}`;
     tx.set(monthRef, { month: date.slice(0, 7), updatedAt: new Date().toISOString(), items: { [id]: log } }, { merge: true });
@@ -169,8 +232,19 @@ export default async function handler(req: any, res: any) {
         : { status: 'CLOSE', isLive: false, liveTitle: '', liveCategoryValue: '', openDate: '' };
       const extra: Record<string, any> = {};
       // 방송 시작: 유튜브 동시 송출 주소를 찾아 둠 (끝날 때 기록에 '생방송' 링크로 넣음)
-      if (next.status === 'OPEN' && (prev.status !== 'OPEN' || prev.openDate !== next.openDate) && !prev.youtubeLiveUrl) {
-        extra.youtubeLiveUrl = await findYoutubeLiveUrl();
+      //  (유튜브 송출이 치지직보다 늦게 시작할 수 있어, 못 찾았으면 방송 중 매번 다시 확인 · 검색(100)은 1·4·8번째에만)
+      const newBroadcast = prev.status !== 'OPEN' || prev.openDate !== next.openDate;
+      if (next.status === 'OPEN' && (newBroadcast || !prev.youtubeLiveUrl) && (newBroadcast || (prev.ytTries || 0) < 24)) {
+        const tries = newBroadcast ? 1 : (prev.ytTries || 0) + 1;
+        const url = await findYoutubeLiveUrl([1, 4, 8].includes(tries));
+        extra.ytTries = tries;
+        if (url || newBroadcast) extra.youtubeLiveUrl = url;
+      }
+      // 방송 중: 기록 탭·라이브 목록에 '방송 중' 기록 (자동 기록이 켜져 있을 때)
+      if (next.status === 'OPEN' && next.openDate && (newBroadcast || extra.youtubeLiveUrl || prev.liveTitle !== next.liveTitle)) {
+        let enabled = true;
+        try { enabled = (await db.collection('config').doc('system').get()).data()?.autoLogEnabled !== false; } catch { /* 기본 켜짐 */ }
+        if (enabled) result.liveLog = await upsertLiveLog(db, { ...prev, ...next, ...extra }).catch((e: any) => String(e?.message || e));
       }
       // 방송 끝: 방송 기록 자동 생성
       if (next.status === 'CLOSE' && prev.status === 'OPEN' && prev.openDate) {
@@ -182,6 +256,7 @@ export default async function handler(req: any, res: any) {
         result.autoLog = r;
         await stateRef.set({ lastAutoLog: { ...r, at: now.toISOString(), openDate: prev.openDate } }, { merge: true });
         extra.youtubeLiveUrl = '';
+        extra.ytTries = 0;
       }
       if (prev.status !== next.status || prev.openDate !== next.openDate || prev.liveTitle !== next.liveTitle || Object.keys(extra).length) {
         await liveRef.set({ ...next, ...extra, updatedAt: now.toISOString() }, { merge: true });
