@@ -7,6 +7,8 @@ import { FlaskConical, Stethoscope, Volume2 } from 'lucide-react';
 import { makeMatcher } from '../utils/textMatch';
 import React, { useMemo, useState, useEffect, useRef } from 'react';
 import { setDefaultList, setDefaultYoutube, useMyPlaylists } from '../utils/myPlaylists';
+import { cachedYoutubePlaylists, listMyYoutubePlaylists, onYoutubeConfig, youtubeSaveEnabled, type YtPlaylist } from '../utils/youtubeAccount';
+import { YoutubeLogo } from './common/MediaIcons';
 import { 
   MessageSquare, User, Bell, Palette, Database, Megaphone, 
   BookOpen, FileText, ExternalLink, Mail, AlertCircle, Gavel, 
@@ -1484,18 +1486,48 @@ export function SettingsView({
 }
 
 
-/** 저장 버튼: 기본 저장 위치 (다음부터 묻지 않기) 풀기 */
+/** 저장 버튼: 누르면 어디에 담을지 (매번 묻기 · 사이트 재생목록 · 내 유튜브 재생목록) */
 function SaveLocationRow() {
   const { lists, defaultListId, defaultYoutube } = useMyPlaylists();
   const def = defaultYoutube ? { name: `유튜브 ${defaultYoutube.title}` } : lists.find((l) => l.id === defaultListId);
+  const [open, setOpen] = useState(false);
+  const [ytOn, setYtOn] = useState(youtubeSaveEnabled());
+  useEffect(() => onYoutubeConfig(() => setYtOn(youtubeSaveEnabled())), []);
+  const [yt, setYt] = useState<{ state: 'idle' | 'loading' | 'list' | 'error'; lists?: YtPlaylist[]; error?: string }>(() => (cachedYoutubePlaylists() ? { state: 'list', lists: cachedYoutubePlaylists()! } : { state: 'idle' }));
+  // 누른 그 순간에 불러야 구글 로그인 창이 막히지 않음
+  const loadYt = () => { setYt({ state: 'loading' }); listMyYoutubePlaylists().then((l) => setYt({ state: 'list', lists: l })).catch((e) => setYt({ state: 'error', error: String(e?.message || e) })); };
+  const opt = (on: boolean) => cn('w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-left text-sm cursor-pointer', on ? 'bg-purple-50 dark:bg-purple-950/40 font-bold text-purple-700 dark:text-purple-300' : 'hover:bg-zinc-100 dark:hover:bg-zinc-800 text-zinc-700 dark:text-zinc-200');
+  const dot = (on: boolean) => <span className={cn('w-4 h-4 rounded-full border-2 shrink-0', on ? 'border-purple-600 bg-purple-600 shadow-[inset_0_0_0_2px_white] dark:shadow-[inset_0_0_0_2px_#18181b]' : 'border-zinc-300 dark:border-zinc-600')} />;
   return (
-    <div className="py-1.5 flex items-center justify-between gap-3">
-      <div className="min-w-0">
-        <p className="text-sm font-medium text-zinc-800 dark:text-zinc-200 font-hanna font-pro">저장 버튼</p>
-        <p className="text-xs text-zinc-500 dark:text-zinc-400">{def ? `누르면 묻지 않고 '${def.name}'에 저장해요` : '누를 때마다 저장할 재생목록을 물어봐요'}</p>
+    <div className="py-1.5">
+      <div className="flex items-center justify-between gap-3">
+        <div className="min-w-0">
+          <p className="text-sm font-medium text-zinc-800 dark:text-zinc-200 font-hanna font-pro">저장 버튼</p>
+          <p className="text-xs text-zinc-500 dark:text-zinc-400 break-keep">{def ? `누르면 묻지 않고 '${def.name}'에 저장해요` : '누를 때마다 저장할 재생목록을 물어봐요'}</p>
+        </div>
+        <button type="button" onClick={() => setOpen(!open)} className="shrink-0 px-3 py-1.5 rounded-xl bg-zinc-100 dark:bg-zinc-800 text-xs font-bold cursor-pointer">{open ? '닫기' : '바꾸기'}</button>
       </div>
-      {def && (
-        <button type="button" onClick={() => { setDefaultList(null); setDefaultYoutube(null); }} className="shrink-0 px-3 py-1.5 rounded-xl bg-zinc-100 dark:bg-zinc-800 text-xs font-bold cursor-pointer">매번 묻기</button>
+      {open && (
+        <div className="mt-2 space-y-1">
+          <button type="button" onClick={() => { setDefaultList(null); setDefaultYoutube(null); }} className={opt(!def)}>{dot(!def)}매번 묻기</button>
+          {lists.length > 0 && <p className="pt-1.5 px-1 text-[11px] font-bold text-zinc-500">이 사이트의 내 재생목록</p>}
+          {lists.map((l) => (
+            <button key={l.id} type="button" onClick={() => setDefaultList(l.id)} className={opt(!defaultYoutube && defaultListId === l.id)}>{dot(!defaultYoutube && defaultListId === l.id)}<span className="truncate">{l.name}</span></button>
+          ))}
+          {ytOn && (
+            <>
+              <p className="pt-1.5 px-1 text-[11px] font-bold text-zinc-500 flex items-center gap-1"><YoutubeLogo className="w-3.5 h-3.5 text-red-600" /> 내 유튜브 재생목록</p>
+              {yt.state === 'list' ? (yt.lists || []).map((p) => (
+                <button key={p.id} type="button" onClick={() => setDefaultYoutube({ id: p.id, title: p.title })} className={opt(defaultYoutube?.id === p.id)}>{dot(defaultYoutube?.id === p.id)}<span className="truncate">{p.title}</span></button>
+              )) : (
+                <button type="button" onClick={loadYt} disabled={yt.state === 'loading'} className="w-full px-3 py-2 rounded-xl text-left text-sm hover:bg-zinc-100 dark:hover:bg-zinc-800 cursor-pointer">
+                  <span className="block font-semibold text-zinc-800 dark:text-zinc-100">{yt.state === 'loading' ? '불러오는 중…' : defaultYoutube ? `지금: ${defaultYoutube.title} · 다른 목록 고르기` : '유튜브 재생목록 불러와서 고르기'}</span>
+                  <span className={cn('block text-[11px]', yt.state === 'error' ? 'text-red-600' : 'text-zinc-500')}>{yt.state === 'error' ? yt.error : '구글 계정으로 로그인해요 (쇼츠는 사이트 재생목록에 담겨요)'}</span>
+                </button>
+              )}
+            </>
+          )}
+        </div>
       )}
     </div>
   );

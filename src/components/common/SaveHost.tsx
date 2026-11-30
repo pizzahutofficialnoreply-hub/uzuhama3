@@ -3,7 +3,7 @@ import { SheetHandle } from './SheetHandle';
 import { rememberFeedback } from '../../utils/myFeedback';
 import { createPortal } from 'react-dom';
 import { motion, AnimatePresence } from 'motion/react';
-import { Check, Flag, ListPlus, Plus, X } from 'lucide-react';
+import { Star, Check, Flag, ListPlus, Plus, X } from 'lucide-react';
 import { addDoc, collection, serverTimestamp } from 'firebase/firestore';
 import { db } from '../../lib/firebase';
 import { REPORT_EVENT, type ReportTarget } from './ItemMenu';
@@ -294,10 +294,17 @@ function SaveSheetHost() {
                         {(yt.lists || []).map((p) => {
                           const on = yt.done?.has(p.id);
                           return (
-                            <button key={p.id} type="button" disabled={on || yt.busy?.has(p.id)} onClick={() => addYt(p)} className={cn('w-full flex items-center gap-3 px-3 py-2 rounded-xl text-left cursor-pointer disabled:cursor-default', on ? 'bg-red-50 dark:bg-red-950/30' : 'hover:bg-zinc-100 dark:hover:bg-zinc-800', yt.busy?.has(p.id) && 'opacity-60')}>
+                            <button key={p.id} type="button" aria-disabled={on || yt.busy?.has(p.id)} onClick={() => addYt(p)} className={cn('w-full flex items-center gap-3 px-3 py-2 rounded-xl text-left cursor-pointer aria-disabled:cursor-default', on ? 'bg-red-50 dark:bg-red-950/30' : 'hover:bg-zinc-100 dark:hover:bg-zinc-800', yt.busy?.has(p.id) && 'opacity-60')}>
                               <span className={cn('w-5 h-5 rounded-md border flex items-center justify-center shrink-0', on ? 'bg-red-600 border-red-600' : 'border-zinc-300 dark:border-zinc-600')}>{on && <Check className="w-3.5 h-3.5 text-white" />}</span>
                               <span className="flex-1 min-w-0 text-sm font-semibold truncate">{p.title}</span>
                               <span className="text-[length:calc(11px*var(--fs,1))] text-zinc-400">{p.count}</span>
+                              {/* ★ = 저장 버튼만 눌러도 묻지 않고 바로 이 유튜브 재생목록에 */}
+                              <span role="button" tabIndex={0} aria-label={store.defaultYoutube?.id === p.id ? '바로 저장 끄기' : '저장 버튼을 누르면 바로 여기에'} aria-pressed={store.defaultYoutube?.id === p.id}
+                                onClick={(e) => { e.stopPropagation(); setDefaultYoutube(store.defaultYoutube?.id === p.id ? null : { id: p.id, title: p.title }); }}
+                                onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); setDefaultYoutube(store.defaultYoutube?.id === p.id ? null : { id: p.id, title: p.title }); } }}
+                                className={cn('shrink-0 -mr-1 p-1.5 rounded-lg cursor-pointer', store.defaultYoutube?.id === p.id ? 'text-amber-500' : 'text-zinc-300 dark:text-zinc-600 hover:text-zinc-500')}>
+                                <Star className={cn('w-4 h-4', store.defaultYoutube?.id === p.id && 'fill-current')} />
+                              </span>
                             </button>
                           );
                         })}
@@ -307,6 +314,7 @@ function SaveSheetHost() {
                         <button type="button" onClick={newYt} disabled={yt.making} className="shrink-0 px-3 py-2 rounded-xl bg-red-600 text-white text-xs font-bold flex items-center gap-1 cursor-pointer disabled:opacity-60"><Plus className="w-3.5 h-3.5" /> {yt.making ? '만드는 중' : '만들기'}</button>
                       </div>
                       {yt.error && <p className="mt-1.5 text-[length:calc(11px*var(--fs,1))] text-red-600">{yt.error}</p>}
+                      <p className="mt-1.5 text-[length:calc(11px*var(--fs,1))] text-zinc-500 break-keep">{store.defaultYoutube ? `★ 저장 버튼만 누르면 '${store.defaultYoutube.title}'에 바로 담아요 (설정 › 저장 버튼에서 바꿀 수 있어요)` : '★를 누르면 다음부터 저장 버튼만 눌러도 그 재생목록에 바로 담아요'}</p>
                     </div>
                   ) : (
                     <button type="button" onClick={openYoutube} disabled={yt.state === 'loading'} className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors text-left cursor-pointer">
@@ -361,10 +369,17 @@ function SaveSheetHost() {
                         {(yt.lists || []).map((p) => {
                           const on = yt.done?.has(p.id);
                           return (
-                            <button key={p.id} type="button" disabled={on || yt.busy?.has(p.id)} onClick={() => addYt(p)} className={cn('w-full flex items-center gap-3 px-3 py-2 rounded-xl text-left cursor-pointer disabled:cursor-default', on ? 'bg-red-50 dark:bg-red-950/30' : 'hover:bg-zinc-100 dark:hover:bg-zinc-800', yt.busy?.has(p.id) && 'opacity-60')}>
+                            <button key={p.id} type="button" aria-disabled={on || yt.busy?.has(p.id)} onClick={() => addYt(p)} className={cn('w-full flex items-center gap-3 px-3 py-2 rounded-xl text-left cursor-pointer aria-disabled:cursor-default', on ? 'bg-red-50 dark:bg-red-950/30' : 'hover:bg-zinc-100 dark:hover:bg-zinc-800', yt.busy?.has(p.id) && 'opacity-60')}>
                               <span className={cn('w-5 h-5 rounded-md border flex items-center justify-center shrink-0', on ? 'bg-red-600 border-red-600' : 'border-zinc-300 dark:border-zinc-600')}>{on && <Check className="w-3.5 h-3.5 text-white" />}</span>
                               <span className="flex-1 min-w-0 text-sm font-semibold truncate">{p.title}</span>
                               <span className="text-[length:calc(11px*var(--fs,1))] text-zinc-400">{p.count}</span>
+                              {/* ★ = 저장 버튼만 눌러도 묻지 않고 바로 이 유튜브 재생목록에 */}
+                              <span role="button" tabIndex={0} aria-label={store.defaultYoutube?.id === p.id ? '바로 저장 끄기' : '저장 버튼을 누르면 바로 여기에'} aria-pressed={store.defaultYoutube?.id === p.id}
+                                onClick={(e) => { e.stopPropagation(); setDefaultYoutube(store.defaultYoutube?.id === p.id ? null : { id: p.id, title: p.title }); }}
+                                onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); setDefaultYoutube(store.defaultYoutube?.id === p.id ? null : { id: p.id, title: p.title }); } }}
+                                className={cn('shrink-0 -mr-1 p-1.5 rounded-lg cursor-pointer', store.defaultYoutube?.id === p.id ? 'text-amber-500' : 'text-zinc-300 dark:text-zinc-600 hover:text-zinc-500')}>
+                                <Star className={cn('w-4 h-4', store.defaultYoutube?.id === p.id && 'fill-current')} />
+                              </span>
                             </button>
                           );
                         })}
@@ -374,6 +389,7 @@ function SaveSheetHost() {
                         <button type="button" onClick={newYt} disabled={yt.making} className="shrink-0 px-3 py-2 rounded-xl bg-red-600 text-white text-xs font-bold flex items-center gap-1 cursor-pointer disabled:opacity-60"><Plus className="w-3.5 h-3.5" /> {yt.making ? '만드는 중' : '만들기'}</button>
                       </div>
                       {yt.error && <p className="mt-1.5 text-[length:calc(11px*var(--fs,1))] text-red-600">{yt.error}</p>}
+                      <p className="mt-1.5 text-[length:calc(11px*var(--fs,1))] text-zinc-500 break-keep">{store.defaultYoutube ? `★ 저장 버튼만 누르면 '${store.defaultYoutube.title}'에 바로 담아요 (설정 › 저장 버튼에서 바꿀 수 있어요)` : '★를 누르면 다음부터 저장 버튼만 눌러도 그 재생목록에 바로 담아요'}</p>
                     </div>
                   ) : (
                     <button type="button" onClick={openYoutube} disabled={yt.state === 'loading'} className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors text-left cursor-pointer">

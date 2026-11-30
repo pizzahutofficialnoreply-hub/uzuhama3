@@ -47,7 +47,7 @@ function prepare() {
       scope: SCOPE,
       callback: (r: any) => {
         const p = pending; pending = null;
-        if (r?.access_token) { token = { value: r.access_token, exp: Date.now() + (Number(r.expires_in || 3600) - 60) * 1000 }; p?.resolve(r.access_token); }
+        if (r?.access_token) { token = { value: r.access_token, exp: Date.now() + (Number(r.expires_in || 3600) - 60) * 1000 }; markGranted(); p?.resolve(r.access_token); listeners.forEach((l) => l()); }
         else p?.reject(new Error(r?.error_description || r?.error || '로그인하지 않았어요'));
       },
       error_callback: (e: any) => { const p = pending; pending = null; p?.reject(new Error(e?.type === 'popup_closed' ? '로그인 창을 닫았어요' : e?.message || '로그인 실패')); },
@@ -60,6 +60,13 @@ export const YT_CONSENT_EVENT = 'uzuhama-youtube-consent';
 const CONSENT_KEY = 'uzuhama_youtube_consent_v1';
 const consented = () => { try { return Boolean(localStorage.getItem(CONSENT_KEY)); } catch { return false; } };
 export const markYoutubeConsent = () => { try { localStorage.setItem(CONSENT_KEY, new Date().toISOString()); } catch { /* */ } };
+/** 한 번 허락한 적이 있는지만 기억 (토큰은 저장하지 않음 · 개인정보처리방침대로 메모리에만)
+ *  → 1시간 뒤 토큰이 끝나도 다음에 누를 때 계정 고르기·권한 화면 없이 구글 창이 잠깐 떴다 닫히며 바로 이어짐 */
+const GRANTED_KEY = 'uzuhama_youtube_granted_v1';
+const granted = () => { try { return Boolean(localStorage.getItem(GRANTED_KEY)); } catch { return false; } };
+const markGranted = () => { try { localStorage.setItem(GRANTED_KEY, '1'); } catch { /* */ } };
+/** 이 기기에서 유튜브 저장을 허락한 적이 있음 (지금 토큰이 살아 있는지와 별개) */
+export const youtubeGrantedBefore = granted;
 
 /** 토큰 받기: 있으면 그대로, 없으면 구글 로그인 창 (버튼을 누른 그 순간에 불러야 창이 막히지 않음) */
 export function getYoutubeToken(): Promise<string> {
@@ -67,7 +74,7 @@ export function getYoutubeToken(): Promise<string> {
   if (!tokenClient) { prepare(); return Promise.reject(new Error('구글 로그인 준비 중이에요. 잠깐 뒤 다시 눌러 주세요.')); }
   const ask = (resolve: (t: string) => void, reject: (e: any) => void) => {
     pending = { resolve, reject };
-    tokenClient.requestAccessToken({ prompt: token ? '' : undefined });
+    tokenClient.requestAccessToken({ prompt: token || granted() ? '' : undefined });
   };
   if (!consented()) {
     // 안내 창의 '동의하고 구글 로그인'을 누르는 그 순간에 로그인 창을 띄움
@@ -80,6 +87,9 @@ export function getYoutubeToken(): Promise<string> {
 export function signOutYoutube() {
   if (token && (window as any).google?.accounts?.oauth2) (window as any).google.accounts.oauth2.revoke(token.value, () => {});
   token = null;
+  listCache = null;
+  try { localStorage.removeItem(GRANTED_KEY); } catch { /* */ }
+  listeners.forEach((l) => l());
 }
 
 async function call(path: string, init: RequestInit = {}) {
