@@ -1412,6 +1412,13 @@ function MainApp() {
             )}
           </AnimatePresence>
         </div>
+        {!isSettingsOpen && (
+          <footer className="mt-10 mb-28 text-center text-[11px] text-gray-400 dark:text-zinc-500">
+            <a href="/privacy" className="hover:underline" onClick={(e) => { e.preventDefault(); setPolicyType('privacy'); }}>개인정보처리방침</a>
+            <span className="mx-1.5">·</span>
+            <a href="/terms" className="hover:underline" onClick={(e) => { e.preventDefault(); setPolicyType('terms'); }}>이용약관</a>
+          </footer>
+        )}
       </main>
 
       {/* 모바일 설정창 (열고 닫을 때 모두 iOS 화면 전환처럼 옆으로 밀림) */}

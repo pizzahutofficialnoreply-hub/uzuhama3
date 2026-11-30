@@ -8,3 +8,4 @@ coverage/
 !.env.example
 weekly-out/
 public/data/snapshot_logs.json
+.legal.json
