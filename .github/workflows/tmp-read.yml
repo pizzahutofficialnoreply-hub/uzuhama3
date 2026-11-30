@@ -1,0 +1,12 @@
+name: tmp-read
+on: workflow_dispatch
+jobs:
+  r:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          B=$(grep -o 'https://[a-z0-9.-]*vercel\.app' firebase.json | head -1)
+          for q in "퍼런 하마 이야" "이야 기세다" "팬게임" "파란 하마" "갑툭튀" "김수현"; do
+            curl -s "$B/api/videos/search-index?ai=search&q=$(python3 -c "import urllib.parse,sys;print(urllib.parse.quote(sys.argv[1]))" "$q")" | python3 -c "import json,sys;j=json.load(sys.stdin);print('RES',sys.argv[1],'expanded',j.get('expanded'),'n',len(j.get('results',[])),[r['title'][:30] for r in j.get('results',[])])" "$q" || true
+          done
