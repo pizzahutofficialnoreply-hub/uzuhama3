@@ -100,7 +100,7 @@ async function call(path: string, init: RequestInit = {}) {
     if (r.status === 401) token = null;
     const reason = j?.error?.errors?.[0]?.reason || '';
     if (/quota/i.test(reason)) throw new Error('오늘 사이트 전체의 유튜브 저장 한도가 다 찼어요. 내일 다시 해 주세요.');
-    if (reason === 'youtubeSignupRequired') throw new Error('이 구글 계정에 유튜브 채널이 없어요. 유튜브에서 채널을 먼저 만들어 주세요.');
+    if (reason === 'youtubeSignupRequired' || reason === 'channelNotFound' || /channel not found/i.test(j?.error?.message || '')) throw new Error('이 구글 계정에 유튜브 채널이 없어요. 유튜브에서 채널을 먼저 만들어 주세요.');
     if (reason === 'videoAlreadyInPlaylist' || r.status === 409) throw new Error('이미 들어 있어요.');
     throw new Error(j?.error?.message || `유튜브 오류 (${r.status})`);
   }
