@@ -1204,7 +1204,7 @@ async function expandQuery(db: any, q: string, tokens: string[]): Promise<string
   // 한글·영문·숫자만 (AI 가 가끔 다른 나라 글자를 섞음)
   const clean = (ws: any[]) => [...new Set((ws || []).map((w: any) => normWord(String(w))).filter((w: string) => w.length >= 2 && /^[0-9a-z가-힣]+$/.test(w) && !tokens.includes(w)))].slice(0, 10) as string[];
   const cur = (await ref.get()).data();
-  if (cur?.words && cur.v === 2) return clean(cur.words);
+  if (cur?.words && cur.v === 3) return clean(cur.words);
   // 하루 AI 확장 횟수 제한 (무료 한도 보호)
   const day = kstDay();
   const cnt = db.collection('youtube_cache').doc('ai_query_count');
@@ -1216,10 +1216,11 @@ async function expandQuery(db: any, q: string, tokens: string[]): Promise<string
     const { text } = await gen([{ text: `팬 사이트에서 스트리머 "우주하마"(좜마·우좜마·우잠마·우자마·하마·좜마형·하마형 등으로도 부름)의 게임 방송 영상 장면을 찾는 검색어야: "${q}"
 이 검색어로 찾고 싶은 장면을 AI 가 영상 장면마다 붙여 둔 한국어 키워드(예: 점프스케어, 귀신, 비명, 웃음, 노래, 보스전, 엔딩, 사망, 깜짝 놀람)로 바꿔 줘.
 줄임말·신조어·은어(예: 갑툭튀→점프스케어, 깜놀→깜짝 놀람, 겜→게임)는 풀어서. 검색어에 없는 뜻은 넣지 마. 3~10개.
+사람 이름·게임 이름·고유한 이름(예: 김수현, 페이커)이면 그 이름을 다르게 쓴 말(띄어쓰기·영어 이름·별명)만 넣고, '배우·드라마·목소리'처럼 넓은 말은 절대 넣지 마. 그런 말이 없으면 빈 목록.
 한국어(또는 영어 게임 용어)만, 다른 나라 글자는 쓰지 마.
 JSON 으로만: {"words":["..."]}` }], true, 12000, ['gemini-3.8-flash', 'gemini-flash-latest', 'gemini-flash-lite-latest']);
     const words = clean(parseJson(text).words || []);
-    await ref.set({ q: q.slice(0, 80), words, at: new Date().toISOString(), v: 2 });
+    await ref.set({ q: q.slice(0, 80), words, at: new Date().toISOString(), v: 3 });
     return words;
   } catch {
     return [];
@@ -1251,12 +1252,17 @@ export async function aiSearch(db: any, q: string, sceneLimit = 3) {
         const ex = new Set<string>([...has(txt, extra), ...(s.k || []).flatMap((k) => has(k, extra))]);
         const vague = s.u === 1 || HEDGE.test(s.d) || (s.k || []).some((k) => /의심/.test(k));
         const n = (main.size + ex.size * 0.6) * (vague ? 0.35 : 1);
-        return { t: s.t, d: s.q ? `${s.d} “${s.q}”` : s.d, n, vague };
+        return { t: s.t, d: s.q ? `${s.d} “${s.q}”` : s.d, n, vague, main: main.size, ex: ex.size };
       }).filter((s: any) => s.n > 0).sort((a: any, b: any) => b.n - a.n || a.t - b.t);
       if (scenes.length) score += scenes[0].n * 3 + Math.min(3, scenes.filter((x: any) => !x.vague).length) * 0.5;
       const gameText = (v.games || []).map((g: any) => [g.name, g.ko, ...(g.tags || []), ...(g.aliases || []), g.about].join(' ')).join(' ') + ' ' + (v.gameStories || []).map((g: any) => `${g.story} ${g.result}`).join(' ');
       if (has(gameText, toks).length) score += 1.5; else if (has(gameText, extra).length) score += 0.8;
+      // 원래 검색어가 어디에도 안 나오고 AI 가 넓힌 말로만 걸린 영상: 한 장면에 넓힌 말이 2개 이상 겹치고 점수가 넉넉할 때만
+      //  (예: '김수현' → 배우·드라마·목소리 로만 걸린 엉뚱한 영상은 안 보여 줌)
+      const mainHit = has(v.title || '', toks).length > 0 || toks.some((t) => (v.kw || []).includes(t)) || scenes.some((x: any) => x.main > 0) || has(gameText, toks).length > 0;
+      const weakOnly = extra.length > 0 && !mainHit && !(scenes.some((x: any) => x.ex >= 2 && !x.vague) && score >= 5);
       return {
+        weakOnly,
         id: v.id || d.id, title: v.title, kind: v.kind, publishedAt: v.publishedAt, duration: v.duration,
         summary: String(v.summary || v.parts?.[0]?.summary || '').slice(0, 220),
         // 확실한 장면 먼저, 애매한 건 뒤로
@@ -1266,7 +1272,8 @@ export async function aiSearch(db: any, q: string, sceneLimit = 3) {
         hasSummary: v.status === 'done',
         score,
       };
-    }).filter((r: any) => r.score >= 2 && !r.partial) // 다 본 영상만 (보는 중인 영상은 끝난 뒤에)
+    }).filter((r: any) => r.score >= 2 && !r.partial && !r.weakOnly) // 다 본 영상만 (보는 중인 영상은 끝난 뒤에)
+      .map(({ weakOnly, ...r }: any) => { void weakOnly; return r; })
       .sort((a: any, b: any) => b.score - a.score || (b.publishedAt || '').localeCompare(a.publishedAt || ''))
       .slice(0, 8);
   };
