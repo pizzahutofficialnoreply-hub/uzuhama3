@@ -56,7 +56,7 @@ const aiKey = () => process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY || 
 const JOSA = /(으로부터|에서부터|이라고|이라는|에게서|한테서|까지|부터|에서|에게|한테|으로|처럼|같은|이랑|하고|이나|이란|라고|라는|은|는|이|가|을|를|에|의|도|만|로|와|과|랑|들)$/;
 const STOP = new Set(['영상', '장면', '부분', '방송', '나오는', '나온', '나오던', '있는', '있던', '하는', '했던', '하던', '찾아줘', '찾아', '보여줘', '알려줘', '추천', '추천해줘', '거', '것', '좀', '그', '그거', '뭐', '뭐였지', '어디', '언제', '어떤', '우주하마', '우주하마님', '좜마', '좜마님', '좜마야', '좜마형', '우좜마', '우좜마님', '우좜마야', '우좜마형', '우잠마', '우잠마님', '우잠마야', '우잠마형', '우자마', '우자마님', '우자마야', '우자마형', '하마', '하마님', '하마야', '하마형', '좜마형님', '좜마형야', '좜마형형', '하마형님', '하마형야', '하마형형', '편', '부분이', '나오', '그때', '때', '중', '보면', '보고', '싶어', '싶은', '줘', '해줘', '있어', '같은데', '다시보기', '생방', '생방송']);
 /** 검색어에 섞여도 그것만으로는 '맞았다'고 안 치는 흔한 말 (감탄사·지시어) */
-const WEAK = new Set(['이야', '이거', '저거', '이게', '저게', '이건', '저건', '진짜', '완전', '너무', '그냥', '아니', '우와', '대박', '그래', '이제', '여기', '저기', '이렇게', '그렇게', '엄청', '정말', '약간', '조금', '많이']);
+const WEAK = new Set(['이야기', '이야', '이거', '저거', '이게', '저게', '이건', '저건', '진짜', '완전', '너무', '그냥', '아니', '우와', '대박', '그래', '이제', '여기', '저기', '이렇게', '그렇게', '엄청', '정말', '약간', '조금', '많이']);
 export function normWord(w: string): string {
   let s = String(w || '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
   if (s.length > 2) s = s.replace(JOSA, '');
@@ -1204,9 +1204,9 @@ async function expandQuery(db: any, q: string, tokens: string[]): Promise<string
   if (!key) return [];
   const ref = db.collection('ai_query').doc(key);
   // 한글·영문·숫자만 (AI 가 가끔 다른 나라 글자를 섞음)
-  const clean = (ws: any[]) => [...new Set((ws || []).map((w: any) => normWord(String(w))).filter((w: string) => w.length >= 2 && /^[0-9a-z가-힣]+$/.test(w) && !tokens.includes(w)))].slice(0, 10) as string[];
+  const clean = (ws: any[]) => [...new Set((ws || []).map((w: any) => normWord(String(w))).filter((w: string) => w.length >= 2 && /^[0-9a-z가-힣]+$/.test(w) && !tokens.includes(w) && !STOP.has(w) && !WEAK.has(w)))].slice(0, 10) as string[];
   const cur = (await ref.get()).data();
-  if (cur?.words && cur.v === 3) return clean(cur.words);
+  if (cur?.words && cur.v === 4) return clean(cur.words);
   // 하루 AI 확장 횟수 제한 (무료 한도 보호)
   const day = kstDay();
   const cnt = db.collection('youtube_cache').doc('ai_query_count');
@@ -1221,10 +1221,11 @@ async function expandQuery(db: any, q: string, tokens: string[]): Promise<string
 이 검색어로 찾고 싶은 장면을 AI 가 영상 장면마다 붙여 둔 한국어 키워드(예: 점프스케어, 귀신, 비명, 웃음, 노래, 보스전, 엔딩, 사망, 깜짝 놀람)로 바꿔 줘.
 줄임말·신조어·은어(예: 갑툭튀→점프스케어, 깜놀→깜짝 놀람, 겜→게임)는 풀어서. 검색어에 없는 뜻은 넣지 마. 3~10개.
 사람 이름·게임 이름·고유한 이름(예: 김수현, 페이커)이면 그 이름을 다르게 쓴 말(띄어쓰기·영어 이름·별명)만 넣고, '배우·드라마·목소리'처럼 넓은 말은 절대 넣지 마. 그런 말이 없으면 빈 목록.
+스트리머 이름(우주하마·좜마 등)은 모든 장면에 나오니 넣지 마.
 한국어(또는 영어 게임 용어)만, 다른 나라 글자는 쓰지 마.
 JSON 으로만: {"words":["..."]}` }], true, 12000, ['gemini-3.8-flash', 'gemini-flash-latest', 'gemini-flash-lite-latest']);
     const words = clean(parseJson(text).words || []);
-    await ref.set({ q: q.slice(0, 80), words, at: new Date().toISOString(), v: 3 });
+    await ref.set({ q: q.slice(0, 80), words, at: new Date().toISOString(), v: 4 });
     return words;
   } catch (e: any) {
     console.warn('[expandQuery] AI 실패:', String(e?.message || e).slice(0, 160));
