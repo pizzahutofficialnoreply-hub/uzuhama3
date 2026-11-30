@@ -1,3 +1,4 @@
+import { liveDoc } from '../utils/liveDoc';
 import { fixGameName } from '../utils/compilationPick';
 import { noteDbError, noteDbOk } from '../utils/dbHealth';
 import { undoToast } from '../utils/ui';
@@ -535,7 +536,7 @@ export function useFirebaseData() {
   useEffect(() => {
     let unsubscribeSystem: () => void;
     const sysRef = doc(db, 'config', 'system');
-    unsubscribeSystem = onSnapshot(
+    unsubscribeSystem = liveDoc(
       sysRef, 
       (snap) => {
         if (!snap.metadata.fromCache) noteReads('config/system(실시간)', 1);
@@ -563,7 +564,7 @@ export function useFirebaseData() {
 
   // 2. 방송 시작(OPEN) 및 방송 종료(CLOSE) 감지 기반 데이터 호출
   useEffect(() => {
-    const unsubscribeLive = onSnapshot(
+    const unsubscribeLive = liveDoc(
       doc(db, 'live_status', 'c6e1c8cf1b128bd321cc2684c92b5a00'),
       async (snap) => {
         if (!snap.metadata.fromCache) noteReads('live_status(실시간)', 1);

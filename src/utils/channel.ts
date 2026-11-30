@@ -47,3 +47,7 @@ export function withBetaNotice<T extends { id?: string }>(list: T[] | undefined)
   if (!isBetaSite() || l.some((n) => n?.id === BETA_NOTICE.id)) return l;
   return [BETA_NOTICE as unknown as T, ...l];
 }
+
+/** 영상 공유 링크 (미리보기 카드를 만드는 서버는 Vercel 에만 있음) · 정식에서 공유하면 ?c=main → 카드도 정식, 열면 정식 사이트로 */
+export const shareLink = (kind: 'short' | 'video' | string, id: string) =>
+  `https://uzuhama.vercel.app/${kind === 'short' ? 's' : 'v'}/${id}${isBetaSite() ? '' : '?c=main'}`;

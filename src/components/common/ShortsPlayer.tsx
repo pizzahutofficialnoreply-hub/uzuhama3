@@ -1,3 +1,4 @@
+import { shareLink } from '../../utils/channel';
 import { useSpeedHold, ScrubBar } from './SpeedHold';
 import { cn } from '../../utils';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
@@ -584,7 +585,7 @@ export function ShortsPlayer({ items, startIndex, onClose, allLogs, autoNext = f
               <p className="px-5 pb-2 text-[length:calc(13px*var(--fs,1))] font-bold text-zinc-500 line-clamp-1">{cleanShortsTitle(cur.title) || '유튜브 쇼츠'}</p>
               {(() => {
                 const vid = idOf(index);
-                const link = `https://uzuhama.vercel.app/s/${vid}`;
+                const link = shareLink('short', vid);
                 const row = 'w-full flex items-center gap-3 px-5 py-3.5 text-[length:calc(15px*var(--fs,1))] font-semibold text-left cursor-pointer active:bg-zinc-100 dark:active:bg-zinc-800';
                 const done = () => setMenuOpen(false);
                 return (

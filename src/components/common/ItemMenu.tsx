@@ -1,3 +1,4 @@
+import { shareLink } from '../../utils/channel';
 import { isRecommended, onRecs, toggleRecommend } from '../../utils/videoRecs';
 import { hideVideo } from '../../utils/hiddenVideos';
 import { EyeOff } from 'lucide-react';
@@ -139,7 +140,7 @@ export function ItemMenu({ id, kind, title, className, compact = false, onSave, 
                   e.stopPropagation();
                   setOpen(false);
                   // 카톡 등에 붙이면 제목·썸네일 카드가 뜨고, 누르면 이 사이트의 그 영상으로
-                  const link = `https://uzuhama.vercel.app/${kind === 'short' ? 's' : 'v'}/${id}`;
+                  const link = shareLink(kind, id);
                   if (navigator.clipboard?.writeText) navigator.clipboard.writeText(link).then(() => toast('사이트 링크를 복사했어요')).catch(() => window.prompt('사이트 링크', link));
                   else window.prompt('사이트 링크', link);
                 }}>

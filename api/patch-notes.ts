@@ -333,11 +333,23 @@ export function bumpVersion(base: string, _kind?: 'feature' | 'fix'): string {
 }
 const VER_RE = /^\d+(\.\d+)+(\+\d+)?$/;
 
+/**
+ * 자동 공지·자동 패치가 쓰는 작업 기록(마지막 커밋, 만드는 중 표시 등)은 config/auto_state 에 따로
+ *  config/system 은 열려 있는 모든 방문자 기기가 실시간으로 지켜봐서, 여기에 쓸 때마다 기기 수만큼 읽기가 나감
+ *  → 방문자에게 보여 줄 것(공지 목록·앱 버전)만 config/system 에 쓰고, 작업 기록은 아무도 안 지켜보는 문서에
+ */
+type AutoCtx = { sys: any; st: any };
+const stateRef = (db: any) => db.collection('config').doc('auto_state');
+async function loadAutoCtx(db: any): Promise<AutoCtx> {
+  const [a, b] = await db.getAll(db.collection('config').doc('system'), stateRef(db));
+  return { sys: a.data() || {}, st: b.data() || {} };
+}
+
 /** 한 번만: 예전 방식(1.2.1, 1.2.0.1 …)으로 붙은 자동 버전을 0.0.0+N 으로 바꿈 (패치노트 글·띠 공지·사이트 버전) */
-async function migrateAutoVersions(db: any, notes: Note[]) {
+async function migrateAutoVersions(db: any, notes: Note[], ctx: AutoCtx) {
+  if ((ctx.st.autoHotfix?.verScheme ?? ctx.sys.autoHotfix?.verScheme) === 2) return;
   const ref = db.collection('config').doc('system');
-  const sys = (await ref.get()).data() || {};
-  if (sys.autoHotfix?.verScheme === 2) return;
+  const sys = ctx.sys;
   const snap = await db.collection('patch_notes').get();
   const all = snap.docs.map((d: any) => ({ id: d.id, ref: d.ref, ...d.data() }));
   const autos = all.filter((n: any) => n.auto).sort((a: any, b: any) => String(a.createdAt || '').localeCompare(String(b.createdAt || '')));
@@ -356,7 +368,8 @@ async function migrateAutoVersions(db: any, notes: Note[]) {
   const fix = (t: any) => { let x = t; for (const [o, v] of Object.entries(map)) x = typeof x === 'string' ? x.split(`v${o}`).join(`v${v}`).split(`patch-v${o}`).join(`patch-v${v}`).split(`auto-hotfix-${o}`).join(`auto-hotfix-${v}`) : x; return x; };
   const noticeList = (Array.isArray(sys.noticeList) ? sys.noticeList : []).map((x: any) => (String(x?.id || '').startsWith('auto') ? JSON.parse(fix(JSON.stringify(x))) : x));
   const last = autos.length ? map[autos[autos.length - 1].version] : null;
-  await ref.set({ noticeList, ...(last ? { appVersion: last } : {}), autoHotfix: { ...(sys.autoHotfix || {}), ...(last ? { version: last } : {}), verScheme: 2 } }, { merge: true });
+  await ref.set({ noticeList, ...(last ? { appVersion: last } : {}) }, { merge: true });
+  await stateRef(db).set({ autoHotfix: { ...(ctx.st.autoHotfix || sys.autoHotfix || {}), ...(last ? { version: last } : {}), verScheme: 2 } }, { merge: true });
 }
 export function hotfixNoticeBody(ver: string, at: number, points: string[]) {
   const { md, hm } = kstParts(at);
@@ -414,12 +427,13 @@ ${subjects.map((x) => `- ${x}`).join('\n').slice(0, 8000)}`;
   const pts = [...new Set(subjects.flatMap((x) => x.split(/\s*[,/]\s+|:\s+/)).map((x) => x.trim()).filter((x) => x.length >= 4))].slice(0, 8);
   return { points: pts.length ? pts : ['서비스 안정성 개선'], kind: subjects.some((x) => /추가|새 |새로|만들/.test(x)) ? 'feature' : 'fix', ai: false, removed: [] };
 }
-async function maybeHotfix(db: any, notes: Note[]) {
-  try { await migrateAutoVersions(db, notes); } catch (e) { console.warn('[patch-notes] version migrate failed:', e); }
+async function maybeHotfix(db: any, notes: Note[], ctx: AutoCtx) {
+  try { await migrateAutoVersions(db, notes, ctx); } catch (e) { console.warn('[patch-notes] version migrate failed:', e); }
   const ref = db.collection('config').doc('system');
-  const sys = (await ref.get()).data() || {};
+  const sref = stateRef(db);
+  const sys = ctx.sys;
   if (sys.autoHotfixEnabled === false) return;
-  const st = sys.autoHotfix || {};
+  const st = { verScheme: 2, ...(ctx.st.autoHotfix || sys.autoHotfix || {}) };
   if (st.pending && Date.now() - Date.parse(st.at || '0') < 3 * 60000) return;
   const headers: Record<string, string> = { Accept: 'application/vnd.github+json', 'User-Agent': 'uzuhama-site' };
   if (process.env.GITHUB_TOKEN) headers.Authorization = `Bearer ${process.env.GITHUB_TOKEN}`;
@@ -439,13 +453,13 @@ async function maybeHotfix(db: any, notes: Note[]) {
   // 관리자가 직접 낸 버전 글(1.3.0 등, 메인만 낸 급한 수정은 빼고)보다 앞선 수정은 그 글에 이미 들어 있음 → 자동 패치로 또 쓰지 않음
   const releasedAt = Math.max(0, ...notes.filter((n) => !n.auto && n.category !== 'dev' && n.channel !== 'main' && n.source === 'firestore' && n.createdAt).map((n) => Date.parse(n.createdAt!) || 0));
   if (releasedAt) for (let i = msgs.length - 1; i >= 0; i--) if ((msgs[i].at || 0) <= releasedAt) msgs.splice(i, 1);
-  if (!msgs.length) { if (idx !== 0) await ref.set({ autoHotfix: { ...st, lastSha: head } }, { merge: true }); return; }
+  if (!msgs.length) { if (idx !== 0) await sref.set({ autoHotfix: { ...st, lastSha: head } }, { merge: true }); return; }
   const newest = Math.max(...msgs.map((m) => m.at || 0));
   if (Date.now() - newest < 20 * 60000) return; // 아직 수정 중일 수 있음
   // 조금씩 자주 말고 적당히 쌓였을 때 한 번에: 의미 있는 수정 10개 이상, 또는 가장 오래된 수정이 7일 넘게 기다렸을 때
   const oldest = Math.min(...msgs.map((m) => m.at || Date.now()));
   if (msgs.length < 10 && Date.now() - oldest < 7 * 864e5) return;
-  await ref.set({ autoHotfix: { ...st, pending: true, at: new Date().toISOString() } }, { merge: true });
+  await sref.set({ autoHotfix: { ...st, pending: true, at: new Date().toISOString() } }, { merge: true });
   try {
     // 지난 자동 패치 (최근 6개): 이번에 없앤 기능이 있으면 그 줄에 취소선
     // (복합 색인 없이: 자동 글만 받아 여기서 정렬)
@@ -481,9 +495,10 @@ async function maybeHotfix(db: any, notes: Note[]) {
     }
     const cur = (await ref.get()).data() || {};
     const others = (Array.isArray(cur.noticeList) ? cur.noticeList : []).filter((n: any) => !String(n?.id || '').startsWith('auto-hotfix'));
-    await ref.set({ noticeList: [notice, ...others], appVersion: ver, autoHotfix: { lastSha: head, version: ver, at: new Date().toISOString(), pending: false, ai } }, { merge: true });
+    await ref.set({ noticeList: [notice, ...others], appVersion: ver }, { merge: true });
+    await sref.set({ autoHotfix: { verScheme: 2, lastSha: head, version: ver, at: new Date().toISOString(), pending: false, ai } }, { merge: true });
   } catch (e) {
-    await ref.set({ autoHotfix: { ...st, pending: false, at: new Date().toISOString() } }, { merge: true });
+    await sref.set({ autoHotfix: { ...st, pending: false, at: new Date().toISOString() } }, { merge: true });
     throw e;
   }
 }
@@ -535,15 +550,16 @@ const noticeBody = (version: string, points: string[], ai: boolean) => [
   '지금 바로 사용해 보세요!',
 ].filter(Boolean).join('\n\n');
 
-async function maybeAnnounce(db: any, notes: Note[]) {
+async function maybeAnnounce(db: any, notes: Note[], ctx: AutoCtx) {
   const today = kstToday();
   const latest = notes
     .filter((n) => n.category !== 'dev' && !n.auto && /^\d+(\.\d+)+$/.test(n.version) && n.version !== '0.0.0' && (!n.date || n.date <= today))
     .sort((a, b) => verCmp(b.version, a.version))[0];
   if (!latest) return;
   const ref = db.collection('config').doc('system');
-  const sys = (await ref.get()).data() || {};
-  const prev = sys.autoPatchNotice || {};
+  const sref = stateRef(db);
+  const sys = ctx.sys;
+  const prev = ctx.st.autoPatchNotice || sys.autoPatchNotice || {};
   // 이미 띄운 자동 공지의 '(AI 요약)' 표시 빼기
   if ((sys.noticeList || []).some((n: any) => String(n?.id || '').startsWith('auto-patch') && String(n?.content || '').includes(' (AI 요약)'))) {
     await ref.set({ noticeList: sys.noticeList.map((n: any) => (String(n?.id || '').startsWith('auto-patch') ? { ...n, content: String(n.content || '').replace(' (AI 요약)', '') } : n)) }, { merge: true });
@@ -557,10 +573,10 @@ async function maybeAnnounce(db: any, notes: Note[]) {
   if (prev.pending && Date.now() - Date.parse(prev.at || '0') < 2 * 60 * 1000) return; // 다른 요청이 만드는 중
   // 처음 켤 때 오래된 패치노트는 공지하지 않음 (2주 이내만)
   if (!prev.version && latest.date && Date.now() - Date.parse(latest.date) > 14 * 86400000) {
-    await ref.set({ autoPatchNotice: { version: latest.version, at: new Date().toISOString(), skipped: true } }, { merge: true });
+    await sref.set({ autoPatchNotice: { version: latest.version, at: new Date().toISOString(), skipped: true } }, { merge: true });
     return;
   }
-  await ref.set({ autoPatchNotice: { version: latest.version, at: new Date().toISOString(), pending: true } }, { merge: true });
+  await sref.set({ autoPatchNotice: { version: latest.version, at: new Date().toISOString(), pending: true } }, { merge: true });
 
   let points = await aiSummary(latest);
   const ai = points.length > 0;
@@ -572,7 +588,8 @@ async function maybeAnnounce(db: any, notes: Note[]) {
     const list = (Array.isArray(cur.noticeList) ? cur.noticeList : []).map((n: any) => (n?.id === `auto-patch-${latest.version}`
       ? { ...n, content: noticeBody(latest.version, points, ai), links: [{ title: '패치노트 읽기', url: `/patch-v${latest.version}` }] }
       : n));
-    await ref.set({ noticeList: list, autoPatchNotice: { version: latest.version, at: new Date().toISOString(), ai, retries: Number(prev.retries || 0) + 1, pending: false } }, { merge: true });
+    await ref.set({ noticeList: list }, { merge: true });
+    await sref.set({ autoPatchNotice: { version: latest.version, at: new Date().toISOString(), ai, retries: Number(prev.retries || 0) + 1, pending: false } }, { merge: true });
     return;
   }
   const titleHasVer = new RegExp(`v?\\s*${latest.version.replace(/\./g, '\\.')}`).test(latest.title);
@@ -591,11 +608,8 @@ async function maybeAnnounce(db: any, notes: Note[]) {
   };
   const fresh = (await ref.get()).data() || {};
   const list = (Array.isArray(fresh.noticeList) ? fresh.noticeList : []).filter((n: any) => !String(n?.id || '').startsWith('auto-patch'));
-  await ref.set({
-    noticeList: [notice, ...list],
-    appVersion: latest.version,
-    autoPatchNotice: { version: latest.version, at: new Date().toISOString(), ai },
-  }, { merge: true });
+  await ref.set({ noticeList: [notice, ...list], appVersion: latest.version }, { merge: true });
+  await sref.set({ autoPatchNotice: { version: latest.version, at: new Date().toISOString(), ai } }, { merge: true });
 }
 
 export default async function handler(req: any, res: any) {
@@ -644,8 +658,14 @@ export default async function handler(req: any, res: any) {
     // 새 패치노트 → 자동 공지 (실패해도 목록은 그대로)
     // (공지 확인은 정기 실행이 ?announce=1 로 부를 때만 — 방문자 요청마다 설정 문서를 읽지 않게)
     if (req.query?.announce) {
-      try { await maybeAnnounce(db, merged); } catch (e) { console.warn('[patch-notes] announce failed:', e); }
-      try { await maybeHotfix(db, merged); } catch (e) { console.warn('[patch-notes] hotfix failed:', e); }
+      // 설정·작업 기록은 한 번에 읽어 둘이 같이 씀 (읽기 2번)
+      let ctx: AutoCtx | null = null;
+      try { ctx = await loadAutoCtx(db); } catch (e) { console.warn('[patch-notes] state read failed:', e); }
+      if (ctx) {
+        try { await maybeAnnounce(db, merged, ctx); } catch (e) { console.warn('[patch-notes] announce failed:', e); }
+        // (자동 패치는 공지 목록을 쓰기 직전에 다시 읽어서, 위 공지가 바꾼 목록을 덮어쓰지 않음)
+        try { await maybeHotfix(db, merged, ctx); } catch (e) { console.warn('[patch-notes] hotfix failed:', e); }
+      }
     }
 
     // 방문자마다 패치노트 문서 전체를 읽지 않게 CDN 에 30분 보관

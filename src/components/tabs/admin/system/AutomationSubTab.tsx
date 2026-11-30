@@ -61,7 +61,7 @@ export function AutomationSubTab() {
       getDoc(doc(db, 'youtube_cache', 'playlists')).then((s) => s.data()).catch(() => null),
     ]);
     setTick(t);
-    getDoc(doc(db, 'config', 'system')).then((s) => { setAutoLogOn(s.data()?.autoLogEnabled !== false); setYtSyncOn(s.data()?.autoYtSyncEnabled !== false); setVoiceRef(String(s.data()?.voiceRef || '')); setHotfixOn(s.data()?.autoHotfixEnabled !== false); setHotfix(s.data()?.autoHotfix || null); }).catch(() => { setAutoLogOn(null); setYtSyncOn(null); });
+    getDoc(doc(db, 'config', 'system')).then((s) => { setAutoLogOn(s.data()?.autoLogEnabled !== false); setYtSyncOn(s.data()?.autoYtSyncEnabled !== false); setVoiceRef(String(s.data()?.voiceRef || '')); setHotfixOn(s.data()?.autoHotfixEnabled !== false); const legacy = s.data()?.autoHotfix || null; getDoc(doc(db, 'config', 'auto_state')).then((a) => setHotfix(a.data()?.autoHotfix || legacy)).catch(() => setHotfix(legacy)); }).catch(() => { setAutoLogOn(null); setYtSyncOn(null); });
     getDoc(doc(db, 'youtube_cache', 'yt_sync_state')).then((s) => setYtSync(s.data() || null)).catch(() => setYtSync(null));
     setCaches({ uploads: up, shorts: sh, playlists: pl });
     fetch(`${API_BASE}/api/videos/search-index?status=1`).then((r) => r.json()).then(setIndex).catch(() => setIndex(null));

@@ -33,15 +33,20 @@ async function sharePage(req: any, res: any) {
     const r = await fetch(`https://www.youtube.com/oembed?format=json&url=${encodeURIComponent(`https://www.youtube.com/watch?v=${id}`)}`, { signal: AbortSignal.timeout(4000) });
     if (r.ok) { const j: any = await r.json(); title = j.title || title; author = j.author_name || ''; }
   } catch { /* 제목 없이 */ }
-  const target = `${site}/?v=${id}${kind === 'short' ? '&kind=short' : ''}`;
+  //  정식 사이트에서 공유한 링크는 ?c=main → 카드는 정식 이름, 열면 정식 사이트로
+  const fromMain = req.query?.c === 'main';
+  const target = `${fromMain ? 'https://uzuhama.web.app' : site}/?v=${id}${kind === 'short' ? '&kind=short' : ''}`;
   const img = `https://i.ytimg.com/vi/${id}/hqdefault.jpg`;
-  const desc = `${author ? `${author} · ` : ''}우주하마 방송 예측에서 방송 날짜·게임·생방송 다시보기와 함께 보기`;
+  // 베타 주소(vercel.app · uzuhama-beta)에서 만든 공유 카드에는 '(Beta)' 표시
+  const isBeta = !fromMain && /\.vercel\.app$|^uzuhama-beta\./.test(site.replace(/^https:\/\//, ''));
+  const NAME = isBeta ? '우주하마 방송 예측 (Beta)' : '우주하마 방송 예측';
+  const desc = `${author ? `${author} · ` : ''}${NAME}에서 방송 날짜·게임·생방송 다시보기와 함께 보기`;
   res.setHeader('Content-Type', 'text/html; charset=utf-8');
   res.setHeader('Cache-Control', 'public, s-maxage=86400, stale-while-revalidate=604800');
   return res.status(200).send(`<!doctype html><html lang="ko"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>${esc(title)} · 우주하마 방송 예측</title>
-<meta property="og:type" content="video.other"><meta property="og:site_name" content="우주하마 방송 예측">
+<title>${esc(title)} · ${NAME}</title>
+<meta property="og:type" content="video.other"><meta property="og:site_name" content="${NAME}">
 <meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(desc)}">
 <meta property="og:image" content="${img}"><meta property="og:image:width" content="480"><meta property="og:image:height" content="360">
 <meta property="og:url" content="${site}/${kind === 'short' ? 's' : 'v'}/${id}">

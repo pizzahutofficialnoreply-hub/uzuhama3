@@ -224,10 +224,28 @@ export async function buildFullCalendarFeed(origin: string): Promise<string> {
         ch.forEach((d: any) => { const u = String(d.data()?.updatedAt || ''); if (u > c.sync) c.sync = u; });
         Object.values(c.docs).forEach((d) => monthDocs.push(d));
       } else {
-        const snaps = await db.collection('logs_by_month').get();
+        // 서버가 새로 켜질 때(콜드 스타트)마다 달 문서 120여 개를 전부 읽던 것 →
+        // 빌드 때 만든 정적 파일(CDN · DB 읽기 0)로 먼저 채우고, 그 뒤 바뀐 달만 DB 에서 (보통 0~1개)
+        //  달력을 구독하는 사람이 늘어도 DB 읽기는 거의 그대로
         const docs: Record<string, any> = {};
         let sync = '';
-        snaps.forEach((d: any) => { docs[d.id] = d.data(); monthDocs.push(d.data()); const u = String(d.data()?.updatedAt || ''); if (u > sync) sync = u; });
+        let fromSnap = false;
+        try {
+          const r = await fetch('https://uzuhama.vercel.app/data/snapshot_logs.json', { signal: AbortSignal.timeout(8000) });
+          const snap: any = r.ok ? await r.json() : null;
+          if (Array.isArray(snap?.months) && snap.months.length) {
+            for (const { id, ...v } of snap.months) { docs[id] = v; const u = String((v as any)?.updatedAt || ''); if (u > sync) sync = u; }
+            fromSnap = true;
+          }
+        } catch { /* 정적 파일이 없으면 아래에서 전부 읽음 */ }
+        if (fromSnap) {
+          const ch = await db.collection('logs_by_month').where('updatedAt', '>', sync || new Date(0).toISOString()).get();
+          ch.forEach((d: any) => { docs[d.id] = d.data(); const u = String(d.data()?.updatedAt || ''); if (u > sync) sync = u; });
+        } else {
+          const snaps = await db.collection('logs_by_month').get();
+          snaps.forEach((d: any) => { docs[d.id] = d.data(); const u = String(d.data()?.updatedAt || ''); if (u > sync) sync = u; });
+        }
+        Object.values(docs).forEach((d) => monthDocs.push(d));
         g.__calMonths = { at: Date.now(), sync: sync || new Date(0).toISOString(), docs };
       }
       loaded = true;
@@ -309,9 +327,8 @@ export default async function handler(req: any, res: any) {
     res.setHeader('Content-Disposition', 'inline; filename="uzuhama_calendar.ics"');
     // 실시간 동기화를 위해 CDN 및 브라우저 캐시 무효화 (제때제때 새로고침 보장)
     // 구독 캘린더 앱이 자주 불러도 Firestore 를 매번 읽지 않도록 Vercel CDN 에 30분 보관
-    res.setHeader('Cache-Control', 'public, max-age=0, s-maxage=1800, stale-while-revalidate=3600');
-    res.setHeader('Pragma', 'no-cache');
-    res.setHeader('Expires', '0');
+    //  (방송 기록은 하루 몇 번 안 바뀌어서 1시간 보관 · 그 뒤 하루까지는 예전 것을 주며 뒤에서 새로 만듦)
+    res.setHeader('Cache-Control', 'public, max-age=0, s-maxage=3600, stale-while-revalidate=86400');
 
     return res.status(200).send(icsContent);
   } catch (error: any) {

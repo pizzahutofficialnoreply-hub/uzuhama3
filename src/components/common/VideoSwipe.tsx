@@ -1,3 +1,4 @@
+import { shareLink } from '../../utils/channel';
 import { ShareBoxArrowIcon } from './ShareIcon';
 import { isRecommended } from '../../utils/videoRecs';
 import { recommendWithToast } from './ItemMenu';
@@ -57,7 +58,7 @@ export function VideoSwipe({ id, kind = 'video', title, shareText, radius = 24, 
 
   const share = () => {
     onEngage?.();
-    const text = shareText ? shareText() : `${title}\nhttps://uzuhama.vercel.app/${kind === 'short' ? 's' : 'v'}/${id}`;
+    const text = shareText ? shareText() : `${title}\n${shareLink(kind, id)}`;
     shareTextOrClipboard(text, `${title} 정보`).catch(() => {});
   };
   const right: SwipeAction[] = [

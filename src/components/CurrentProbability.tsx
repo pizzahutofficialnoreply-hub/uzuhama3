@@ -1,3 +1,4 @@
+import { liveDoc } from '../utils/liveDoc';
 import { finalSound } from '../utils/josa';
 import { dateBoostFor } from '../utils/probability';
 import { useTestMode, testLiveData } from '../utils/testMode';
@@ -132,7 +133,7 @@ export function CurrentProbability({
   }, []);
 
   useEffect(() => {
-    const unsubscribe = onSnapshot(
+    const unsubscribe = liveDoc(
       doc(db, "live_status", "c6e1c8cf1b128bd321cc2684c92b5a00"),
       (snap) => {
         if (snap.exists()) {
