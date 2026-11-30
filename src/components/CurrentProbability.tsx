@@ -51,6 +51,7 @@ import { IllnessInfoModal } from "./IllnessInfoModal";
 
 import { WidgetShareButton } from "./common/WidgetShareButton";
 import { YoutubeLogo } from "./common/MediaIcons";
+import { openAiCard } from "./common/AiCardExpand";
 
 const ChzzkIcon = ({ className }: { className?: string }) => (
   <svg
@@ -190,31 +191,24 @@ export function CurrentProbability({
   const currentDayName = ["일", "월", "화", "수", "목", "금", "토"][kstParts(currentTime).dow];
   const isLive = liveData?.status === "OPEN";
 
-  // 추천 영상 후보군 추출 (영상 제목 등은 노출하지 않고 '이 영상' 텍스트 클릭 시 맨 위로 띄움)
+  // 추천 영상 후보 (편집 영상, 몰아보기 빼고) — '이 영상' 누를 때마다 하나 골라 그 자리에서 카드로 펼쳐 바로 봄
   const candidateVideos = useMemo(() => {
-    const list: string[] = [];
+    const list: { id: string; title: string }[] = [];
+    const seen = new Set<string>();
     logs.forEach((l) => {
-      if (Array.isArray(l.edited)) {
-        l.edited.forEach((e) => {
-          if (!e.isCompilation && !e.compilationId) {
-            const ytId = extractYoutubeId(e.url);
-            if (ytId && !list.includes(ytId)) {
-              list.push(ytId);
-            }
-          }
-        });
-      }
+      (l.edited || []).forEach((e: any) => {
+        if (e?.isCompilation || e?.compilationId) return;
+        const id = extractYoutubeId(e?.url);
+        if (id && !seen.has(id)) { seen.add(id); list.push({ id, title: e?.title || '' }); }
+      });
     });
     return list;
   }, [logs]);
-
-  const [randomVideoId, setRandomVideoId] = useState<string | null>(null);
-  useEffect(() => {
-    if (candidateVideos.length > 0) {
-      const idx = Math.floor(Math.random() * candidateVideos.length);
-      setRandomVideoId(candidateVideos[idx]);
-    }
-  }, [candidateVideos]);
+  const openRandomVideo = (el: Element) => {
+    if (!candidateVideos.length) { onNavigateToRecommend?.(); return; }
+    const v = candidateVideos[Math.floor(Math.random() * candidateVideos.length)];
+    openAiCard(v.id, v.title, el);
+  };
 
   // ── 확률 엔진 (utils/probability.ts: 메인 카드 · 자세히 보기 · 알림 공통) ──
   const probReal = useMemo(
@@ -304,15 +298,9 @@ export function CurrentProbability({
       지금은 잠시{" "}
       <button
         type="button"
-        onClick={() => {
-          if (randomVideoId) {
-            onNavigateToRecommend?.(undefined, undefined, randomVideoId);
-          } else {
-            onNavigateToRecommend?.();
-          }
-        }}
+        onClick={(e) => openRandomVideo(e.currentTarget)}
         className="underline underline-offset-4 decoration-current font-extrabold hover:opacity-80 transition-opacity cursor-pointer inline"
-        title="클릭하여 추천 영상 보기"
+        title="아무 영상 하나 펼쳐 보기"
       >
         이 영상
       </button>{" "}
@@ -332,9 +320,9 @@ export function CurrentProbability({
         {text.slice(0, m.index)}
         <button
           type="button"
-          onClick={() => (randomVideoId ? onNavigateToRecommend?.(undefined, undefined, randomVideoId) : onNavigateToRecommend?.())}
+          onClick={(e) => openRandomVideo(e.currentTarget)}
           className="underline underline-offset-4 decoration-current font-extrabold hover:opacity-80 transition-opacity cursor-pointer inline"
-          title="눌러서 추천 영상 보기"
+          title="아무 영상 하나 펼쳐 보기"
         >
           {m[0]}
         </button>
