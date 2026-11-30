@@ -3,7 +3,7 @@ import { SheetHandle } from './SheetHandle';
 import { rememberFeedback } from '../../utils/myFeedback';
 import { createPortal } from 'react-dom';
 import { motion, AnimatePresence } from 'motion/react';
-import { Star, Check, Flag, ListPlus, Plus, X } from 'lucide-react';
+import { Check, Flag, ListPlus, Plus, X } from 'lucide-react';
 import { addDoc, collection, serverTimestamp } from 'firebase/firestore';
 import { db } from '../../lib/firebase';
 import { REPORT_EVENT, type ReportTarget } from './ItemMenu';
@@ -149,6 +149,7 @@ function SaveSheetHost() {
   const [toast, setToast] = useState<{ text: string; item: Item } | null>(null);
   const [newName, setNewName] = useState('');
   const [remember, setRemember] = useState(false);
+  const [rememberYt, setRememberYt] = useState(false);
   const [rememberId, setRememberId] = useState<string | null>(null);
 
   useEffect(() => {
@@ -177,6 +178,7 @@ function SaveSheetHost() {
       setItem(it);
       setNewName('');
       setRemember(false);
+      setRememberYt(false);
       setRememberId(s.defaultListId);
       // 유튜브에 로그인돼 있으면: 지난번 목록을 바로 보여 주고 뒤에서 새로 불러옴 (로그인 창은 안 뜸)
       if (youtubeSaveEnabled() && isYoutubeSignedIn() && it.kind !== 'short') {
@@ -197,7 +199,7 @@ function SaveSheetHost() {
 
   useBackToClose(Boolean(item), () => setItem(null));
   const close = () => {
-    if (item && remember && yt.picked) {
+    if (item && rememberYt && yt.picked) {
       setDefaultYoutube(yt.picked);
     } else if (item && remember) {
       // 체크한 목록 중 하나(마지막으로 고른 것)를 기본으로
@@ -298,13 +300,6 @@ function SaveSheetHost() {
                               <span className={cn('w-5 h-5 rounded-md border flex items-center justify-center shrink-0', on ? 'bg-red-600 border-red-600' : 'border-zinc-300 dark:border-zinc-600')}>{on && <Check className="w-3.5 h-3.5 text-white" />}</span>
                               <span className="flex-1 min-w-0 text-sm font-semibold truncate">{p.title}</span>
                               <span className="text-[length:calc(11px*var(--fs,1))] text-zinc-400">{p.count}</span>
-                              {/* ★ = 저장 버튼만 눌러도 묻지 않고 바로 이 유튜브 재생목록에 */}
-                              <span role="button" tabIndex={0} aria-label={store.defaultYoutube?.id === p.id ? '바로 저장 끄기' : '저장 버튼을 누르면 바로 여기에'} aria-pressed={store.defaultYoutube?.id === p.id}
-                                onClick={(e) => { e.stopPropagation(); setDefaultYoutube(store.defaultYoutube?.id === p.id ? null : { id: p.id, title: p.title }); }}
-                                onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); setDefaultYoutube(store.defaultYoutube?.id === p.id ? null : { id: p.id, title: p.title }); } }}
-                                className={cn('shrink-0 -mr-1 p-1.5 rounded-lg cursor-pointer', store.defaultYoutube?.id === p.id ? 'text-amber-500' : 'text-zinc-300 dark:text-zinc-600 hover:text-zinc-500')}>
-                                <Star className={cn('w-4 h-4', store.defaultYoutube?.id === p.id && 'fill-current')} />
-                              </span>
                             </button>
                           );
                         })}
@@ -314,7 +309,11 @@ function SaveSheetHost() {
                         <button type="button" onClick={newYt} disabled={yt.making} className="shrink-0 px-3 py-2 rounded-xl bg-red-600 text-white text-xs font-bold flex items-center gap-1 cursor-pointer disabled:opacity-60"><Plus className="w-3.5 h-3.5" /> {yt.making ? '만드는 중' : '만들기'}</button>
                       </div>
                       {yt.error && <p className="mt-1.5 text-[length:calc(11px*var(--fs,1))] text-red-600">{yt.error}</p>}
-                      <p className="mt-1.5 text-[length:calc(11px*var(--fs,1))] text-zinc-500 break-keep">{store.defaultYoutube ? `★ 저장 버튼만 누르면 '${store.defaultYoutube.title}'에 바로 담아요 (설정 › 저장 버튼에서 바꿀 수 있어요)` : '★를 누르면 다음부터 저장 버튼만 눌러도 그 재생목록에 바로 담아요'}</p>
+                      {/* 사이트 재생목록과 같은 방식: 체크하고 담으면, 다음부터 저장 버튼만 눌러도 마지막에 고른 유튜브 재생목록에 바로 */}
+                      <label className="mt-2 flex items-center gap-2 text-xs font-semibold text-zinc-600 dark:text-zinc-300 cursor-pointer select-none">
+                        <input type="checkbox" checked={rememberYt} onChange={(e) => { setRememberYt(e.target.checked); if (e.target.checked) setRemember(false); }} className="accent-red-600" />
+                        다음부터 묻지 않고 마지막에 고른 유튜브 재생목록에 바로 저장
+                      </label>
                     </div>
                   ) : (
                     <button type="button" onClick={openYoutube} disabled={yt.state === 'loading'} className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors text-left cursor-pointer">
@@ -356,7 +355,7 @@ function SaveSheetHost() {
               </div>
 
               <label className="mt-3 flex items-center gap-2 text-xs font-semibold text-zinc-600 dark:text-zinc-300 cursor-pointer select-none">
-                <input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} className="accent-purple-600" />
+                <input type="checkbox" checked={remember} onChange={(e) => { setRemember(e.target.checked); if (e.target.checked) setRememberYt(false); }} className="accent-purple-600" />
                 다음부터 묻지 않고 마지막에 고른 목록에 바로 저장
               </label>
 
@@ -373,13 +372,6 @@ function SaveSheetHost() {
                               <span className={cn('w-5 h-5 rounded-md border flex items-center justify-center shrink-0', on ? 'bg-red-600 border-red-600' : 'border-zinc-300 dark:border-zinc-600')}>{on && <Check className="w-3.5 h-3.5 text-white" />}</span>
                               <span className="flex-1 min-w-0 text-sm font-semibold truncate">{p.title}</span>
                               <span className="text-[length:calc(11px*var(--fs,1))] text-zinc-400">{p.count}</span>
-                              {/* ★ = 저장 버튼만 눌러도 묻지 않고 바로 이 유튜브 재생목록에 */}
-                              <span role="button" tabIndex={0} aria-label={store.defaultYoutube?.id === p.id ? '바로 저장 끄기' : '저장 버튼을 누르면 바로 여기에'} aria-pressed={store.defaultYoutube?.id === p.id}
-                                onClick={(e) => { e.stopPropagation(); setDefaultYoutube(store.defaultYoutube?.id === p.id ? null : { id: p.id, title: p.title }); }}
-                                onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); setDefaultYoutube(store.defaultYoutube?.id === p.id ? null : { id: p.id, title: p.title }); } }}
-                                className={cn('shrink-0 -mr-1 p-1.5 rounded-lg cursor-pointer', store.defaultYoutube?.id === p.id ? 'text-amber-500' : 'text-zinc-300 dark:text-zinc-600 hover:text-zinc-500')}>
-                                <Star className={cn('w-4 h-4', store.defaultYoutube?.id === p.id && 'fill-current')} />
-                              </span>
                             </button>
                           );
                         })}
@@ -389,7 +381,11 @@ function SaveSheetHost() {
                         <button type="button" onClick={newYt} disabled={yt.making} className="shrink-0 px-3 py-2 rounded-xl bg-red-600 text-white text-xs font-bold flex items-center gap-1 cursor-pointer disabled:opacity-60"><Plus className="w-3.5 h-3.5" /> {yt.making ? '만드는 중' : '만들기'}</button>
                       </div>
                       {yt.error && <p className="mt-1.5 text-[length:calc(11px*var(--fs,1))] text-red-600">{yt.error}</p>}
-                      <p className="mt-1.5 text-[length:calc(11px*var(--fs,1))] text-zinc-500 break-keep">{store.defaultYoutube ? `★ 저장 버튼만 누르면 '${store.defaultYoutube.title}'에 바로 담아요 (설정 › 저장 버튼에서 바꿀 수 있어요)` : '★를 누르면 다음부터 저장 버튼만 눌러도 그 재생목록에 바로 담아요'}</p>
+                      {/* 사이트 재생목록과 같은 방식: 체크하고 담으면, 다음부터 저장 버튼만 눌러도 마지막에 고른 유튜브 재생목록에 바로 */}
+                      <label className="mt-2 flex items-center gap-2 text-xs font-semibold text-zinc-600 dark:text-zinc-300 cursor-pointer select-none">
+                        <input type="checkbox" checked={rememberYt} onChange={(e) => { setRememberYt(e.target.checked); if (e.target.checked) setRemember(false); }} className="accent-red-600" />
+                        다음부터 묻지 않고 마지막에 고른 유튜브 재생목록에 바로 저장
+                      </label>
                     </div>
                   ) : (
                     <button type="button" onClick={openYoutube} disabled={yt.state === 'loading'} className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors text-left cursor-pointer">
