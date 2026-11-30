@@ -182,7 +182,7 @@ function SaveSheetHost() {
       setRememberId(s.defaultListId);
       // 유튜브에 로그인돼 있으면: 지난번 목록을 바로 보여 주고 뒤에서 새로 불러옴 (로그인 창은 안 뜸)
       if (youtubeSaveEnabled() && isYoutubeSignedIn() && it.kind !== 'short') {
-        setYt({ state: 'list', lists: cachedYoutubePlaylists() || [], done: new Set(), busy: new Set() });
+        setYt({ state: 'list', lists: cachedYoutubePlaylists() || [], sel: [] });
         listMyYoutubePlaylists().then((lists) => setYt((st) => (st.state === 'list' ? { ...st, lists } : st))).catch(() => { /* 그대로 */ });
       } else setYt({ state: 'idle' });
     };
@@ -198,12 +198,23 @@ function SaveSheetHost() {
   }, [toast]);
 
   useBackToClose(Boolean(item), () => setItem(null));
-  const close = () => {
-    if (item && rememberYt && yt.picked) {
-      setDefaultYoutube(yt.picked);
-    } else if (item && remember) {
+  /** commit: '완료'를 눌렀을 때만 고른 유튜브 재생목록에 실제로 담음 (닫기·바깥 누르기는 유튜브 쪽은 안 담음) */
+  const close = (commit = false) => {
+    const it = item;
+    const sel = (yt.sel || []).map((id) => (yt.lists || []).find((p) => p.id === id)).filter(Boolean) as YtPlaylist[];
+    if (it && commit && sel.length) {
+      const last = sel[sel.length - 1];
+      if (rememberYt) setDefaultYoutube({ id: last.id, title: last.title });
+      Promise.allSettled(sel.map((p) => addToYoutubePlaylist(p.id, it.id))).then((rs) => {
+        const bad = rs.find((r) => r.status === 'rejected') as PromiseRejectedResult | undefined;
+        if (bad) { setToast({ text: String(bad.reason?.message || bad.reason), item: it }); return; }
+        const allExist = rs.every((r) => r.status === 'fulfilled' && r.value === 'exists');
+        const name = sel.length === 1 ? `'${last.title}'` : `${sel.length}개 재생목록`;
+        setToast({ text: allExist ? `유튜브 ${name}에 이미 들어 있어요` : `유튜브 ${name}에 저장했어요`, item: it });
+      });
+    } else if (it && remember) {
       // 체크한 목록 중 하나(마지막으로 고른 것)를 기본으로
-      const inLists = listsContaining(item.id);
+      const inLists = listsContaining(it.id);
       const pick = rememberId && inLists.includes(rememberId) ? rememberId : inLists[inLists.length - 1];
       if (pick) setDefaultList(pick);
     }
@@ -227,21 +238,17 @@ function SaveSheetHost() {
   const [ytOn, setYtOn] = useState(youtubeSaveEnabled());
   const ytLab = usePrefs().labYtSave !== false;
   useEffect(() => onYoutubeConfig(() => setYtOn(youtubeSaveEnabled())), []);
-  const [yt, setYt] = useState<{ state: 'idle' | 'loading' | 'list' | 'error'; lists?: YtPlaylist[]; done?: Set<string>; busy?: Set<string>; making?: boolean; picked?: { id: string; title: string }; error?: string }>({ state: 'idle' });
+  // sel: 고른(체크한) 유튜브 재생목록 — 실제 저장은 '완료'를 누를 때 한 번에 (그 전엔 체크·해제만)
+  const [yt, setYt] = useState<{ state: 'idle' | 'loading' | 'list' | 'error'; lists?: YtPlaylist[]; sel?: string[]; making?: boolean; error?: string }>({ state: 'idle' });
   const [ytNew, setYtNew] = useState('');
   const openYoutube = () => {
     setYt({ state: 'loading' });
-    listMyYoutubePlaylists().then((lists) => setYt({ state: 'list', lists, done: new Set(), busy: new Set() })).catch((e) => setYt({ state: 'error', error: String(e?.message || e) }));
+    listMyYoutubePlaylists().then((lists) => setYt({ state: 'list', lists, sel: [] })).catch((e) => setYt({ state: 'error', error: String(e?.message || e) }));
   };
-  const addYt = async (p: YtPlaylist) => {
-    if (!item || yt.busy?.has(p.id) || yt.done?.has(p.id)) return; // 담는 중·담은 곳은 다시 안 누름
-    setYt((s) => ({ ...s, error: undefined, busy: new Set([...(s.busy || []), p.id]) }));
-    try {
-      const r = await addToYoutubePlaylist(p.id, item.id);
-      setYt((s) => ({ ...s, error: r === 'exists' ? `'${p.title}'에 이미 들어 있어요` : undefined, done: new Set([...(s.done || []), p.id]), picked: { id: p.id, title: p.title } }));
-    } catch (e: any) { setYt((s) => ({ ...s, error: String(e?.message || e) })); }
-    finally { setYt((s) => { const b = new Set(s.busy || []); b.delete(p.id); return { ...s, busy: b }; }); }
-  };
+  const toggleYt = (p: YtPlaylist) => setYt((st) => {
+    const sel = st.sel || [];
+    return { ...st, error: undefined, sel: sel.includes(p.id) ? sel.filter((x) => x !== p.id) : [...sel, p.id] };
+  });
   const newYt = async () => {
     if (yt.making) return;
     setYt((s) => ({ ...s, making: true, error: undefined }));
@@ -249,7 +256,7 @@ function SaveSheetHost() {
       const p = await createYoutubePlaylist(ytNew.trim() || '우주하마 모아 보기');
       setYtNew('');
       setYt((s) => ({ ...s, lists: [p, ...(s.lists || []).filter((x) => x.id !== p.id)] }));
-      await addYt(p);
+      setYt((st) => ({ ...st, sel: [...(st.sel || []).filter((x) => x !== p.id), p.id] }));
     } catch (e: any) { setYt((s) => ({ ...s, error: String(e?.message || e) })); }
     finally { setYt((s) => ({ ...s, making: false })); }
   };
@@ -270,7 +277,7 @@ function SaveSheetHost() {
       <AnimatePresence>
         {item && (
           <motion.div className="fixed inset-0 z-[400] flex items-end sm:items-center justify-center" style={{ paddingBottom: kb }} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
-            <div className="absolute inset-0 bg-black/40 backdrop-blur-[2px]" onClick={close} />
+            <div className="absolute inset-0 bg-black/40 backdrop-blur-[2px]" onClick={() => close()} />
             <motion.div
               role="dialog" aria-modal="true" aria-label="저장할 곳 고르기"
               initial={{ y: 40, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: 40, opacity: 0 }}
@@ -282,7 +289,7 @@ function SaveSheetHost() {
               <SheetHandle onClose={close} />
               <div className="flex items-center justify-between gap-2">
                 <h3 className="text-base font-black text-zinc-900 dark:text-white">어디에 저장할까요?</h3>
-                <button type="button" onClick={close} className="p-1.5 rounded-lg text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800 cursor-pointer" aria-label="닫기"><X className="w-4 h-4" /></button>
+                <button type="button" onClick={() => close()} className="p-1.5 rounded-lg text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800 cursor-pointer" aria-label="닫기"><X className="w-4 h-4" /></button>
               </div>
               <p className="mt-0.5 text-xs text-zinc-500 line-clamp-1">{item.title}</p>
 
@@ -294,9 +301,9 @@ function SaveSheetHost() {
                       <p className="mb-1.5 text-[length:calc(11px*var(--fs,1))] font-bold text-zinc-500 flex items-center gap-1"><YoutubeLogo className="w-3.5 h-3.5 text-red-600" /> 내 유튜브 재생목록</p>
                       <div className="max-h-44 overflow-y-auto -mx-1 px-1 space-y-1">
                         {(yt.lists || []).map((p) => {
-                          const on = yt.done?.has(p.id);
+                          const on = (yt.sel || []).includes(p.id);
                           return (
-                            <button key={p.id} type="button" aria-disabled={on || yt.busy?.has(p.id)} onClick={() => addYt(p)} className={cn('w-full flex items-center gap-3 px-3 py-2 rounded-xl text-left cursor-pointer aria-disabled:cursor-default', on ? 'bg-red-50 dark:bg-red-950/30' : 'hover:bg-zinc-100 dark:hover:bg-zinc-800', yt.busy?.has(p.id) && 'opacity-60')}>
+                            <button key={p.id} type="button" role="checkbox" aria-checked={on} onClick={() => toggleYt(p)} className={cn('w-full flex items-center gap-3 px-3 py-2 rounded-xl text-left cursor-pointer', on ? 'bg-red-50 dark:bg-red-950/30' : 'hover:bg-zinc-100 dark:hover:bg-zinc-800')}>
                               <span className={cn('w-5 h-5 rounded-md border flex items-center justify-center shrink-0', on ? 'bg-red-600 border-red-600' : 'border-zinc-300 dark:border-zinc-600')}>{on && <Check className="w-3.5 h-3.5 text-white" />}</span>
                               <span className="flex-1 min-w-0 text-sm font-semibold truncate">{p.title}</span>
                               <span className="text-[length:calc(11px*var(--fs,1))] text-zinc-400">{p.count}</span>
@@ -325,7 +332,7 @@ function SaveSheetHost() {
                     </button>
                   )
                 ) : (
-                  <a href={ytUrl} target="_blank" rel="noreferrer" onClick={close} className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors">
+                  <a href={ytUrl} target="_blank" rel="noreferrer" onClick={() => close()} className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors">
                     <YoutubeLogo className="w-5 h-5 text-red-600 shrink-0" />
                     <span className="flex-1 min-w-0">
                       <span className="block text-sm font-semibold text-zinc-800 dark:text-zinc-100">유튜브에서 저장</span>
@@ -366,9 +373,9 @@ function SaveSheetHost() {
                       <p className="mb-1.5 text-[length:calc(11px*var(--fs,1))] font-bold text-zinc-500 flex items-center gap-1"><YoutubeLogo className="w-3.5 h-3.5 text-red-600" /> 내 유튜브 재생목록</p>
                       <div className="max-h-44 overflow-y-auto -mx-1 px-1 space-y-1">
                         {(yt.lists || []).map((p) => {
-                          const on = yt.done?.has(p.id);
+                          const on = (yt.sel || []).includes(p.id);
                           return (
-                            <button key={p.id} type="button" aria-disabled={on || yt.busy?.has(p.id)} onClick={() => addYt(p)} className={cn('w-full flex items-center gap-3 px-3 py-2 rounded-xl text-left cursor-pointer aria-disabled:cursor-default', on ? 'bg-red-50 dark:bg-red-950/30' : 'hover:bg-zinc-100 dark:hover:bg-zinc-800', yt.busy?.has(p.id) && 'opacity-60')}>
+                            <button key={p.id} type="button" role="checkbox" aria-checked={on} onClick={() => toggleYt(p)} className={cn('w-full flex items-center gap-3 px-3 py-2 rounded-xl text-left cursor-pointer', on ? 'bg-red-50 dark:bg-red-950/30' : 'hover:bg-zinc-100 dark:hover:bg-zinc-800')}>
                               <span className={cn('w-5 h-5 rounded-md border flex items-center justify-center shrink-0', on ? 'bg-red-600 border-red-600' : 'border-zinc-300 dark:border-zinc-600')}>{on && <Check className="w-3.5 h-3.5 text-white" />}</span>
                               <span className="flex-1 min-w-0 text-sm font-semibold truncate">{p.title}</span>
                               <span className="text-[length:calc(11px*var(--fs,1))] text-zinc-400">{p.count}</span>
@@ -397,7 +404,7 @@ function SaveSheetHost() {
                     </button>
                   )
                 ) : (
-                  <a href={ytUrl} target="_blank" rel="noreferrer" onClick={close} className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors">
+                  <a href={ytUrl} target="_blank" rel="noreferrer" onClick={() => close()} className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors">
                     <YoutubeLogo className="w-5 h-5 text-red-600 shrink-0" />
                     <span className="flex-1 min-w-0">
                       <span className="block text-sm font-semibold text-zinc-800 dark:text-zinc-100">유튜브에서 저장</span>
@@ -409,7 +416,7 @@ function SaveSheetHost() {
 
 </>}
 
-              <button type="button" onClick={close} className="mt-3 w-full h-11 rounded-2xl bg-zinc-900 dark:bg-white text-white dark:text-zinc-900 text-sm font-bold cursor-pointer">완료</button>
+              <button type="button" onClick={() => close(true)} className="mt-3 w-full h-11 rounded-2xl bg-zinc-900 dark:bg-white text-white dark:text-zinc-900 text-sm font-bold cursor-pointer">{(yt.sel || []).length ? `완료 · 유튜브 ${(yt.sel || []).length}곳에 저장` : '완료'}</button>
             </motion.div>
           </motion.div>
         )}

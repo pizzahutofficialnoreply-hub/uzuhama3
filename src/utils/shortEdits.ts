@@ -30,7 +30,10 @@ export function shortEditMap(log: any): Map<string, string> {
   const shortIds = new Set(shorts.map((s: any) => extractYoutubeId(s.url) || ''));
   const edits = (Array.isArray(log.edited) ? log.edited : []).filter(isEdit).filter((e: any) => !shortIds.has(extractYoutubeId(e.url) || ''));
   const sid = (s: any) => extractYoutubeId(s.url) || '';
-  if (edits.length === 1) shorts.forEach((s: any) => out.set(sid(s), edits[0].url));
+  // 관리자가 직접 이어 둔 짝 (쇼츠 항목의 editUrl) 이 먼저
+  const eid = (u: string) => extractYoutubeId(u || '') || '';
+  shorts.forEach((s: any) => { const e = s.editUrl && edits.find((x: any) => eid(x.url) === eid(s.editUrl)); if (e) out.set(sid(s), e.url); });
+  if (edits.length === 1) shorts.forEach((s: any) => { if (!out.has(sid(s))) out.set(sid(s), edits[0].url); });
   else if (edits.length > 1 && shorts.length) {
     // 편집본에 나온 게임 (영상에 적힌 게임·카테고리·설명창 · 방송 게임 전부로 떨어진 경우는 점수에 안 씀)
     const gamesOf = (e: any) => { try { const r = videoGames(e, log); return r.by === 'all' ? [] : r.games.map((g) => g.name).filter((x) => norm(x).length >= 2); } catch { return []; } };
@@ -50,7 +53,7 @@ export function shortEditMap(log: any): Map<string, string> {
       out.set(sid(s), e.url); usedE.add(e);
     });
     const leftS = shorts.filter((s: any) => !out.has(sid(s)));
-    const leftE = edits.filter((e: any) => !usedE.has(e));
+    const leftE = edits.filter((e: any) => !usedE.has(e) && ![...out.values()].includes(e.url));
     if (leftS.length === 1 && leftE.length === 1) out.set(sid(leftS[0]), leftE[0].url);
   }
   cache.set(log, out);
