@@ -48,6 +48,8 @@ export function withBetaNotice<T extends { id?: string }>(list: T[] | undefined)
   return [BETA_NOTICE as unknown as T, ...l];
 }
 
-/** 영상 공유 링크 (미리보기 카드를 만드는 서버는 Vercel 에만 있음) · 정식에서 공유하면 ?c=main → 카드도 정식, 열면 정식 사이트로 */
+/** 공개 주소 (Vercel 주소는 운영자 전용이라 밖으로 내보내지 않음) */
+export const publicOrigin = () => (isBetaSite() ? 'https://uzuhama-beta.web.app' : 'https://uzuhama.web.app');
+/** 영상 공유 링크: 빌드 때 만든 영상별 미리보기 쪽(/v/영상ID · 제목·썸네일 카드) → 열면 그 영상 */
 export const shareLink = (kind: 'short' | 'video' | string, id: string) =>
-  `https://uzuhama.vercel.app/${kind === 'short' ? 's' : 'v'}/${id}${isBetaSite() ? '' : '?c=main'}`;
+  `${publicOrigin()}/${kind === 'short' ? 's' : 'v'}/${id}`;

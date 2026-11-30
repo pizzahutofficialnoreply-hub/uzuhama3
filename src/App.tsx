@@ -403,6 +403,9 @@ function MainApp() {
     deepLinkDone.current = true;
     try {
       const params = new URLSearchParams(window.location.search);
+      // 공유 링크 /v/영상ID · /s/쇼츠ID (빌드 뒤 새로 올라와 미리보기 쪽이 아직 없는 영상은 여기로 옴)
+      const pm = window.location.pathname.match(/^\/(v|s)\/([\w-]{11})\/?$/);
+      if (pm) { params.set('v', pm[2]); if (pm[1] === 's') params.set('kind', 'short'); window.history.replaceState(window.history.state, '', '/'); }
       const v = params.get('v');
       const q = params.get('q');
       // ?pl=... : 다른 기기·친구가 보낸 내 재생목록 가져오기

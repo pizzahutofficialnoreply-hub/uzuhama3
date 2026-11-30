@@ -28,15 +28,18 @@ export function latestReleaseVersion(notes: any[]): string {
 
 const readCache = () => { try { return JSON.parse(localStorage.getItem(CACHE_KEY) || '[]'); } catch { return []; } };
 let fetched = false;
+/** 2시간 단위 주소: 방문자 모두 같은 주소라 서버엔 2시간에 한 번만 가고(CDN), 새 버전 글은 늦어도 2시간 안에 보임 */
+export const patchNotesBucket = () => Math.floor(Date.now() / 7200000);
 function ensureFetched() {
   if (fetched || typeof window === 'undefined') return;
   fetched = true;
-  if (readCache().length) return; // 패치노트 화면이 따로 새로 받아 옴
-  fetch(`${API_BASE}/api/patch-notes`).then((r) => r.json()).then((j) => {
+  // 예전엔 저장해 둔 목록이 있으면 안 받아서, 패치노트 화면을 열기 전까지 옛 버전이 보였음 → 켤 때마다 (잠깐 뒤에) 한 번
+  const go = () => fetch(`${API_BASE}/api/patch-notes?b=${patchNotesBucket()}`).then((r) => r.json()).then((j) => {
     if (!Array.isArray(j?.notes)) return;
     try { localStorage.setItem(CACHE_KEY, JSON.stringify(j.notes)); } catch {}
     window.dispatchEvent(new Event('uzuhama_patch_notes_changed'));
   }).catch(() => {});
+  if (readCache().length) window.setTimeout(go, 4000); else go();
 }
 
 export const formatVersion = (v: string) => (v ? padBuild(v.startsWith('v') ? v : `v${v}`) : '');

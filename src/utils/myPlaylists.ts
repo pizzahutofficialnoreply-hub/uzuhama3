@@ -1,3 +1,4 @@
+import { publicOrigin } from './channel';
 import { useEffect, useState } from 'react';
 import { markTomb } from './syncTomb';
 
@@ -109,7 +110,7 @@ const KIND_CH: Record<MyItemKind, string> = { video: 'v', short: 's', live: 'l' 
 export function exportCode(list: MyList): string {
   return b64url(JSON.stringify({ n: list.name, i: list.items.slice(0, 200).map((x) => [x.id, KIND_CH[x.kind], x.title.slice(0, 40)]) }));
 }
-export const exportLink = (list: MyList) => `https://uzuhama.vercel.app/?pl=${exportCode(list)}`;
+export const exportLink = (list: MyList) => `${publicOrigin()}/?pl=${exportCode(list)}`;
 
 /** 가져오기 코드(또는 링크) 읽기 */
 export function parseImport(codeOrLink: string): { name: string; items: Omit<MyItem, 'addedAt'>[] } | null {

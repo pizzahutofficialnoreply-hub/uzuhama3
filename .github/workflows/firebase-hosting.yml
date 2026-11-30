@@ -64,6 +64,8 @@ jobs:
           npx vite build
           # 베타로 배포할 때만: 공유 미리보기·앱 이름·아이콘을 베타용으로
           if [ "$TARGET" != "main" ]; then SITE_CHANNEL=beta node scripts/beta-head.mjs; fi
+          # 영상 공유 링크용 미리보기 쪽 (/v/영상ID · 제목·썸네일 카드)
+          if [ "$TARGET" != "main" ]; then SITE_CHANNEL=beta node scripts/share-pages.mjs; else SITE_CHANNEL=main node scripts/share-pages.mjs; fi
       - uses: FirebaseExtended/action-hosting-deploy@v0
         if: steps.key.outputs.skip != '1'
         with:

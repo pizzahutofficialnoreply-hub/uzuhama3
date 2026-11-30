@@ -70,7 +70,12 @@ export function usePatchNotes() {
 
       setPatchNotes(mergedList);
       try {
-        localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(mergedList));
+        const next = JSON.stringify(mergedList);
+        if (localStorage.getItem(LOCAL_STORAGE_KEY) !== next) {
+          localStorage.setItem(LOCAL_STORAGE_KEY, next);
+          // 설정·메뉴의 앱 버전도 바로 새 목록으로 (예전엔 다시 켜야 바뀌었음)
+          window.setTimeout(() => window.dispatchEvent(new Event('uzuhama_patch_notes_changed')), 0);
+        }
       } catch {}
     };
 
@@ -83,7 +88,7 @@ export function usePatchNotes() {
     const fetchNotes = async (fresh = false) => {
       try {
         // 방금 올린 게 있으면 CDN 보관본 말고 새로 (주소가 다르면 새로 받음)
-        const r = await fetch(`${API_BASE}/api/patch-notes${fresh || readPending().length ? `?t=${Math.floor(Date.now() / 60000)}` : ''}`);
+        const r = await fetch(`${API_BASE}/api/patch-notes${fresh || readPending().length ? `?t=${Math.floor(Date.now() / 60000)}` : `?b=${Math.floor(Date.now() / 7200000)}`}`);
         const json = await r.json();
         if (isMounted && Array.isArray(json?.notes)) {
           const serverNotes = json.notes as PatchNote[];

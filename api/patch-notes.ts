@@ -668,6 +668,8 @@ export default async function handler(req: any, res: any) {
       }
     }
 
+    // 모든 패치노트 끝의 '프리뷰 웹사이트 (Developer Beta)' 줄은 빼고 보냄 (퍼블릭 베타 줄은 그대로)
+    for (const n of merged as any[]) if (typeof n.content === 'string' && /Developer Beta/.test(n.content)) n.content = n.content.split('\n').filter((l: string) => !/Developer Beta/.test(l)).join('\n');
     // 방문자마다 패치노트 문서 전체를 읽지 않게 CDN 에 30분 보관
     // 방문자마다 패치노트 문서 전체를 읽지 않게 CDN 에 6시간 보관 (새 글은 관리자가 올리면 앱이 ?t= 로 새로 받음)
     res.setHeader('Cache-Control', req.query?.announce ? 'no-store' : req.query?.t ? 'public, s-maxage=60' : 'public, s-maxage=21600, stale-while-revalidate=86400');

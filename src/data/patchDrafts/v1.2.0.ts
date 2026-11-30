@@ -20,7 +20,6 @@ export const FOOTER = `---
 - [Notion 메인](https://hushed-sailboat-ece.notion.site/d176b75d9cf94efbb96f5e5168bbe18a)
 - [정식 웹사이트](https://uzuhama.web.app/)
 - [프리뷰 웹사이트 ](http://uzuhama-beta.web.app/)[*(Public Beta)*](http://uzuhama-beta.web.app/)
-- [프리뷰 웹사이트 ](https://uzuhama.ai.studio/)[*(Developer Beta)*](https://uzuhama.ai.studio/)
 
 ### 고지사항
 
