@@ -52,8 +52,11 @@ export function shortEditMap(log: any): Map<string, string> {
       if (sc - second < 0.12) return;
       out.set(sid(s), e.url); usedE.add(e);
     });
+    // 직접 이어 둔 짝은 '하나 남은 것끼리' 추측에 안 씀 (원래 짝 없던 쇼츠가 엉뚱한 편집본에 붙지 않게)
+    const explicit = new Set(shorts.filter((x: any) => x.editUrl).map(sid));
     const leftS = shorts.filter((s: any) => !out.has(sid(s)));
-    const leftE = edits.filter((e: any) => !usedE.has(e) && ![...out.values()].includes(e.url));
+    const leftE = edits.filter((e: any) => !usedE.has(e));
+    if (explicit.size) { cache.set(log, out); return out; }
     if (leftS.length === 1 && leftE.length === 1) out.set(sid(leftS[0]), leftE[0].url);
   }
   cache.set(log, out);
