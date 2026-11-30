@@ -55,6 +55,8 @@ const aiKey = () => process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY || 
 /* ── 키워드 정규화 (분석 저장과 검색이 같은 규칙) ── */
 const JOSA = /(으로부터|에서부터|이라고|이라는|에게서|한테서|까지|부터|에서|에게|한테|으로|처럼|같은|이랑|하고|이나|이란|라고|라는|은|는|이|가|을|를|에|의|도|만|로|와|과|랑|들)$/;
 const STOP = new Set(['영상', '장면', '부분', '방송', '나오는', '나온', '나오던', '있는', '있던', '하는', '했던', '하던', '찾아줘', '찾아', '보여줘', '알려줘', '추천', '추천해줘', '거', '것', '좀', '그', '그거', '뭐', '뭐였지', '어디', '언제', '어떤', '우주하마', '우주하마님', '좜마', '좜마님', '좜마야', '좜마형', '우좜마', '우좜마님', '우좜마야', '우좜마형', '우잠마', '우잠마님', '우잠마야', '우잠마형', '우자마', '우자마님', '우자마야', '우자마형', '하마', '하마님', '하마야', '하마형', '좜마형님', '좜마형야', '좜마형형', '하마형님', '하마형야', '하마형형', '편', '부분이', '나오', '그때', '때', '중', '보면', '보고', '싶어', '싶은', '줘', '해줘', '있어', '같은데', '다시보기', '생방', '생방송']);
+/** 검색어에 섞여도 그것만으로는 '맞았다'고 안 치는 흔한 말 (감탄사·지시어) */
+const WEAK = new Set(['이야', '이거', '저거', '이게', '저게', '이건', '저건', '진짜', '완전', '너무', '그냥', '아니', '우와', '대박', '그래', '이제', '여기', '저기', '이렇게', '그렇게', '엄청', '정말', '약간', '조금', '많이']);
 export function normWord(w: string): string {
   let s = String(w || '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
   if (s.length > 2) s = s.replace(JOSA, '');
@@ -1262,8 +1264,12 @@ export async function aiSearch(db: any, q: string, sceneLimit = 3) {
       if (has(gameText, toks).length) score += 1.5; else if (has(gameText, extra).length) score += 0.8;
       // 원래 검색어가 어디에도 안 나오고 AI 가 넓힌 말로만 걸린 영상
       //  (확실한 장면이 있고 점수가 넉넉할 때만 · 예: '김수현' → 배우·드라마 로만 애매하게 걸린 영상은 안 보여 줌)
-      const mainHit = has(v.title || '', toks).length > 0 || toks.some((t) => (v.kw || []).includes(t)) || scenes.some((x: any) => x.main > 0) || has(gameText, toks).length > 0;
-      const weakOnly = extra.length > 0 && !mainHit && !(scenes.some((x: any) => x.ex >= 1 && !x.vague) && score >= 4);
+      // 감탄사·흔한 말(이야·진짜·이거…)만 걸린 건 검색어에 맞은 게 아님 → 뜻 있는 말이 하나라도 맞아야 함
+      const strong = toks.filter((t) => !WEAK.has(t));
+      const key = strong.length ? strong : toks;
+      const sceneHit = (x: any) => key.some((t) => normWord(x.d).includes(t));
+      const mainHit = has(v.title || '', key).length > 0 || key.some((t) => (v.kw || []).includes(t)) || scenes.some((x: any) => x.main > 0 && sceneHit(x)) || has(gameText, key).length > 0;
+      const weakOnly = !mainHit && !(extra.length > 0 && scenes.some((x: any) => x.ex >= 1 && !x.vague) && score >= 4);
       return {
         weakOnly,
         id: v.id || d.id, title: v.title, kind: v.kind, publishedAt: v.publishedAt, duration: v.duration,
