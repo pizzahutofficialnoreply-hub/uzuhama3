@@ -2993,17 +2993,9 @@ export function RecommendTab({
       </>)}
       </motion.div>
 
-      <p className="mt-8 text-center text-[length:calc(11px*var(--fs,1))] text-zinc-400 dark:text-zinc-500 break-keep">데이터·외부 링크 안내는 <a href="app://설정/일러두기" className="underline underline-offset-2">설정 › 일러두기</a>에 있어요</p>
-
-      <footer className="border-t border-zinc-200 dark:border-zinc-800 py-6 mt-4 text-center text-zinc-500 dark:text-zinc-500 text-sm">
-        {/* 출처 표시 (YouTube API 서비스 브랜딩 규칙) · 비제휴 안내 */}
-        <p className="mt-3 text-xs break-keep px-4">
-          영상·썸네일·제목은 <a href="https://www.youtube.com/" target="_blank" rel="noopener noreferrer" className="font-bold text-zinc-700 dark:text-zinc-300 underline underline-offset-2">YouTube</a>에서 가져와요 (YouTube API 서비스) ·{' '}
-          <a href="https://www.youtube.com/t/terms" target="_blank" rel="noopener noreferrer" className="underline underline-offset-2">YouTube 서비스 약관</a> ·{' '}
-          <a href="https://policies.google.com/privacy" target="_blank" rel="noopener noreferrer" className="underline underline-offset-2">Google 개인정보처리방침</a>
-        </p>
-        <p className="mt-1 text-xs break-keep px-4">방송 기록·생방 연결·게임 정보는 이 사이트가 정리한 것이고, AI 요약은 AI가 영상을 보고 정리한 거예요 (YouTube가 주는 정보가 아니에요).</p>
-        <p className="mt-1 text-xs break-keep px-4">우주하마 방송 예측은 우주하마 본인, 치지직, YouTube·Google과 제휴하지 않은 비공식 팬 프로젝트예요. YouTube는 Google LLC의 상표예요.</p>
+      {/* 출처 (YouTube API 서비스 브랜딩: 짧게 한 줄) · 나머지 안내는 설정 › 일러두기 */}
+      <footer className="border-t border-zinc-200 dark:border-zinc-800 py-6 mt-8 text-center text-[length:calc(11px*var(--fs,1))] text-zinc-400 dark:text-zinc-500 break-keep px-4">
+        영상 정보는 <a href="https://www.youtube.com/" target="_blank" rel="noopener noreferrer" className="font-bold underline underline-offset-2">YouTube</a>에서 가져와요 · 안내는 <a href="app://설정/일러두기" className="underline underline-offset-2">설정 › 일러두기</a>
       </footer>
     </div>
     </SearchContext.Provider>
