@@ -54,6 +54,43 @@ async function findYoutubeLiveUrl(useSearch: boolean): Promise<string> {
   } catch { return ''; }
 }
 
+/**
+ * 유튜브 채널 RSS (무료 · 할당량 0 · DB 읽기 0: 이전 목록은 매번 읽는 알림 상태 문서에 같이 둠)
+ *  새로 올라온 영상(예약 라이브 포함)은 yt_seen/<영상ID> 에 기록, 목록에서 갑자기 사라진 영상(예약 취소·삭제·비공개)은 removedAt 표시
+ *  바뀐 게 없으면 아무것도 안 씀
+ */
+async function watchYoutubeRss(db: any, prevList: any[] | null, now: Date) {
+  const xml = await fetch(`https://www.youtube.com/feeds/videos.xml?channel_id=${YT_CHANNEL_ID}`, { signal: AbortSignal.timeout(5000) }).then((r) => (r.ok ? r.text() : ''));
+  const cur = [...xml.matchAll(/<entry>([\s\S]*?)<\/entry>/g)].map((m) => {
+    const e = m[1];
+    const pick = (re: RegExp) => (e.match(re)?.[1] || '').trim();
+    return { id: pick(/<yt:videoId>([^<]+)<\/yt:videoId>/), t: pick(/<title>([^<]*)<\/title>/).replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').slice(0, 120), p: pick(/<published>([^<]+)<\/published>/) };
+  }).filter((x) => /^[\w-]{11}$/.test(x.id));
+  if (!cur.length) return { list: null, added: 0, removed: 0 };
+  const same = Array.isArray(prevList) && prevList.length === cur.length && prevList.every((x: any, i: number) => x?.id === cur[i].id);
+  if (same) return { list: null, added: 0, removed: 0 };
+  if (!Array.isArray(prevList) || !prevList.length) return { list: cur, added: 0, removed: 0 }; // 처음: 기준만 저장
+  const prevIds = new Set(prevList.map((x: any) => x?.id));
+  const curIds = new Set(cur.map((x) => x.id));
+  const added = cur.filter((x) => !prevIds.has(x.id));
+  // 사라진 것: 새 영상에 밀려 나간 게 아니라 (지금 목록의 가장 옛 영상보다 새것인데) 빠진 것
+  const oldest = cur.reduce((m, x) => (x.p && x.p < m ? x.p : m), cur[0].p || '');
+  const removed = prevList.filter((x: any) => x?.id && !curIds.has(x.id) && (!x.p || !oldest || x.p >= oldest));
+  const at = now.toISOString();
+  let info: Record<string, any> = {};
+  const key = process.env.YOUTUBE_API_KEY || process.env.VITE_YOUTUBE_API_KEY;
+  if (added.length && key) {
+    // 새 영상이 생길 때만 1번 (할당량 1): 예약 라이브인지, 예정 시각
+    const j = await fetch(`https://www.googleapis.com/youtube/v3/videos?part=snippet,liveStreamingDetails&id=${added.map((x) => x.id).join(',')}&key=${encodeURIComponent(key)}`, { signal: AbortSignal.timeout(6000) }).then((r) => r.json()).catch(() => null);
+    for (const v of j?.items || []) info[v.id] = { live: v?.snippet?.liveBroadcastContent || 'none', scheduledStart: v?.liveStreamingDetails?.scheduledStartTime || '', actualStart: v?.liveStreamingDetails?.actualStartTime || '' };
+  }
+  const batch = db.batch();
+  for (const x of added) batch.set(db.collection('yt_seen').doc(x.id), { id: x.id, title: x.t, publishedAt: x.p, firstSeenAt: at, url: `https://www.youtube.com/watch?v=${x.id}`, ...(info[x.id] || {}) }, { merge: true });
+  for (const x of removed) batch.set(db.collection('yt_seen').doc(x.id), { id: x.id, title: x.t || '', publishedAt: x.p || '', removedAt: at, url: `https://www.youtube.com/watch?v=${x.id}` }, { merge: true });
+  if (added.length || removed.length) await batch.commit();
+  return { list: cur, added: added.length, removed: removed.length };
+}
+
 /** 치지직 카테고리 중 게임이 아닌 것 (종합 등) → 게임으로 안 씀 */
 const realCategory = (c: any) => { const v = String(c || '').trim(); return /^(talk|종합|etc|none|null|undefined)?$/i.test(v) ? '' : v; };
 
@@ -356,9 +393,20 @@ export default async function handler(req: any, res: any) {
       }
     }
 
+    // ── 유튜브 RSS: 2분마다 (예약 라이브가 잠깐 올라왔다 내려가도 기록 · 바뀐 게 없으면 DB 안 씀)
+    let rssList: any[] | null = null;
+    if (now.getUTCMinutes() % 2 === 0) {
+      try {
+        const r = await watchYoutubeRss(db, state.ytRss || null, now);
+        rssList = r.list;
+        if (r.added || r.removed) result.ytRss = { added: r.added, removed: r.removed };
+      } catch (e: any) { result.ytRssError = String(e?.message || e).slice(0, 120); }
+    }
+
     // 관리자 '자동 시스템' 화면에서 볼 수 있게 마지막 결과를 짧게 남김 (호출한 곳: ?src=github|worker|app|admin)
     const src = String(req.query?.src || 'unknown').replace(/[^a-z0-9_-]/gi, '').slice(0, 20) || 'unknown';
     await stateRef.set({
+      ...(rssList ? { ytRss: rssList } : {}),
       lastResult: JSON.parse(JSON.stringify({ at: result.at, live: result.live, prob: result.prob ?? null, chzzkError: result.chzzkError ?? null, src, ...(result.liveNotification ? { livePush: result.liveNotification } : {}), ...(result.peakNotification ? { peakPush: result.peakNotification } : {}), ...(result.ytSync ? { ytSync: result.ytSync } : {}) })),
       lastBySource: { [src]: now.getTime() }, // merge 라서 다른 출처 기록은 유지
     }, { merge: true }).catch(() => {});
