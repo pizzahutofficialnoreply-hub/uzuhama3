@@ -2400,7 +2400,7 @@ export function RecommendTab({
 
   return (
     <SearchContext.Provider value={searchCtx}>
-    <div className="space-y-6 pb-28 sm:pb-12" onTouchStart={onSwipeStart} onTouchEnd={onSwipeEnd}>
+    <div className="space-y-6 pb-2" onTouchStart={onSwipeStart} onTouchEnd={onSwipeEnd}>
       {/* 하위 탭 (유튜브 채널 화면처럼 홈 / 추천 / 동영상 / Shorts / 재생목록) */}
       <div id="recommend-cards-top" role="tablist" aria-label="추천 영상 보기 방식" className="scroll-mt-24 -mx-3 px-3 sm:mx-0 sm:px-0 flex items-center gap-2 overflow-x-auto no-scrollbar">
         {RECOMMEND_SUB_TABS.map((t) => (
@@ -2993,10 +2993,6 @@ export function RecommendTab({
       </>)}
       </motion.div>
 
-      {/* 출처 (YouTube API 서비스 브랜딩: 짧게 한 줄) · 나머지 안내는 설정 › 일러두기 */}
-      <footer className="border-t border-zinc-200 dark:border-zinc-800 py-6 mt-8 text-center text-[length:calc(11px*var(--fs,1))] text-zinc-400 dark:text-zinc-500 break-keep px-4">
-        영상 정보는 <a href="https://www.youtube.com/" target="_blank" rel="noopener noreferrer" className="font-bold underline underline-offset-2">YouTube</a>에서 가져와요 · 안내는 <a href="app://설정/일러두기" className="underline underline-offset-2">설정 › 일러두기</a>
-      </footer>
     </div>
     </SearchContext.Provider>
   );

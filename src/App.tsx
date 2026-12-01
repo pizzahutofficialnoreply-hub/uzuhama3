@@ -1300,7 +1300,7 @@ function MainApp() {
             </div>
 
             {/* Tab Content (한 번 연 탭은 계속 붙여 둬서 다시 열 때 바로 보임) */}
-            <div ref={tabContentRef} id="tab-content-container" className="pb-24 sm:pb-8">
+            <div ref={tabContentRef} id="tab-content-container" className={isSettingsOpen ? "pb-24 sm:pb-8" : "pb-2"}>
               <div id="summary-tab-view" className={activeTab === 'summary' ? 'block tab-enter' : 'hidden'}>
                 <SummaryTab data={data} fetchLogs={fetchLogsByDateRange} isActive={activeTab === 'summary' && chartTab === 'summary'}
                   onOpenDate={(d) => { (window as unknown as { __uzuCalPanel?: boolean }).__uzuCalPanel = true; handleNavigateToCalendar(d); }}
@@ -1417,9 +1417,9 @@ function MainApp() {
           </AnimatePresence>
         </div>
         {!isSettingsOpen && (
-          <footer className="mt-10 mb-28 px-4 text-center text-[11px] leading-relaxed text-gray-400 dark:text-zinc-500">
+          <footer className="mt-6 mb-28 px-4 text-center text-[11px] leading-relaxed text-gray-400 dark:text-zinc-500">
             {/* 구글 앱 심사: 홈에 사이트 목적 한 줄 + 방침 링크는 꼭 보여야 함 (자세한 Google 안내는 설정 › 일러두기) */}
-            <p className="mx-auto max-w-xl break-keep">스트리머 우주하마의 방송 켜질 확률·방송 기록·영상 찾기를 보는 비공식 팬 사이트예요. Google·YouTube 관련 안내는 <a href="app://설정/일러두기" className="underline">설정 › 일러두기</a>에 있어요.</p>
+            <p className="mx-auto max-w-xl break-keep">스트리머 우주하마의 방송 켜질 확률·방송 기록·영상 찾기를 보는 비공식 팬 사이트예요. 영상 정보는 <a href="https://www.youtube.com/" target="_blank" rel="noopener noreferrer" className="underline">YouTube</a>에서 가져오고, Google·YouTube 관련 안내는 <a href="app://설정/일러두기" className="underline">설정 › 일러두기</a>에 있어요.</p>
             <p className="mt-2">
             <a href="/privacy" className="hover:underline" onClick={(e) => { e.preventDefault(); setPolicyType('privacy'); }}>개인정보처리방침</a>
             <span className="mx-1.5">·</span>
