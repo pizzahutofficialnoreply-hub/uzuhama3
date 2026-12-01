@@ -1,0 +1,22 @@
+name: tmp-read
+on: workflow_dispatch
+jobs:
+  r:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - env:
+          SA: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_UZUHAMA }}
+        run: |
+          mkdir w && cd w && npm init -y >/dev/null && npm i firebase-admin@14 >/dev/null 2>&1
+          cat > a.mjs <<'JS'
+          import { initializeApp, cert } from 'firebase-admin/app';
+          import { getFirestore } from 'firebase-admin/firestore';
+          const sa = JSON.parse(process.env.SA); sa.private_key = sa.private_key.replace(/\\n/g, '\n');
+          const db = getFirestore(initializeApp({ credential: cert(sa) }));
+          const s = (await db.collection('config').doc('system').get()).data() || {};
+          const show = (k, v) => console.log('F', k, '=', String(typeof v === 'string' ? v : JSON.stringify(v)).replace(/[{}]/g, ' ').replace(/\n/g, ' ⏎ ').slice(0, 900));
+          for (const [k, v] of Object.entries(s)) { const t = typeof v === 'string' ? v : JSON.stringify(v); if (/환영|preface|notice/i.test(k) || /환영/.test(t || '')) show(k, v); }
+          JS
+          node a.mjs
