@@ -15,11 +15,17 @@ jobs:
           import { getFirestore } from 'firebase-admin/firestore';
           const sa = JSON.parse(process.env.SA); sa.private_key = sa.private_key.replace(/\\n/g, '\n');
           const db = getFirestore(initializeApp({ credential: cert(sa) }));
-          for (const d of await db.collection('config').listDocuments()) {
-            const x = (await d.get()).data() || {};
-            const t = JSON.stringify(x);
-            let i = t.indexOf('환영합니다'); if (i < 0) i = t.indexOf('오신 것을');
-            console.log('DOC', d.id, 'len', t.length, i >= 0 ? 'HIT ' + t.slice(Math.max(0, i - 300), i + 200).replace(/[{}]/g, ' ').replace(/\\n/g, ' ⏎ ') : '');
-          }
+          const ref = db.collection('config').doc('system');
+          const sys = (await ref.get()).data() || {};
+          const list = sys.noticeList || [];
+          const i = list.findIndex((n) => n?.title === '우주하마 방송 예측에 오신 것을 환영합니다');
+          if (i < 0) { console.log('NOTFOUND'); process.exit(0); }
+          const old = list[i];
+          console.log('OLD', String(old.content || '').length, 'preface', String(sys.preface || '').length, 'same-start', String(old.content || '').slice(0, 40) === String(sys.preface || '').slice(0, 40));
+          if (old.content === '{{일러두기}}') { console.log('ALREADY'); process.exit(0); }
+          await db.collection('admin_audit').add({ action: 'noticeSyncPreface', text: '환영 공지 내용을 {{일러두기}} 로 (일러두기와 같게)', before: { content: old.content }, by: '운영자 요청(Claude)', at: new Date().toISOString() });
+          const next = list.map((n, k) => (k === i ? { ...n, content: '{{일러두기}}' } : n));
+          await ref.set({ noticeList: next }, { merge: true });
+          console.log('UPDATED', old.id || i);
           JS
           node a.mjs
