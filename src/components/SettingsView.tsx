@@ -303,6 +303,46 @@ export function SettingsView({
             </div>
             <ChevronRight className="w-4 h-4 text-zinc-400 shrink-0" />
           </button>
+          {/* 일러두기 (의견 보내기·점검 바로 밑) */}
+          <div id="settings-section-preface">
+            <button 
+              type="button"
+              onClick={() => setActiveSection(activeSection === 'preface' ? null : 'preface')}
+              data-settings-section="preface"
+              className="w-full flex items-center justify-between p-3.5 sm:p-4 text-left hover:bg-zinc-100/80 dark:hover:bg-zinc-800/50 transition-colors cursor-pointer"
+            >
+              <div className="flex items-center gap-3">
+                <BookOpen className="w-5 h-5 text-zinc-600 dark:text-zinc-300" />
+                <span className="text-sm font-semibold text-zinc-900 dark:text-white">일러두기</span>
+              </div>
+              <ChevronRight className={cn("w-4 h-4 text-zinc-400 transition-transform duration-200", activeSection === 'preface' && "rotate-90")} />
+            </button>
+
+            <AnimatePresence initial={false}>
+              {activeSection === 'preface' && (
+                <motion.div 
+                  key="settings-accordion-preface"
+                  initial={{ opacity: 0, height: 0 }}
+                  animate={{ opacity: 1, height: 'auto' }}
+                  exit={{ opacity: 0, height: 0 }}
+                  transition={{ duration: 0.28, ease: [0.32, 0.72, 0, 1] }}
+                  className="overflow-hidden"
+                >
+                  <div className="px-4 pb-4 pt-2 text-xs text-zinc-600 dark:text-zinc-400 leading-relaxed bg-white/50 dark:bg-black/30 border-t border-zinc-200/50 dark:border-zinc-800/50 space-y-2">
+                    <RichTextRenderer content={system?.preface || DEFAULT_PREFACE_TEMPLATE} />
+                    {/* 예전엔 탭마다 맨 아래에 있던 안내 (검색·기록·분석 탭) → 여기로 모음 */}
+                    <div className="mt-4 pt-3 border-t border-zinc-200/60 dark:border-zinc-800/60 space-y-2">
+                      <p><b className="text-zinc-800 dark:text-zinc-200">과거 데이터 안내:</b> 본 사이트의 데이터 중 {firstYear}~2025년 데이터는 스프레드시트와 우주하마 공식 팬카페 자료를 참고해 정리한 것으로, 일부 누락되거나 잘못된 정보가 있을 수 있어요. (또한 {firstYear}~2025년 데이터에는 쇼츠 영상 정보가 포함되지 않아요)</p>
+                      <p><b className="text-zinc-800 dark:text-zinc-200">정렬 기준:</b> 업로드 최신순은 유튜브에 올린 날, 방송일 최신순은 방송한 날(생방일) 기준이에요. 생방이 확인되지 않은 영상은 유튜브에 올린 날 기준이에요.</p>
+                      <p><b className="text-zinc-800 dark:text-zinc-200">연결 정보:</b> 연결된 생방송이나 생방일이 실제와 다를 수 있어요. 틀린 곳을 보시면 영상 카드의 ⋮ › 신고로 정보 수정을 요청해 주세요.</p>
+                      <p className="text-amber-800 dark:text-amber-300/90"><b className="text-amber-900 dark:text-amber-200">외부 링크 및 보안 주의:</b> 사이트에 표시되는 모든 외부 링크(유튜브 영상, 치지직 다시보기, 게임 및 외부 웹페이지 등)는 단순 검색 및 팬 아카이브 결과에 불과하며, 당 사이트에서 직접 보증하거나 관리하지 않아요. 외부 링크 접속으로 인해 발생할 수 있는 해킹, 악성코드 감염, 피싱, 개인정보 유출 및 보안 피해 등에 대해 본 사이트는 일체의 책임을 지지 않으므로 링크 클릭 및 이용 시 각별히 주의해 주세요.</p>
+                    </div>
+                  </div>
+                </motion.div>
+              )}
+            </AnimatePresence>
+          </div>
+
         </div>
       </section>
 
@@ -1320,39 +1360,6 @@ export function SettingsView({
           </div>
 
 
-
-          {/* 일러두기 */}
-          <div id="settings-section-preface">
-            <button 
-              type="button"
-              onClick={() => setActiveSection(activeSection === 'preface' ? null : 'preface')}
-              data-settings-section="preface"
-              className="w-full flex items-center justify-between p-3.5 sm:p-4 text-left hover:bg-zinc-100/80 dark:hover:bg-zinc-800/50 transition-colors cursor-pointer"
-            >
-              <div className="flex items-center gap-3">
-                <BookOpen className="w-5 h-5 text-zinc-600 dark:text-zinc-300" />
-                <span className="text-sm font-semibold text-zinc-900 dark:text-white">일러두기</span>
-              </div>
-              <ChevronRight className={cn("w-4 h-4 text-zinc-400 transition-transform duration-200", activeSection === 'preface' && "rotate-90")} />
-            </button>
-
-            <AnimatePresence initial={false}>
-              {activeSection === 'preface' && (
-                <motion.div 
-                  key="settings-accordion-preface"
-                  initial={{ opacity: 0, height: 0 }}
-                  animate={{ opacity: 1, height: 'auto' }}
-                  exit={{ opacity: 0, height: 0 }}
-                  transition={{ duration: 0.28, ease: [0.32, 0.72, 0, 1] }}
-                  className="overflow-hidden"
-                >
-                  <div className="px-4 pb-4 pt-2 text-xs text-zinc-600 dark:text-zinc-400 leading-relaxed bg-white/50 dark:bg-black/30 border-t border-zinc-200/50 dark:border-zinc-800/50 space-y-2">
-                    <RichTextRenderer content={system?.preface || DEFAULT_PREFACE_TEMPLATE} />
-                  </div>
-                </motion.div>
-              )}
-            </AnimatePresence>
-          </div>
 
           {/* 폰트 출처 및 라이선스 안내 */}
           <div>

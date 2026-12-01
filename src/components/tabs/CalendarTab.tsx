@@ -2143,22 +2143,7 @@ export function CalendarTab({ data, selectedDateStr, onClearSelectedDate, isActi
         </div>
       </div>
 
-      {/* 푸터 바로 윗부분: 방송 기록 데이터 및 외부 링크 주의 경고문 */}
-      <div className="mt-8 space-y-3">
-        <div className="p-4 sm:p-5 rounded-[24px] bg-zinc-50 dark:bg-zinc-900/60 border border-zinc-200 dark:border-zinc-800 text-xs text-zinc-500 dark:text-zinc-400 flex items-start gap-2.5 leading-relaxed">
-          <AlertCircle className="w-4 h-4 text-zinc-400 shrink-0 mt-0.5" />
-          <div>
-            <strong className="text-zinc-700 dark:text-zinc-300">과거 데이터 안내:</strong> 본 사이트의 데이터 중 2020~2025년 데이터는 스프레드시트와 우주하마 공식 팬카페 자료를 참고해 정리한 것으로, 일부 누락되거나 잘못된 정보가 있을 수 있어요. (또한 과거 아카이브 데이터에는 쇼츠 영상 정보가 포함되지 않아요)
-          </div>
-        </div>
-
-        <div className="p-4 sm:p-5 rounded-[24px] bg-amber-50/70 dark:bg-amber-950/20 border border-amber-200/80 dark:border-amber-900/40 text-xs text-amber-800 dark:text-amber-300/90 flex items-start gap-2.5 leading-relaxed">
-          <AlertTriangle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
-          <div>
-            <strong className="font-bold text-amber-900 dark:text-amber-200">외부 링크 및 보안 주의 안내:</strong> 본 방송 기록 및 상세보기에 표시되는 모든 외부 링크(유튜브 영상, 치지직 다시보기, 게임 및 외부 웹페이지 등)는 단순 검색 및 팬 아카이브 결과에 불과하며, 당 사이트에서 직접 보증하거나 관리하지 않아요. 외부 링크 접속으로 인해 발생할 수 있는 해킹, 악성코드 감염, 피싱, 개인정보 유출 및 보안 피해 등에 대해 본 사이트는 일체의 책임을 지지 않으므로 링크 클릭 및 이용 시 각별히 주의해 주세요.
-          </div>
-        </div>
-      </div>
+      <p className="mt-8 text-center text-[length:calc(11px*var(--fs,1))] text-zinc-400 dark:text-zinc-500 break-keep">데이터·외부 링크 안내는 <a href="app://설정/일러두기" className="underline underline-offset-2">설정 › 일러두기</a>에 있어요</p>
 
       {/* 캘린더 자동 구독 모달 (PWA & webcal & Google Calendar 연동) */}
       <CalendarSubscribeModal

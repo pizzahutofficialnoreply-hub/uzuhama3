@@ -1567,12 +1567,7 @@ export function DetailedStatsTab({
         )}
       </div>
 
-      {/* 푸터 바로 윗부분: 레거시 데이터 안내문구 */}
-      <div className="mt-8 p-4 rounded-[24px] bg-zinc-50 dark:bg-zinc-900/60 border border-zinc-200 dark:border-zinc-800 text-xs text-zinc-500 dark:text-zinc-400 flex items-start gap-2 leading-relaxed">
-        <div>
-          <strong className="text-zinc-700 dark:text-zinc-300">과거 데이터 안내:</strong> 본 사이트의 데이터 중 {firstYear}~2025년 데이터는 스프레드시트와 우주하마 공식 팬카페 자료를 참고해 정리한 것으로, 일부 누락되거나 잘못된 정보가 있을 수 있어요.
-        </div>
-      </div>
+      <p className="mt-8 text-center text-[length:calc(11px*var(--fs,1))] text-zinc-400 dark:text-zinc-500 break-keep">데이터·외부 링크 안내는 <a href="app://설정/일러두기" className="underline underline-offset-2">설정 › 일러두기</a>에 있어요</p>
       
       {/* Hidden container for PDF export (Forced Light Mode & Fixed Layout) */}
       <div className="absolute left-[-9999px] top-0 opacity-0 pointer-events-none">
