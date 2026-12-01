@@ -15,21 +15,12 @@ jobs:
           import { getFirestore } from 'firebase-admin/firestore';
           const sa = JSON.parse(process.env.SA); sa.private_key = sa.private_key.replace(/\\n/g, '\n');
           const db = getFirestore(initializeApp({ credential: cert(sa) }));
-          const docs = await db.collection('youtube_cache').listDocuments();
-          console.log('DOCS', docs.map((d) => d.id).join(' '));
-          const scan = (o, path, depth = 0) => {
-            if (!o || depth > 6) return;
-            if (Array.isArray(o)) { o.forEach((x, i) => scan(x, path, depth + 1)); return; }
-            if (typeof o === 'object') {
-              const s = JSON.stringify(o);
-              if ((o.id || o.videoId) && /2026-12-01|upcoming|10주년/.test(s) && s.length < 1500) console.log('HIT', path, s.replace(/[{}]/g, ' ').slice(0, 600));
-              else for (const [k, v] of Object.entries(o)) scan(v, path + '.' + k, depth + 1);
-            }
-          };
-          for (const d of docs) { const x = (await d.get()).data(); scan(x, d.id); }
-          const ls = (await db.collection('live_status').doc('current').get()).data() || (await db.collection('config').doc('live_status').get()).data();
-          console.log('LIVE', JSON.stringify(ls || null).replace(/[{}]/g, ' ').slice(0, 600));
-          const qs = await db.collection('yt_auto').orderBy('at', 'desc').limit(5).get().catch(() => null);
-          qs?.docs.forEach((d) => console.log('YTAUTO', d.id, JSON.stringify(d.data()).replace(/[{}]/g, ' ').slice(0, 300)));
+          for (const id of ['uploads', 'yt_sync_state', 'ai_queue']) {
+            const x = (await db.collection('youtube_cache').doc(id).get()).data() || {};
+            const arr = x.items || x.videos || x.queue || [];
+            console.log('DOC', id, 'keys', Object.keys(x).join(','), 'fetchedAt', x.fetchedAt || x.at || '', 'n', Array.isArray(arr) ? arr.length : 0);
+            if (Array.isArray(arr)) arr.slice(0, 4).forEach((v) => console.log('ITEM', id, JSON.stringify(v).replace(/[{}]/g, ' ').slice(0, 260)));
+            else console.log('RAW', id, JSON.stringify(x).replace(/[{}]/g, ' ').slice(0, 400));
+          }
           JS
           node a.mjs
