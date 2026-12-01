@@ -1,0 +1,21 @@
+name: tmp-read
+on: workflow_dispatch
+jobs:
+  r:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          for tab in streams videos; do
+            curl -sL -A "Mozilla/5.0" -H "Accept-Language: ko-KR" "https://www.youtube.com/channel/UC2NFRq9s2neD_Ml0tPhNC2Q/$tab" -o p.html
+            python3 - "$tab" <<'PY'
+          import re,sys
+          h=open('p.html',encoding='utf-8',errors='ignore').read()
+          ids=re.findall(r'"videoId":"([\w-]{11})"',h)
+          seen=[];[seen.append(i) for i in ids if i not in seen]
+          titles=re.findall(r'"title":\{"runs":\[\{"text":"([^"]{1,80})"',h)
+          print('TAB',sys.argv[1],'ids',seen[:8])
+          print('TITLES',sys.argv[1],titles[:10])
+          print('UPCOMING',sys.argv[1],len(re.findall('upcomingEventData',h)), re.findall(r'"startTime":"(\d+)"',h)[:3])
+          PY
+          done
+          curl -s "https://www.youtube.com/feeds/videos.xml?channel_id=UC2NFRq9s2neD_Ml0tPhNC2Q" | grep -o "<title>[^<]*</title>\|<published>[^<]*</published>\|<yt:videoId>[^<]*</yt:videoId>" | head -12 | sed 's/^/RSS /'
