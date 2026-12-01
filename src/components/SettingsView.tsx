@@ -31,7 +31,7 @@ import { useNavigate } from 'react-router-dom';
 import { AdminVerificationModal } from './AdminVerificationModal';
 import { useTabGlass } from '../hooks/useTabGlass';
 import { RichTextRenderer } from './common/RichTextRenderer';
-import { DEFAULT_PREFACE_TEMPLATE } from './tabs/admin/system/NoticesSubTab';
+import { prefaceFull } from '../content/siteNotices';
 import { isAdminUser } from '../utils/adminAuth';
 import { usePrefs, setPref, PAGE_SIZE_OPTIONS, KEYBOARD_OPTIONS, FONT_SCALES, type UserPrefs } from '../utils/userPrefs';
 import { useAppVersion } from '../utils/appVersion';
@@ -338,17 +338,7 @@ export function SettingsView({
                   className="overflow-hidden"
                 >
                   <div className="px-4 pb-4 pt-2 text-xs text-zinc-600 dark:text-zinc-400 leading-relaxed bg-white/50 dark:bg-black/30 border-t border-zinc-200/50 dark:border-zinc-800/50 space-y-2">
-                    <RichTextRenderer content={system?.preface || DEFAULT_PREFACE_TEMPLATE} />
-                    {/* 예전엔 탭마다 맨 아래에 있던 안내 (검색·기록·분석 탭) → 여기로 모음 */}
-                    <div className="mt-4 pt-3 border-t border-zinc-200/60 dark:border-zinc-800/60 space-y-2">
-                      <p><b className="text-zinc-800 dark:text-zinc-200">과거 데이터 안내:</b> 본 사이트의 데이터 중 {firstYear}~2025년 데이터는 스프레드시트와 우주하마 공식 팬카페 자료를 참고해 정리한 것으로, 일부 누락되거나 잘못된 정보가 있을 수 있어요. (또한 {firstYear}~2025년 데이터에는 쇼츠 영상 정보가 포함되지 않아요)</p>
-                      <p><b className="text-zinc-800 dark:text-zinc-200">정렬 기준:</b> 업로드 최신순은 유튜브에 올린 날, 방송일 최신순은 방송한 날(생방일) 기준이에요. 생방이 확인되지 않은 영상은 유튜브에 올린 날 기준이에요.</p>
-                      <p><b className="text-zinc-800 dark:text-zinc-200">연결 정보:</b> 연결된 생방송이나 생방일이 실제와 다를 수 있어요. 틀린 곳을 보시면 영상 카드의 ⋮ › 신고로 정보 수정을 요청해 주세요.</p>
-                      <p><b className="text-zinc-800 dark:text-zinc-200">YouTube 정보:</b> 영상·썸네일·제목은 <a href="https://www.youtube.com/" target="_blank" rel="noopener noreferrer" className="underline">YouTube</a>에서 가져와요 (YouTube API 서비스). 이용하시면 <a href="https://www.youtube.com/t/terms" target="_blank" rel="noopener noreferrer" className="underline">YouTube 서비스 약관</a>과 <a href="https://policies.google.com/privacy" target="_blank" rel="noopener noreferrer" className="underline">Google 개인정보처리방침</a>이 함께 적용돼요. 방송 기록·생방 연결·게임 정보는 이 사이트가 정리한 것이고, AI 요약은 AI가 영상을 보고 정리한 거예요 (YouTube가 주는 정보가 아니에요).</p>
-                      <p><b className="text-zinc-800 dark:text-zinc-200">Google 로그인:</b> 구글 로그인은 원할 때 고른 영상을 내 YouTube 재생목록에 저장하는 데만 쓰고, 접근 권한은 브라우저 메모리에만 잠시 두며 서버에 저장하지 않아요. 이 사이트가 Google API에서 받은 정보의 사용·전송은 제한적 사용 요건을 포함한 <a href="https://developers.google.com/terms/api-services-user-data-policy" target="_blank" rel="noopener noreferrer" className="underline">Google API 서비스 사용자 데이터 정책</a>을 따라요. 이 사이트는 AI로 사람 이미지를 만들거나 고치지 않으며, Google API를 동의 없는 사적 이미지(NCII) 생성·유포에 쓰지 않아요. 연결은 <a href="https://myaccount.google.com/permissions" target="_blank" rel="noopener noreferrer" className="underline">Google 계정 › 서드 파티 연결</a>에서 언제든 끊을 수 있어요.</p>
-                      <p><b className="text-zinc-800 dark:text-zinc-200">비제휴 안내:</b> 우주하마 방송 예측은 우주하마 본인, 치지직, YouTube·Google과 제휴하지 않은 비공식 팬 프로젝트예요. YouTube는 Google LLC의 상표예요.</p>
-                      <p className="text-amber-800 dark:text-amber-300/90"><b className="text-amber-900 dark:text-amber-200">외부 링크 및 보안 주의:</b> 사이트에 표시되는 모든 외부 링크(유튜브 영상, 치지직 다시보기, 게임 및 외부 웹페이지 등)는 단순 검색 및 팬 아카이브 결과에 불과하며, 당 사이트에서 직접 보증하거나 관리하지 않아요. 외부 링크 접속으로 인해 발생할 수 있는 해킹, 악성코드 감염, 피싱, 개인정보 유출 및 보안 피해 등에 대해 본 사이트는 일체의 책임을 지지 않으므로 링크 클릭 및 이용 시 각별히 주의해 주세요.</p>
-                    </div>
+                    <RichTextRenderer content={prefaceFull(system, firstYear)} />
                   </div>
                 </motion.div>
               )}

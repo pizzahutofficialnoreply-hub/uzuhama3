@@ -4,22 +4,8 @@ import { Plus, Edit2, Trash2, Check, X, Link as LinkIcon, ExternalLink, Bell, Ey
 import { format } from 'date-fns';
 import { RichTextEditor } from '../../../common/RichTextEditor';
 
-export const DEFAULT_PREFACE_TEMPLATE = `### 📖 서비스 이용 일러두기
-
-본 사이트는 스트리머 **우주하마**의 생방송 데이터를 통계적으로 분석하여 방송 유력 시간대 및 패턴을 제공하는 비공식 팬 통계 팬사이트예요.
-
-- **데이터 수집 기준**:
-  치지직(CHZZK) 및 유튜브(YouTube) 공식 공개 방송 일지와 아카이브를 바탕으로 2023년 이후 데이터를 실시간 집계해요.
-
-- **확률 산출 및 예측**:
-  요일별 패턴 가중치, 최근 30일/90일 방송 주기, 휴방 간격 및 최근 영상 업로드 여부 등을 복합 연산하여 산출되는 **통계적 추정치**예요.
-  실제 스트리머의 개인 일정이나 당일 컨디션에 따라 실제 방송 시간은 변동될 수 있어요.
-
-- **실시간 데이터 제보 및 심사**:
-  유저분들께서 제보해주신 방송 일지는 데이터 무결성을 위해 운영진 심사를 거쳐 승인 후 반영돼요.
-
-- **알림 및 개인정보**:
-  PWA 웹 푸시 알림 설정 및 테마 설정은 브라우저 로컬 저장소에 안전하게 유지되며, 불필요한 개인 식별 정보를 수집하지 않아요.`;
+import { DEFAULT_PREFACE_TEMPLATE } from '../../../../content/siteNotices';
+export { DEFAULT_PREFACE_TEMPLATE };
 
 import { DdayEventsCard } from './DdayEventsCard';
 import { TitleDecorCard } from './TitleDecorCard';

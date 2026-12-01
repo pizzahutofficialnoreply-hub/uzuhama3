@@ -1013,7 +1013,7 @@ function MainApp() {
       {(() => {
         if (dismissedSystemNotice) return null;
         
-        const activeModalNotices = withBetaNotice(data.system?.noticeList).filter((n: any) => isBetaSite() || !String(n?.id || '').startsWith('auto-')).map(n => (newBuild && String(n.id).startsWith('auto-patch')
+        const activeModalNotices = withBetaNotice(data.system?.noticeList, data.system).filter((n: any) => isBetaSite() || !String(n?.id || '').startsWith('auto-')).map(n => (newBuild && String(n.id).startsWith('auto-patch')
           ? { ...n, links: [{ title: '새로고침해서 새 버전 쓰기', url: RELOAD_LINK }, ...(n.links || [])] }
           : n)).filter(n => {
           if (!n.active) return false;
@@ -1177,7 +1177,7 @@ function MainApp() {
 
       {/* 헤더 바로 밑 위치 띠 공지 (점검 예고는 노란색, 점검 완료는 초록색, 기본 공지는 보라색 유지) */}
       {(() => {
-        const bannerNotices = withBetaNotice(data.system?.noticeList).filter((n: any) => isBetaSite() || !String(n?.id || '').startsWith('auto-')).filter(
+        const bannerNotices = withBetaNotice(data.system?.noticeList, data.system).filter((n: any) => isBetaSite() || !String(n?.id || '').startsWith('auto-')).filter(
           n => n.active && (n.type === 'small' || n.type === 'both' || !n.type || (n.type !== 'big' && (data.system?.noticeType === 'small' || data.system?.noticeType === 'both')))
         ).map(n => (newBuild && String(n.id).startsWith('auto-patch')
           // 새 버전이 나왔는데 아직 예전 화면이면: 공지에 새로고침 버튼

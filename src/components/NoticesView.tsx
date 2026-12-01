@@ -22,7 +22,7 @@ const TYPE_LABEL: Record<string, { label: string; cls: string }> = {
 
 export function collectNotices(system?: SystemConfig): Row[] {
   if (!system) return [];
-  const rows: Row[] = withBetaNotice(system.noticeList).map((n) => ({
+  const rows: Row[] = withBetaNotice(system.noticeList, system).map((n) => ({
     id: n.id,
     title: n.title || '공지',
     content: n.content || '',

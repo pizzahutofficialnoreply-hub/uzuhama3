@@ -1,3 +1,4 @@
+import { withPreface } from '../content/siteNotices';
 /**
  * 베타 / 메인 나누기
  *  - 베타: uzuhama.vercel.app(·미리보기 주소) · uzuhama-beta.web.app / 메인: 그 밖 (uzuhama.web.app · 로컬 테스트)
@@ -42,8 +43,8 @@ export const BETA_NOTICE = {
   dismissMode: 'permanent' as const,
   links: [{ title: '베타 패치노트 보기', url: '/patch' }],
 };
-export function withBetaNotice<T extends { id?: string }>(list: T[] | undefined): T[] {
-  const l = list || [];
+export function withBetaNotice<T extends { id?: string }>(list: T[] | undefined, system?: any): T[] {
+  const l = (list || []).map((n: any) => withPreface(n, system)) as T[];
   if (!isBetaSite() || l.some((n) => n?.id === BETA_NOTICE.id)) return l;
   return [BETA_NOTICE as unknown as T, ...l];
 }
