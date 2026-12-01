@@ -1,0 +1,23 @@
+name: tmp-read
+on: workflow_dispatch
+jobs:
+  r:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - env:
+          SA: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_UZUHAMA }}
+        run: |
+          mkdir w && cd w && npm init -y >/dev/null && npm i firebase-admin@14 >/dev/null 2>&1
+          cat > a.mjs <<'JS'
+          import { initializeApp, cert } from 'firebase-admin/app';
+          import { getFirestore } from 'firebase-admin/firestore';
+          const sa = JSON.parse(process.env.SA); sa.private_key = sa.private_key.replace(/\\n/g, '\n');
+          const db = getFirestore(initializeApp({ credential: cert(sa) }));
+          const st = (await db.collection('notification_state').doc('main').get()).data() || {};
+          console.log('RSSN', (st.ytRss || []).length, 'first', JSON.stringify((st.ytRss || [])[0] || null).replace(/[{}]/g, ''));
+          console.log('LAST', JSON.stringify(st.lastResult || null).replace(/[{}]/g, '').slice(0, 300));
+          const seen = await db.collection('yt_seen').limit(5).get(); console.log('SEEN', seen.size);
+          JS
+          node a.mjs
