@@ -193,7 +193,9 @@ export function YearRecapModal({ initialYear, logs, fetchLogs, onClose }: { init
     loaded.current.add(year);
     setLoading(true);
     // 그해와 그 전해 (지난해와 비교) 기록을 다 불러옴
-    fetchLogs(`${year - 1}-01-01`, `${year}-12-31`).catch(() => {}).finally(() => setLoading(false));
+    // 오래 걸려도 8초 뒤엔 있는 기록으로 보여 줌
+    const t = window.setTimeout(() => setLoading(false), 8000);
+    fetchLogs(`${year - 1}-01-01`, `${year}-12-31`).catch(() => {}).finally(() => { window.clearTimeout(t); setLoading(false); });
   }, [year, fetchLogs]);
   // 기록에 방송 시간이 없는 날은 생방송 다시보기 길이로 (영상 정보는 서버·브라우저에 저장돼 있어 가벼움)
   const ids = useMemo(() => liveIdsOf(logs, year), [logs, year]);
@@ -268,7 +270,8 @@ export function YearRecapModal({ initialYear, logs, fetchLogs, onClose }: { init
         <div className="relative h-[calc(100%-96px)] flex items-center px-7 pointer-events-none">
           <AnimatePresence mode="wait">
             <motion.div key={`${year}-${cur?.key}`} initial={{ opacity: 0, y: 18 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -12 }} transition={{ duration: 0.28 }} className="w-full">
-              {loading && i === 0 ? <div className="text-center"><Sub>기록을 불러오는 중…</Sub></div> : cur?.body}
+              {/* 첫 장(표지)은 기록이 필요 없어 바로 · 불러오는 중에 넘기면 그 장에서 잠깐 기다림 */}
+              {loading && i > 0 ? <div className="text-center"><Sub>기록을 불러오는 중…</Sub></div> : cur?.body}
             </motion.div>
           </AnimatePresence>
         </div>
