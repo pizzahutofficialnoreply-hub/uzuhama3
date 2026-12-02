@@ -26,8 +26,15 @@ describe('buildRecap', () => {
     expect(r.videos).toBe(1);
     expect(r.categories[0].name).toBe('퍼즐');
   });
-  it('가장 오래 쉰 기간', () => {
-    expect(r.rest!.from).toBe('2026-03-11');
+  it('가장 오래 쉰 기간 (해가 안 끝났으면 마지막 방송 뒤는 쉬는 중)', () => {
+    const thisYear = new Date(Date.now() + 9 * 3600000).getUTCFullYear();
+    if (thisYear === 2026) {
+      expect(r.rest!.from).toBe('2026-01-05');
+      expect(r.resting!.from).toBe('2026-03-11');
+    } else {
+      expect(r.rest!.from).toBe('2026-03-11');
+      expect(r.resting).toBeNull();
+    }
   });
   it('해 목록·보여 줄 때', () => {
     expect(yearsWithData(logs)).toEqual([2026, 2025]);
