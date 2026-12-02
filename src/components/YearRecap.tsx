@@ -11,9 +11,10 @@ import { buildRecap, liveIdsOf, recapYearNow, yearsWithData, type YearRecap } fr
 import { useVideoMetaMany } from '../hooks/useVideoDuration';
 import { EventArt } from './common/EventArt';
 import { fmtHM } from '../utils/fmtHM';
+import { publicOrigin } from '../utils/channel';
 
 /**
- * 연말 결산 (12/15 ~ 1/15 요약 탭 맨 위에 카드, 누르면 이야기처럼 한 장씩)
+ * 연말 결산 (12/1 ~ 1/15 요약 탭 맨 위에 카드, 누르면 이야기처럼 한 장씩)
  * - ?recap=2025 로 아무 때나 미리 보기
  * - 화면 오른쪽을 누르면 다음, 왼쪽은 이전 · 위 막대가 장 수
  */
@@ -99,7 +100,8 @@ function slides(r: YearRecap, play: Play): { key: string; body: React.ReactNode 
       <Sub>올해 우주하마는</Sub>
       <div className="space-y-1"><Big><Count to={r.count} />번</Big><Head>방송했어요</Head></div>
       {r.hours > 0 && <div className="space-y-1"><Big><Count to={r.hours} dec={1} />시간</Big><Sub>모두 합친 방송 시간 · 한 번에 평균 {r.avgHours}시간</Sub></div>}
-      {r.prev && <Sub>{r.year - 1}년({r.prev.count}번)보다 {diff === 0 ? '같은 만큼' : `${Math.abs(diff!)}번 ${diff! > 0 ? '더' : '덜'}`} 켰어요.</Sub>}
+      {/* 작년보다 적으면 비교는 안 함 (쉬어 간 해를 '덜 켰다'고 하지 않게) */}
+      {r.prev && diff != null && diff >= 0 && <Sub>{r.year - 1}년({r.prev.count}번)보다 {diff === 0 ? '같은 만큼' : `${diff}번 더`} 켰어요.</Sub>}
       {r.first && <Sub>첫 방송 {md(r.first)} · 마지막 방송 {md(r.last)}</Sub>}
     </div>
   ) });
@@ -161,6 +163,7 @@ function slides(r: YearRecap, play: Play): { key: string; body: React.ReactNode 
         {r.longest.video && <button type="button" data-thumb data-no-share="true" onClick={(e) => { e.stopPropagation(); play(r.longest!.video!, `${md(r.longest!.date)} 생방송`, e.currentTarget, '가장 긴 방송'); }} className="mt-2 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-black/25 text-white text-[length:calc(12.5px*var(--fs,1))] font-bold pointer-events-auto cursor-pointer relative z-[6]"><Play className="w-3.5 h-3.5 fill-white" />이 방송 보기</button>}</div>}
       {r.streak && <div className="space-y-1"><Sub>가장 오래 이어서 켠 기간</Sub><Big><Count to={r.streak.days} />일 연속</Big><Sub>{md(r.streak.from)} ~ {md(r.streak.to)}</Sub></div>}
       {r.rest && r.rest.days >= 7 && <div className="space-y-1"><Sub>가장 오래 쉰 기간</Sub><Big><Count to={r.rest.days} />일</Big><Sub>{md(r.rest.from)} ~ {md(r.rest.to)}</Sub></div>}
+      {r.resting && <div className="space-y-1"><Sub>{md(r.resting.from)}부터는</Sub><Big>쉬어 가는 중</Big><Sub>천천히, 건강하게 돌아와요</Sub></div>}
     </div>
   ) });
   if (r.videos || r.shorts) out.push({ key: 'videos', body: (
@@ -269,7 +272,7 @@ export function YearRecapModal({ initialYear, logs, fetchLogs, onClose }: { init
             </motion.div>
           </AnimatePresence>
         </div>
-        <div className="absolute bottom-5 left-6 text-[length:calc(11px*var(--fs,1))] font-bold text-white/60 pointer-events-none">uzuhama.vercel.app · {year} 결산</div>
+        <div className="absolute bottom-16 inset-x-0 text-center text-[length:calc(11px*var(--fs,1))] font-bold text-white/60 pointer-events-none" style={{ marginBottom: 'env(safe-area-inset-bottom)' }}>{publicOrigin().replace(/^https?:\/\//, '')} · {year} 결산</div>
         <div className="absolute bottom-4 inset-x-0 z-10 flex justify-center gap-2 pointer-events-none" style={{ marginBottom: 'env(safe-area-inset-bottom)' }} data-no-share="true">
           <span className="pointer-events-auto flex gap-2">
             <button type="button" onClick={() => go(-1)} disabled={i === 0} className="w-9 h-9 rounded-full bg-black/25 text-white flex items-center justify-center disabled:opacity-30 cursor-pointer" aria-label="이전 장"><ChevronLeft className="w-5 h-5" /></button>

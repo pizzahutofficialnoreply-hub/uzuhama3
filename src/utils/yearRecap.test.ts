@@ -34,5 +34,7 @@ describe('buildRecap', () => {
     expect(recapYearNow(Date.parse('2026-12-20T03:00:00Z'))).toBe(2026);
     expect(recapYearNow(Date.parse('2027-01-05T03:00:00Z'))).toBe(2026);
     expect(recapYearNow(Date.parse('2026-11-18T03:00:00Z'))).toBe(null);
+    expect(recapYearNow(Date.parse('2026-12-02T03:00:00Z'))).toBe(2026);
+    expect(recapYearNow(Date.parse('2026-11-30T14:59:00Z'))).toBe(null);
   });
 });

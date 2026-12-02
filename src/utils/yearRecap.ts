@@ -26,6 +26,8 @@ export type YearRecap = {
   hourBand: { label: string; count: number } | null;
   streak: { days: number; from: string; to: string } | null;
   rest: { days: number; from: string; to: string } | null;
+  /** 해가 안 끝났는데 지금 쉬는 중이면 (그 쉼은 '가장 오래 쉰 기간'에 안 셈) */
+  resting: { from: string; days: number } | null;
   videos: number;
   shorts: number;
 };
@@ -123,6 +125,7 @@ export function buildRecap(logs: Record<string, BroadcastLog> | undefined, year:
   const days = [...new Set(mine.map((l) => dayNum(l.date)))].sort((a, b) => a - b);
   let streak: YearRecap['streak'] = null;
   let rest: YearRecap['rest'] = null;
+  let resting: YearRecap['resting'] = null;
   if (days.length) {
     let s = days[0], best = { len: 1, a: days[0], b: days[0] };
     for (let i = 1; i <= days.length; i++) {
@@ -135,11 +138,15 @@ export function buildRecap(logs: Record<string, BroadcastLog> | undefined, year:
     const start = dayNum(`${year}-01-01`);
     const todayN = dayNum(new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10));
     const end = Math.min(dayNum(`${year}-12-31`), todayN);
-    const pts = [start - 1, ...days, end + 1];
+    // 아직 그해가 안 끝났으면 마지막 방송 뒤 지금까지의 쉼은 '쉬는 중' (끝난 쉼만 '가장 오래 쉰 기간')
+    const ongoing = end === todayN && end < dayNum(`${year}-12-31`);
+    const pts = ongoing ? [start - 1, ...days] : [start - 1, ...days, end + 1];
     for (let i = 1; i < pts.length; i++) {
       const gap = pts[i] - pts[i - 1] - 1;
       if (gap > (rest?.days || 0)) rest = { days: gap, from: fromNum(pts[i - 1] + 1), to: fromNum(pts[i] - 1) };
     }
+    const tail = end - days[days.length - 1];
+    if (ongoing && tail >= 7) resting = { from: fromNum(days[days.length - 1] + 1), days: tail };
   }
 
   // 올해 기록에 붙은 영상·쇼츠
@@ -163,17 +170,17 @@ export function buildRecap(logs: Record<string, BroadcastLog> | undefined, year:
     months, bestMonth: maxIdx(months) == null ? null : (maxIdx(months) as number) + 1,
     weekdays, bestWeekday: maxIdx(weekdays),
     hourBand: bestBand && bestBand[1] > 0 ? { label: bestBand[0], count: bestBand[1] } : null,
-    streak, rest,
+    streak, rest, resting,
     videos: vids.size, shorts: shorts.size,
   };
 }
 
-/** 결산을 보여 줄 때: 12월 15일 ~ 다음 해 1월 15일 (1월엔 지난해 결산) */
+/** 결산을 보여 줄 때: 12월 1일 ~ 다음 해 1월 15일 (1월엔 지난해 결산 · 12월엔 그날까지의 올해) */
 export function recapYearNow(now = Date.now()): number | null {
   const d = new Date(now + 9 * 3600000).toISOString().slice(0, 10);
   const y = Number(d.slice(0, 4));
   const md = d.slice(5);
-  if (md >= '12-15') return y;
+  if (md >= '12-01') return y;
   if (md <= '01-15') return y - 1;
   return null;
 }
