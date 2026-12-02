@@ -87,7 +87,7 @@ function slides(r: YearRecap, play: Play): { key: string; body: React.ReactNode 
       <div className="mx-auto text-[length:calc(96px*var(--fs,1))] w-fit"><EventArt kind="popper" label="결산" /></div>
       <div className="font-hanna font-pro text-[length:calc(44px*var(--fs,1))] leading-none text-white">{r.year}</div>
       <Head>우주하마 결산</Head>
-      <Sub>올해 방송을 한 장씩 돌아봐요. 오른쪽을 누르면 다음으로 가요.</Sub>
+      <Sub>올해 방송을 한 장씩 돌아봐요.</Sub>
     </div>
   ) });
   if (!r.count) {
@@ -238,7 +238,7 @@ export function YearRecapModal({ initialYear, logs, fetchLogs, onClose }: { init
       <motion.div ref={cardRef} animate={{ backgroundColor: bg }} transition={{ duration: 0.4 }} className="relative w-full h-full sm:h-[min(92vh,760px)] sm:max-w-[420px] sm:rounded-[28px] overflow-hidden select-none"
         style={{ paddingTop: 'env(safe-area-inset-top)', paddingBottom: 'env(safe-area-inset-bottom)' }}>
         {/* 위: 장 수 · 해 · 닫기 */}
-        <div className="relative z-10 px-4 pt-3 space-y-3" style={{ marginTop: 'env(safe-area-inset-top)' }}>
+        <div className="relative z-10 px-4 pt-2 space-y-3">
           <div className="flex gap-1">
             {list.map((s, k) => <span key={s.key} className="flex-1 h-[3px] rounded-full bg-white/30 overflow-hidden"><span className={`block h-full bg-white transition-all duration-300 ${k <= i ? 'w-full' : 'w-0'}`} /></span>)}
           </div>

@@ -321,8 +321,9 @@ export function SummaryTab({ data, fetchLogs, isActive: tabActive = true, onOpen
 
   return (
     <div className="space-y-3">
-      {onOpenDate && onOpenStats && onOpenVideo && <TossHome data={data} onOpenDate={onOpenDate} onOpenStats={onOpenStats} onOpenVideo={onOpenVideo} />}
+      {/* 연말 결산: 방송 켜질 확률 카드 바로 밑 (최근 방송·새 영상보다 위) */}
       <YearRecapBanner logs={data.logs} fetchLogs={fetchLogs} />
+      {onOpenDate && onOpenStats && onOpenVideo && <TossHome data={data} onOpenDate={onOpenDate} onOpenStats={onOpenStats} onOpenVideo={onOpenVideo} />}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
         <div id="summary-weekly-trend-card" className="bg-white dark:bg-zinc-900 rounded-[26px] px-6 pt-5 pb-5 relative">
           <div className="flex items-center justify-between mb-4">
