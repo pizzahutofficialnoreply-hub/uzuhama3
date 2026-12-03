@@ -303,6 +303,15 @@ export function ShortsPlayer({ items, startIndex, onClose, allLogs, autoNext = f
     setMuted((m) => !m);
   };
   // 생방송·편집본 버튼: 설정(목록에서 누르면 → 사이트 안 / 유튜브 링크)에 따라
+  // 편집본의 진짜 제목 (방송 기록의 편집 영상 목록에서) — 쇼츠 제목을 대신 쓰지 않게
+  const editTitleOf = (url?: string): string => {
+    const id = extractYoutubeId(url || '');
+    if (!id) return '';
+    const logs: any = allLogs || appLogs;
+    const list: any[] = Array.isArray(logs) ? logs : Object.values(logs || {});
+    for (const l of list) for (const e of (l?.edited || [])) if (extractYoutubeId(e?.url || '') === id && e?.title) return String(e.title);
+    return '';
+  };
   const openVideo = (url: string, title: string, sub: string) => {
     const vid = extractYoutubeId(url) || '';
     if (prefs.listPlay === 'site' && labCard && vid) {
@@ -464,7 +473,7 @@ export function ShortsPlayer({ items, startIndex, onClose, allLogs, autoNext = f
                 </button>
               )}
               {cur.editUrl && (
-                <button type="button" data-lp={extractYoutubeId(cur.editUrl) || undefined} data-lp-title={cur.title || '편집본'} onClick={() => openVideo(cur.editUrl!, cur.title || '편집본', '편집본')} className="h-9 px-3 rounded-full bg-white/15 backdrop-blur-md flex items-center gap-1.5 text-xs font-semibold cursor-pointer">
+                <button type="button" data-lp={extractYoutubeId(cur.editUrl) || undefined} data-lp-title={editTitleOf(cur.editUrl) || '편집본'} onClick={() => openVideo(cur.editUrl!, editTitleOf(cur.editUrl) || '편집본', '편집본')} className="h-9 px-3 rounded-full bg-white/15 backdrop-blur-md flex items-center gap-1.5 text-xs font-semibold cursor-pointer">
                   <YoutubeLogo className="w-4 h-4" /> 편집본
                 </button>
               )}
@@ -532,7 +541,7 @@ export function ShortsPlayer({ items, startIndex, onClose, allLogs, autoNext = f
                     <p className="flex-1 min-w-0 text-xs text-white/80 line-clamp-2">{r.games.length ? r.games.join(', ') : '게임 정보 없음'}</p>
                     <div className="flex items-center gap-1 shrink-0">
                       {r.liveUrl && <button type="button" onClick={() => openVideo(r.liveUrl!, `${r.date.replace(/-/g, '.')} 생방송`, '생방송')} className="w-8 h-8 rounded-lg bg-white/10 flex items-center justify-center cursor-pointer" aria-label="생방송 보기"><PlaySquare className="w-4 h-4" /></button>}
-                      {r.editUrl && <button type="button" onClick={() => openVideo(r.editUrl!, r.games.join(', ') || '편집본', '편집본')} className="w-8 h-8 rounded-lg bg-white/10 flex items-center justify-center cursor-pointer" aria-label="편집본 보기"><YoutubeLogo className="w-4 h-4" /></button>}
+                      {r.editUrl && <button type="button" onClick={() => openVideo(r.editUrl!, editTitleOf(r.editUrl) || r.games.join(', ') || '편집본', '편집본')} className="w-8 h-8 rounded-lg bg-white/10 flex items-center justify-center cursor-pointer" aria-label="편집본 보기"><YoutubeLogo className="w-4 h-4" /></button>}
                     </div>
                   </div>
                 ))}
