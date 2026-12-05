@@ -1,0 +1,30 @@
+name: tmp-read
+on: workflow_dispatch
+jobs:
+  r:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - env:
+          SA: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_UZUHAMA }}
+        run: |
+          mkdir w && cd w && npm init -y >/dev/null && npm i google-auth-library@9 >/dev/null 2>&1
+          cat > a.mjs <<'JS'
+          import { GoogleAuth } from 'google-auth-library';
+          const sa = JSON.parse(process.env.SA);
+          const auth = new GoogleAuth({ credentials: sa, scopes: ['https://www.googleapis.com/auth/cloud-platform'] });
+          const c = await auth.getClient(); const P = sa.project_id;
+          const end = new Date(); const start = new Date(end.getTime() - 21 * 86400000);
+          const q = async (metric, extra = '') => {
+            const u = `https://monitoring.googleapis.com/v3/projects/${P}/timeSeries?filter=${encodeURIComponent(`metric.type="${metric}"${extra}`)}&interval.startTime=${start.toISOString()}&interval.endTime=${end.toISOString()}&aggregation.alignmentPeriod=86400s&aggregation.perSeriesAligner=ALIGN_SUM&aggregation.crossSeriesReducer=REDUCE_SUM`;
+            try { const r = await c.request({ url: u }); const pts = (r.data.timeSeries?.[0]?.points || []).map((p) => [p.interval.endTime.slice(5, 10), Number(p.value.int64Value ?? p.value.doubleValue ?? 0)]).reverse(); console.log('M', metric.split('/').slice(-2).join('/'), JSON.stringify(pts).replace(/[{}]/g, '')); }
+            catch (e) { console.log('ERR', metric, String(e?.response?.status || e.message).slice(0, 120)); }
+          };
+          try { const d = await c.request({ url: `https://monitoring.googleapis.com/v3/projects/${P}/metricDescriptors?filter=${encodeURIComponent('metric.type=starts_with("firebasehosting.googleapis.com")')}` }); console.log('DESC', (d.data.metricDescriptors || []).map((m) => m.type).join(' ')); } catch (e) { console.log('DESCERR', String(e?.response?.status || e.message)); }
+          await q('firestore.googleapis.com/document/read_count');
+          await q('firestore.googleapis.com/document/write_count');
+          await q('firebasehosting.googleapis.com/network/sent_bytes_count');
+          await q('firebasehosting.googleapis.com/network/request_count');
+          JS
+          node a.mjs
