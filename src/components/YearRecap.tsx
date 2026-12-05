@@ -11,6 +11,7 @@ import { buildRecap, liveIdsOf, recapYearNow, yearsWithData, type YearRecap } fr
 import { useVideoMetaMany } from '../hooks/useVideoDuration';
 import { EventArt } from './common/EventArt';
 import { fmtHM } from '../utils/fmtHM';
+import type { RecapVideo } from '../utils/yearRecap';
 import { publicOrigin } from '../utils/channel';
 
 /**
@@ -77,7 +78,7 @@ const Bars = ({ values, labels, hi }: { values: number[]; labels: string[]; hi: 
   );
 };
 
-type Play = (id: string, title: string, el: HTMLElement, sub?: string) => void;
+type Play = (id: string, title: string, el: HTMLElement, sub?: string, list?: { name: string; videos: RecapVideo[] }) => void;
 const SLIDE_NAME: Record<string, string> = { cover: '표지', none: '기록 없음', count: '방송 횟수', games: '가장 많이 한 게임', new: '처음 한 게임·장르', when: '요일·달', records: '기록', videos: '영상·쇼츠', end: '마무리' };
 
 function slides(r: YearRecap, play: Play): { key: string; body: React.ReactNode }[] {
@@ -113,7 +114,7 @@ function slides(r: YearRecap, play: Play): { key: string; body: React.ReactNode 
           <motion.li key={g.name} initial={{ opacity: 0, x: 16 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.1 + i * 0.08 }} className="flex items-center gap-3">
             <span className="w-7 font-hanna font-pro text-[length:calc(24px*var(--fs,1))] text-white/60 tabular-nums">{i + 1}</span>
             {g.video ? (
-              <button type="button" data-thumb onClick={(e) => { e.stopPropagation(); play(g.video!, g.name, e.currentTarget, `${r.year} 결산`); }} aria-label={`${g.name} 영상 보기`}
+              <button type="button" data-thumb onClick={(e) => { e.stopPropagation(); const vs = g.videos || []; play(g.video!, g.videoTitle || g.name, e.currentTarget, vs.length > 1 ? `자동 재생목록 · ${g.name} · ${vs.length}개` : `${r.year} 결산`, vs.length > 1 ? { name: g.name, videos: vs } : undefined); }} aria-label={`${g.name} 영상 보기`}
                 className="relative w-20 aspect-video rounded-lg overflow-hidden bg-white/10 shrink-0 pointer-events-auto cursor-pointer z-[6]">
                 <img src={`https://i.ytimg.com/vi/${g.video}/mqdefault.jpg`} alt="" className="w-full h-full object-cover" />
                 <span className="absolute inset-0 flex items-center justify-center bg-black/20" data-no-share="true"><Play className="w-4 h-4 text-white fill-white" /></span>
@@ -209,7 +210,11 @@ export function YearRecapModal({ initialYear, logs, fetchLogs, onClose }: { init
     window.addEventListener(AI_CARD_CLOSED, on);
     return () => window.removeEventListener(AI_CARD_CLOSED, on);
   }, []);
-  const play: Play = (id, title, el, sub) => { setWatching(true); openAiCard(id, title, el, sub); };
+  // 여러 번 한 게임: 첫 영상을 틀고, 아래에 그 게임 영상을 방송일 순으로 (자동으로 만든 재생목록)
+  const play: Play = (id, title, el, sub, list) => {
+    setWatching(true);
+    openAiCard(id, title, el, sub, list ? { extra: (_close, pick) => <AutoPlaylist name={list.name} videos={list.videos} onPick={(v) => pick(v.id, v.title, `자동 재생목록 · ${list.name}`)} /> } : {});
+  };
   const list = useMemo(() => slides(recap, play), [recap]); // eslint-disable-line react-hooks/exhaustive-deps
   const [menu, setMenu] = useState(false);
   const cardRef = useRef<HTMLDivElement | null>(null);
@@ -285,5 +290,32 @@ export function YearRecapModal({ initialYear, logs, fetchLogs, onClose }: { init
       </motion.div>
     </motion.div>,
     document.body,
+  );
+}
+
+/** 자동으로 만든 재생목록: 결산에서 여러 번 한 게임을 누르면 카드 아래에 그 게임 영상을 방송일 순으로 */
+function AutoPlaylist({ name, videos, onPick }: { name: string; videos: RecapVideo[]; onPick: (v: RecapVideo) => void }) {
+  return (
+    <div className="px-3">
+      <p className="text-[length:calc(13px*var(--fs,1))] font-black text-zinc-900 dark:text-white">자동으로 만든 재생목록</p>
+      <p className="mt-0.5 mb-2.5 text-[length:calc(11.5px*var(--fs,1))] text-zinc-500">{name} · 영상 {videos.length}개 · 방송한 순서</p>
+      <ol className="space-y-1.5">
+        {videos.map((v, i) => (
+          <li key={v.id}>
+            <button type="button" onClick={() => onPick(v)} className="w-full flex items-center gap-3 p-1.5 -mx-1.5 rounded-xl text-left hover:bg-zinc-100 dark:hover:bg-zinc-800 cursor-pointer">
+              <span className="w-5 text-center text-[length:calc(12px*var(--fs,1))] font-bold text-zinc-400 tabular-nums">{i + 1}</span>
+              <span className="relative w-24 aspect-video rounded-lg overflow-hidden bg-zinc-200 dark:bg-zinc-800 shrink-0">
+                <img src={`https://i.ytimg.com/vi/${v.id}/mqdefault.jpg`} alt="" loading="lazy" className="w-full h-full object-cover" />
+                {v.live && <span className="absolute left-1 top-1 px-1 rounded bg-black/60 text-[9px] font-bold text-white">생방송</span>}
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block text-[length:calc(13px*var(--fs,1))] font-bold text-zinc-900 dark:text-white line-clamp-2 break-keep">{v.title}</span>
+                <span className="block text-[length:calc(11px*var(--fs,1))] text-zinc-500 tabular-nums">{v.date}</span>
+              </span>
+            </button>
+          </li>
+        ))}
+      </ol>
+    </div>
   );
 }

@@ -5,7 +5,8 @@ import type { BroadcastLog } from '../types';
  * - 방송 = 휴방이 아닌 기록 (하루 한 기록)
  * - 시간은 기록의 방송 시간, 게임별 시간은 그날 게임 수로 나눔
  */
-export type GameStat = { name: string; count: number; hours: number; link?: string; video?: string };
+export type RecapVideo = { id: string; title: string; date: string; live?: boolean };
+export type GameStat = { name: string; count: number; hours: number; link?: string; video?: string; videoTitle?: string; /** 이 게임 영상 (방송일 순 · 편집본, 없으면 그날 생방송) — 자동 재생목록 */ videos?: RecapVideo[] };
 export type YearRecap = {
   year: number;
   count: number;
@@ -84,21 +85,27 @@ export function buildRecap(logs: Record<string, BroadcastLog> | undefined, year:
     const list = (l.games || []).filter((g) => String(g?.name || '').trim());
     const names = list.length ? list : (l.game ? [{ name: l.game, link: '', category: l.category || '' }] : []);
     const per = names.length ? hoursOf(l) / names.length : 0;
-    const vid = ytId(l.edited?.[0]?.url || '') || ytId(l.vods?.[0]?.url || '');
     const seen = new Set<string>();
+    const edits = (l.edited || []).filter((x: any) => x?.url && !x.isCompilation && !x.compilationId);
+    const liveId = ytId(l.vods?.[0]?.url || '');
+    const dot = l.date.replace(/-/g, '.');
     for (const g of names) {
       const k = norm(g.name);
       if (seen.has(k)) continue;
       seen.add(k);
-      const e = games.get(k) || { name: g.name, count: 0, hours: 0, link: (g as any).link || '', video: '' };
+      const e = games.get(k) || { name: g.name, count: 0, hours: 0, link: (g as any).link || '', video: '', videos: [] };
       e.count++; e.hours += per;
-      if (!e.video && vid) e.video = vid;
+      // 이 게임의 편집본: 게임이 하나뿐인 날은 그날 편집본 전부, 여러 게임인 날은 그 게임이 적힌(또는 제목에 있는) 편집본만
+      const mine2 = edits.filter((x: any) => names.length === 1 || (x.games || []).some((gg: any) => norm(gg?.name || gg) === k) || (x.game && norm(x.game) === k) || norm(x.title || '').includes(k));
+      const add = (id: string, title: string, live?: boolean) => { if (id && !e.videos!.some((v) => v.id === id)) e.videos!.push({ id, title, date: l.date, ...(live ? { live: true } : {}) }); };
+      if (mine2.length) mine2.forEach((x: any) => add(ytId(x.url), String(x.title || `${dot} 편집본`)));
+      else if (liveId) add(liveId, `${dot} 생방송`, true);
       if (!e.link && (g as any).link) e.link = (g as any).link;
       games.set(k, e);
       String((g as any).category || l.category || '').split(/[,/]/).map((c) => c.trim()).filter(Boolean).forEach((c) => { cats.set(c, (cats.get(c) || 0) + 1); catTotal++; });
     }
   }
-  const topGames = [...games.values()].map((g) => ({ ...g, hours: Math.round(g.hours * 10) / 10 }))
+  const topGames = [...games.values()].map((g) => ({ ...g, hours: Math.round(g.hours * 10) / 10, video: g.videos?.[0]?.id || '', videoTitle: g.videos?.[0]?.title || '' }))
     .sort((a, b) => b.count - a.count || b.hours - a.hours).slice(0, 5);
   // 올해 처음 한 게임 (그 전 해까지 기록에 없던)
   const before = new Set<string>();
