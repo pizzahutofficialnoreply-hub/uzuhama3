@@ -134,7 +134,7 @@ async function comments(req: any, res: any) {
   const parent = String(req.query?.replies || '');
   if (vid && !/^[\w-]{11}$/.test(vid)) return res.status(400).json({ error: 'bad id' });
   if (parent && !/^[\w.-]{10,80}$/.test(parent)) return res.status(400).json({ error: 'bad id' });
-  const page = String(req.query?.page || '').replace(/[^\w-]/g, '').slice(0, 200);
+  const page = encodeURIComponent(String(req.query?.page || '').replace(/[^\w\-=+/.~]/g, '').slice(0, 400)); // 최신순 쪽 번호엔 = + / 도 들어감
   const order = req.query?.order === 'time' ? 'time' : 'relevance';
   const k = encodeURIComponent(key);
   const url = vid

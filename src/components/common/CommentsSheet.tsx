@@ -66,7 +66,6 @@ function Body({ text, onSeek }: { text: string; onSeek?: (t: number) => void }) 
   );
 }
 
-const LINE = 'border-zinc-300 dark:border-zinc-700';
 const ytLink = (vid: string, cid: string) => `https://www.youtube.com/watch?v=${vid}&lc=${encodeURIComponent(cid)}`;
 
 /** 댓글 한 줄: 이름·시간 → 본문 → 👍 수, 오른쪽 ⋯(유튜브에서 보기) */
@@ -95,17 +94,20 @@ function Row({ c, vid, small, onSeek }: { c: C; vid: string; small?: boolean; on
 function Tree({ head, stem, top, pad, nodes }: { head: ReactNode; stem: number; top: number; pad: number; nodes: { key: string; el: ReactNode }[] }) {
   if (!nodes.length) return <>{head}</>;
   const x = stem - pad;
+  const w = -x - 3; // 꺾인 줄이 아래 사진 바로 앞까지
+  const line = { borderColor: 'var(--cm-line)', borderLeftWidth: 1.5 } as const;
   return (
     <div>
       <div className="relative">
-        <span className={`absolute border-l-2 ${LINE}`} style={{ left: stem, top, bottom: -12 }} aria-hidden />
+        <span className="absolute" style={{ ...line, left: stem, top, bottom: -12 }} aria-hidden />
         {head}
       </div>
       <div className="pt-3 space-y-4" style={{ paddingLeft: pad }}>
         {nodes.map((n, i) => (
           <div key={n.key} className="relative">
-            <span className={`absolute -top-4 h-[28px] border-l-2 border-b-2 rounded-bl-[14px] ${LINE}`} style={{ left: x, width: -x - 5 }} aria-hidden />
-            {i < nodes.length - 1 && <span className={`absolute top-0 -bottom-4 border-l-2 ${LINE}`} style={{ left: x }} aria-hidden />}
+            {/* 유튜브처럼 가는 줄이 부드럽게 휘어 들어감 */}
+            <span className="absolute" style={{ ...line, borderBottomWidth: 1.5, left: x, top: -16, height: 28, width: w, borderBottomLeftRadius: Math.min(w, 20) }} aria-hidden />
+            {i < nodes.length - 1 && <span className="absolute" style={{ ...line, left: x, top: 0, bottom: -16 }} aria-hidden />}
             {n.el}
           </div>
         ))}
@@ -156,7 +158,7 @@ function Thread({ c, vid, order, onSeek }: { c: C & { first?: C | null }; vid: s
   const load2 = async (page = '') => {
     setBusy(true);
     try {
-      const p = await load(`replies=${encodeURIComponent(c.id)}${page ? `&page=${page}` : ''}`);
+      const p = await load(`replies=${encodeURIComponent(c.id)}${page ? `&page=${encodeURIComponent(page)}` : ''}`);
       setMore((x) => [...(x || []), ...p.items]); setNext(p.next);
     } finally { setBusy(false); }
   };
@@ -197,19 +199,23 @@ export function CommentsSheet({ videoId, open, onClose, onSeek, zIndex = 420 }: 
   const scroller = useRef<HTMLDivElement>(null);
   const busy = useRef(false);
 
+  const gen = useRef(0); // 정렬을 바꾸면 이전 요청 결과는 버림
   const fetchPage = useCallback(async (page: string, ord: string, reset: boolean) => {
-    if (busy.current) return;
+    if (reset) gen.current += 1;
+    else if (busy.current) return;
+    const my = gen.current;
     busy.current = true;
     if (reset) setState('loading');
     try {
-      const p = await load(`comments=${videoId}&order=${ord}${page ? `&page=${page}` : ''}`);
+      const p = await load(`comments=${videoId}&order=${ord}${page ? `&page=${encodeURIComponent(page)}` : ''}`);
+      if (my !== gen.current) return;
       if (p.disabled) { setState('disabled'); return; }
-      if (p.error && !p.items.length) { setState('error'); return; }
-      setItems((x) => (reset ? p.items : [...x, ...p.items]));
+      if (p.error && !p.items.length) { if (reset) setState('error'); else setNext(''); return; }
+      setItems((x) => (reset ? p.items : [...x, ...p.items.filter((c) => !x.some((y) => y.id === c.id))]));
       setNext(p.next);
       if (p.total != null) setTotal(p.total);
       setState('ok');
-    } catch { setState('error'); } finally { busy.current = false; }
+    } catch { if (my === gen.current && reset) setState('error'); } finally { if (my === gen.current) busy.current = false; }
   }, [videoId]);
 
   useEffect(() => {
@@ -224,11 +230,13 @@ export function CommentsSheet({ videoId, open, onClose, onSeek, zIndex = 420 }: 
     if (!el || !next || busy.current) return;
     if (el.scrollTop + el.clientHeight > el.scrollHeight - 400) void fetchPage(next, order, false);
   };
+  // 불러온 뒤에도 이미 바닥 근처면 바로 다음 쪽
+  useEffect(() => { if (state === 'ok') onScroll(); }, [items, next, state]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return createPortal(
     <AnimatePresence>
       {open && (
-        <motion.div key="cm" className="font-pro fixed inset-x-0 bottom-0 flex flex-col bg-white dark:bg-[#0f0f0f] rounded-t-[24px] shadow-[0_-8px_30px_rgba(0,0,0,0.25)]"
+        <motion.div key="cm" className="font-pro fixed inset-x-0 bottom-0 flex flex-col bg-white dark:bg-[#0f0f0f] [--cm-line:#d4d4d8] dark:[--cm-line:#3f3f46] rounded-t-[24px] shadow-[0_-8px_30px_rgba(0,0,0,0.25)]"
           style={{ zIndex, height: '62dvh', paddingBottom: 'env(safe-area-inset-bottom)' }}
           initial={{ y: '100%' }} animate={{ y: 0 }} exit={{ y: '100%' }} transition={{ type: 'spring', damping: 32, stiffness: 320 }}
           drag="y" dragConstraints={{ top: 0, bottom: 0 }} dragElastic={{ top: 0, bottom: 0.6 }} onDragEnd={(_, i) => { if (i.offset.y > 120 || i.velocity.y > 600) onClose(); }}
