@@ -121,10 +121,62 @@ async function gameGenres(req: any, res: any) {
   return res.status(200).json({ genres });
 }
 
+/**
+ * 댓글 (YouTube Data API commentThreads·comments.list: 한 번에 할당량 1 · 공개 댓글만 · 원문 그대로)
+ *  ?comments=<영상ID>&order=relevance|time&page=<다음 쪽 표시>  → 댓글 20개씩 (답글 몇 개 같이)
+ *  ?replies=<댓글ID>&page=…                                    → 그 댓글의 답글 20개씩
+ *  같은 주소는 CDN 이 30분 저장해 같이 씀 (할당량 아끼기) · DB 는 안 씀
+ */
+async function comments(req: any, res: any) {
+  const key = process.env.YOUTUBE_API_KEY || process.env.VITE_YOUTUBE_API_KEY;
+  if (!key) return res.status(500).json({ error: 'no key' });
+  const vid = String(req.query?.comments || '');
+  const parent = String(req.query?.replies || '');
+  if (vid && !/^[\w-]{11}$/.test(vid)) return res.status(400).json({ error: 'bad id' });
+  if (parent && !/^[\w.-]{10,80}$/.test(parent)) return res.status(400).json({ error: 'bad id' });
+  const page = String(req.query?.page || '').replace(/[^\w-]/g, '').slice(0, 200);
+  const order = req.query?.order === 'time' ? 'time' : 'relevance';
+  const k = encodeURIComponent(key);
+  const url = vid
+    ? `https://www.googleapis.com/youtube/v3/commentThreads?part=snippet&videoId=${vid}&order=${order}&maxResults=20&textFormat=plainText${page ? `&pageToken=${page}` : ''}&key=${k}`
+    : `https://www.googleapis.com/youtube/v3/comments?part=snippet&parentId=${encodeURIComponent(parent)}&maxResults=20&textFormat=plainText${page ? `&pageToken=${page}` : ''}&key=${k}`;
+  const c = (s: any, id: string) => ({
+    id, author: String(s?.authorDisplayName || ''), avatar: String(s?.authorProfileImageUrl || ''), channel: String(s?.authorChannelUrl || ''),
+    text: String(s?.textOriginal || s?.textDisplay || ''), likes: Number(s?.likeCount) || 0,
+    at: String(s?.publishedAt || ''), edited: !!(s?.updatedAt && s?.publishedAt && s.updatedAt !== s.publishedAt),
+  });
+  try {
+    const r = await fetch(url, { signal: AbortSignal.timeout(8000) });
+    const j: any = await r.json().catch(() => ({}));
+    if (!r.ok) {
+      const reason = j?.error?.errors?.[0]?.reason || '';
+      res.setHeader('Cache-Control', 'public, s-maxage=600');
+      if (reason === 'commentsDisabled') return res.status(200).json({ disabled: true, items: [] });
+      return res.status(200).json({ error: reason || `HTTP ${r.status}`, items: [] });
+    }
+    // 첫 쪽엔 전체 댓글 수도 (영상 정보 할당량 1)
+    let total: number | undefined;
+    if (vid && !page) {
+      const st: any = await fetch(`https://www.googleapis.com/youtube/v3/videos?part=statistics&id=${vid}&key=${k}`, { signal: AbortSignal.timeout(5000) }).then((x) => x.json()).catch(() => null);
+      const n = Number(st?.items?.[0]?.statistics?.commentCount);
+      if (Number.isFinite(n)) total = n;
+    }
+    const items = vid
+      ? (j.items || []).map((t: any) => ({ ...c(t?.snippet?.topLevelComment?.snippet, t?.snippet?.topLevelComment?.id || t.id), replyCount: Number(t?.snippet?.totalReplyCount) || 0 }))
+      : (j.items || []).map((x: any) => c(x?.snippet, x.id)).reverse();
+    res.setHeader('Cache-Control', 'public, s-maxage=1800, stale-while-revalidate=86400');
+    return res.status(200).json({ items, next: j.nextPageToken || '', ...(total != null ? { total } : {}) });
+  } catch (e: any) {
+    res.setHeader('Cache-Control', 'no-store');
+    return res.status(200).json({ error: String(e?.message || e).slice(0, 80), items: [] });
+  }
+}
+
 export default async function handler(req: any, res: any) {
   setCorsHeaders(req, res);
   if (req.method === 'OPTIONS') return res.status(204).end();
   if (req.method !== 'GET') return res.status(405).json({ error: 'Method not allowed' });
+  if (req.query?.comments || req.query?.replies) return comments(req, res);
   if (req.query?.share) return sharePage(req, res);
   if (req.query?.gimg) return gameImage(req, res);
   if (req.query?.ggenre) return gameGenres(req, res);

@@ -4,7 +4,8 @@ import { GameLinkCard } from './GameLinkCard';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { motion, AnimatePresence, animate, useMotionValue, useTransform } from 'motion/react';
-import { ChevronDown, EyeOff, Eye, X, ChevronLeft } from 'lucide-react';
+import { ChevronDown, EyeOff, Eye, X, ChevronLeft, ChevronRight, MessageSquare } from 'lucide-react';
+import { CommentsSheet, commentsEnabled } from './CommentsSheet';
 import { embedSrc, trackYoutubeFrame } from '../../utils/watchHistory';
 import { useBackToClose } from '../../hooks/useBackToClose';
 import { SummaryBody, CompilationSummary, GameStoryBits, loadDetail, goSearch, useDetailUpdates } from './AiSummaryHost';
@@ -127,6 +128,8 @@ export function AiCardExpandHost({ logs }: { logs?: Record<string, any> } = {}) 
   const [script, setScript] = useState<Script | null>(null);
   const [tab, setTab] = useState<'sum' | 'script'>('sum');
   const [subOn, setSubOn] = useState(false);
+  const [commentsOpen, setCommentsOpen] = useState(false);
+  useEffect(() => { setCommentsOpen(false); }, [t?.id]);
   const [shortsView, setShortsView] = useState<{ items: { url: string; title?: string }[]; i: number } | null>(null);
   const shortsRef = useRef(shortsView); shortsRef.current = shortsView;
   const tRef = useRef(t); tRef.current = t;
@@ -458,6 +461,15 @@ export function AiCardExpandHost({ logs }: { logs?: Record<string, any> } = {}) 
                   <h2 className="text-[length:calc(16px*var(--fs,1))] font-black leading-snug text-zinc-900 dark:text-white break-keep">{data?.title || t.title}</h2>
                   {t.sub && <p className="mt-1 text-[length:calc(12px*var(--fs,1))] text-zinc-500 tabular-nums">{t.sub}</p>}
                 </>) : <VideoCardInfo key={t.id} id={t.id} title={data?.title || t.title} sub={t.sub} logs={logs} hideGames={!t.compilation && !t.embed} />}
+                {/* 유튜브 댓글 (베타): 누르면 아래에서 댓글 창 · 영상은 위에서 계속 · 댓글 속 시간을 누르면 그 시간으로 */}
+                {commentsEnabled() && !t.embed && (
+                  <button type="button" onClick={() => setCommentsOpen(true)} className="mt-3 w-full flex items-center gap-2 px-3.5 py-2.5 rounded-2xl bg-zinc-100 dark:bg-zinc-800/70 text-left cursor-pointer">
+                    <MessageSquare className="w-4 h-4 text-zinc-500" />
+                    <span className="text-[length:calc(13px*var(--fs,1))] font-bold text-zinc-900 dark:text-white">댓글</span>
+                    <span className="text-[length:calc(12px*var(--fs,1))] text-zinc-500">YouTube 댓글 보기</span>
+                    <ChevronRight className="w-4 h-4 text-zinc-400 ml-auto" />
+                  </button>
+                )}
                 {bodyReady && <>
 
                 {/* 이 방송의 게임(편집본은 '이 영상의 게임') — '이 영상의 생방송'보다 위: 게임 화면 썸네일 카드 + 그 아래 AI 게임 요약(결과·이야기)을 옮겨 옴 · 몰아보기 제외 */}
@@ -551,6 +563,7 @@ export function AiCardExpandHost({ logs }: { logs?: Record<string, any> } = {}) 
         </motion.div>
       )}
     </AnimatePresence>
+    {commentsEnabled() && t && <CommentsSheet videoId={t.id} open={commentsOpen} onClose={() => setCommentsOpen(false)} zIndex={360} onSeek={(x) => { setCommentsOpen(false); seek(x); }} />}
     {shortsView && <ShortsPlayer items={shortsView.items} startIndex={shortsView.i} onClose={() => setShortsView(null)} allLogs={logs} autoNext zIndex={340} />}
     {play && cur && (
       <div ref={layerRef} className="fixed left-0 top-0 overflow-hidden bg-black" style={{ zIndex: t ? 321 : 40, willChange: 'transform' }} data-testid="ai-card-player">

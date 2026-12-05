@@ -3,7 +3,8 @@ import { useSpeedHold, ScrubBar } from './SpeedHold';
 import { cn } from '../../utils';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Bookmark, ChevronDown, ChevronUp, EyeOff, Flag, Layers, Link2, Volume2, VolumeX, X } from 'lucide-react';
+import { Bookmark, ChevronDown, ChevronUp, EyeOff, Flag, Layers, Link2, MessageSquare, Volume2, VolumeX, X } from 'lucide-react';
+import { CommentsSheet, commentsEnabled } from './CommentsSheet';
 import { requestReport } from './ItemMenu';
 import { requestSave } from '../../utils/myPlaylists';
 import { shareTextOrClipboard } from '../../utils/shareUtils';
@@ -87,6 +88,7 @@ export function ShortsPlayer({ items, startIndex, onClose, allLogs, autoNext = f
   const [paused, setPaused] = useState(false);
   const [ready, setReady] = useState(false);
   const [sheetOpen, setSheetOpen] = useState(false);
+  const [commentsOpen, setCommentsOpen] = useState(false);
   const [sheetFull, setSheetFull] = useState(false); // 자세히 보기 판: 처음엔 반쯤, 위로 끌면 크게
   const [infoOpen, setInfoOpen] = useState(false); // 제목을 눌렀을 때: 이 쇼츠 정보 판
   const [infoFull, setInfoFull] = useState(false);
@@ -477,6 +479,11 @@ export function ShortsPlayer({ items, startIndex, onClose, allLogs, autoNext = f
                   <YoutubeLogo className="w-4 h-4" /> 편집본
                 </button>
               )}
+              {commentsEnabled() && (
+                <button type="button" onClick={() => setCommentsOpen(true)} className="h-9 px-3 rounded-full bg-white/15 backdrop-blur-md flex items-center gap-1.5 text-xs font-semibold cursor-pointer" aria-label="댓글">
+                  <MessageSquare className="w-4 h-4" /> 댓글
+                </button>
+              )}
               <a href={tm.cur >= 2 ? `https://youtu.be/${idOf(index)}?t=${Math.floor(tm.cur)}` : `https://www.youtube.com/shorts/${idOf(index)}`} onClick={() => { command('pauseVideo'); setPaused(true); }} target="_blank" rel="noreferrer" className="h-9 px-3 rounded-full bg-white/15 backdrop-blur-md flex items-center text-xs font-semibold">
                 유튜브에서 보기
               </a>
@@ -492,6 +499,9 @@ export function ShortsPlayer({ items, startIndex, onClose, allLogs, autoNext = f
             onSeek={(t, final) => { command('seekTo', [t, final]); setTm((p) => ({ ...p, cur: t })); if (final) { command('playVideo'); setPaused(false); } }} />}
         </div>
       </div>
+
+      {/* 댓글 (베타): 아래에서 올라오는 창 · 영상은 위에서 계속 */}
+      {commentsEnabled() && <div className="pointer-events-auto"><CommentsSheet videoId={idOf(index)} open={commentsOpen} onClose={() => setCommentsOpen(false)} zIndex={zBase + 120} onSeek={(t) => { command('seekTo', [t, true]); command('playVideo'); setPaused(false); }} /></div>}
 
       {/* 몰아보기 목록: 아래에서 위로 올라오는 판 */}
       <div className="contents [&>*]:pointer-events-auto">
