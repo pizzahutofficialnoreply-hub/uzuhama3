@@ -5,31 +5,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with: { node-version: 22 }
-      - env:
-          SA: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_UZUHAMA }}
-        run: |
+      - run: |
           B=$(grep -o 'https://[a-z0-9.-]*vercel\.app' firebase.json | head -1)
-          mkdir w && cd w && npm init -y >/dev/null && npm i firebase-admin@14 >/dev/null 2>&1
-          cat > a.mjs <<'JS'
-          import { initializeApp, cert } from 'firebase-admin/app';
-          import { getFirestore } from 'firebase-admin/firestore';
-          const sa = JSON.parse(process.env.SA); sa.private_key = sa.private_key.replace(/\\n/g, '\n');
-          const db = getFirestore(initializeApp({ credential: cert(sa) }));
-          const snap = await db.collection('youtube_cache').get();
-          for (const d of snap.docs) { const s = JSON.stringify(d.data()); const i = s.indexOf('비명 지르는 순간'); if (i >= 0) { const ids = [...s.slice(Math.max(0, i - 600), i + 300).matchAll(/"([A-Za-z0-9_-]{11})"/g)].map((m) => m[1]); console.log('ID', d.id, [...new Set(ids)].join(' ')); } }
-          JS
-          true
-          for v in p59s4mXoBrs; do
-            curl -s "$B/api/videos/meta?comments=$v&order=relevance" > c.json
-            V=$v python3 - <<'PY'
-          import json,os
-          j=json.load(open('c.json'))
-                    print('RES vid',os.environ['V'],j.get('total'))
-          for c in j.get('items',[])[:40]:
-            t=c['text']
-            if any(k in t for k in ['엉덩','허리','순수체급']) or 'Emily' in c['author']:
-              print('RES', c['author'], ' '.join(hex(ord(ch)) if not ('가'<=ch<='힣' or 'ㄱ'<=ch<='ㆎ') else ch for ch in t).replace('{','(').replace('}',')'))
-          PY
-          done
+          curl -s "$B/api/videos/meta?comments=p59s4mXoBrs&order=relevance" > c.json
+          curl -s "$B/api/videos/meta?comments=p59s4mXoBrs&order=relevance&page=$(python3 -c "import json;print(json.load(open('c.json'))['next'])")" > c2.json
+          printf '%s\n' "import json" "for fn in ['c.json','c2.json']:" "  j=json.load(open(fn))" "  print('RES total',j.get('total'))" "  for c in j.get('items',[]):" "    t=c['text']" "    if any(k in t for k in ['엉덩','허리','순수체급','어떻']) or 'Emily' in c['author'] or 'Kung' in c['author']:" "      print('RES', c['author'], ' '.join(hex(ord(ch)) if not ('가'<=ch<='힣' or 'ㄱ'<=ch<='ㆎ') else ch for ch in t).replace('{','(').replace('}',')'))" > p.py
+          python3 p.py
