@@ -137,8 +137,9 @@ async function comments(req: any, res: any) {
   const page = encodeURIComponent(String(req.query?.page || '').replace(/[^\w\-=+/.~]/g, '').slice(0, 400)); // 최신순 쪽 번호엔 = + / 도 들어감
   const order = req.query?.order === 'time' ? 'time' : 'relevance';
   const k = encodeURIComponent(key);
+  // 인기순은 한 번에 100개씩 받아 좋아요 순으로 정렬해 보여줌 (유튜브 인기순은 2쪽부터 순서가 흐트러짐) · 할당량은 쪽당 1로 같음
   const url = vid
-    ? `https://www.googleapis.com/youtube/v3/commentThreads?part=snippet,replies&videoId=${vid}&order=${order}&maxResults=20&textFormat=plainText${page ? `&pageToken=${page}` : ''}&key=${k}`
+    ? `https://www.googleapis.com/youtube/v3/commentThreads?part=snippet,replies&videoId=${vid}&order=${order}&maxResults=${order === 'relevance' ? 100 : 20}&textFormat=plainText${page ? `&pageToken=${page}` : ''}&key=${k}`
     : `https://www.googleapis.com/youtube/v3/comments?part=snippet&parentId=${encodeURIComponent(parent)}&maxResults=20&textFormat=plainText${page ? `&pageToken=${page}` : ''}&key=${k}`;
   const c = (s: any, id: string) => ({
     id, author: String(s?.authorDisplayName || ''), avatar: String(s?.authorProfileImageUrl || ''), channel: String(s?.authorChannelUrl || ''),

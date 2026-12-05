@@ -95,19 +95,21 @@ function Tree({ head, stem, top, pad, nodes }: { head: ReactNode; stem: number; 
   if (!nodes.length) return <>{head}</>;
   const x = stem - pad;
   const w = -x - 3; // 꺾인 줄이 아래 사진 바로 앞까지
+  const r = Math.min(w, 20);
   const line = { borderColor: 'var(--cm-line)', borderLeftWidth: 1.5 } as const;
   return (
     <div>
       <div className="relative">
-        <span className="absolute" style={{ ...line, left: stem, top, bottom: -12 }} aria-hidden />
+        {/* 위 줄은 첫 가지의 곧은 부분까지만 (곡선 옆으로 삐져나오지 않게) */}
+        <span className="absolute" style={{ ...line, left: stem, top, bottom: -(24 - r) }} aria-hidden />
         {head}
       </div>
       <div className="pt-3 space-y-4" style={{ paddingLeft: pad }}>
         {nodes.map((n, i) => (
           <div key={n.key} className="relative">
             {/* 유튜브처럼 가는 줄이 부드럽게 휘어 들어감 */}
-            <span className="absolute" style={{ ...line, borderBottomWidth: 1.5, left: x, top: -16, height: 28, width: w, borderBottomLeftRadius: Math.min(w, 20) }} aria-hidden />
-            {i < nodes.length - 1 && <span className="absolute" style={{ ...line, left: x, top: 0, bottom: -16 }} aria-hidden />}
+            <span className="absolute" style={{ ...line, borderBottomWidth: 1.5, left: x, top: -16, height: 28, width: w, borderBottomLeftRadius: r }} aria-hidden />
+            {i < nodes.length - 1 && <span className="absolute" style={{ ...line, left: x, top: -16, bottom: -(28 - r) }} aria-hidden />}
             {n.el}
           </div>
         ))}
@@ -170,7 +172,7 @@ function Thread({ c, vid, order, onSeek }: { c: C & { first?: C | null }; vid: s
   const left = Math.max(0, count - raw.length);
   const tail = (more && open) ? (next ? 'more' : 'hide') : left > 0 ? 'more' : more ? 'hide' : null;
   const tree = nestReplies(c.author, raw, order, pin?.id);
-  const btn = 'w-full -my-1.5 py-1.5 flex items-center gap-1 text-left text-[length:calc(12.5px*var(--fs,1))] font-bold text-zinc-900 dark:text-white cursor-pointer';
+  const btn = 'w-full py-0.5 flex items-center gap-1 text-left text-[length:calc(12.5px*var(--fs,1))] font-bold text-zinc-900 dark:text-white cursor-pointer';
   const branch = (r: N): { key: string; el: ReactNode } => ({
     key: r.id,
     el: <Tree head={<Row c={r} vid={vid} small onSeek={onSeek} />} stem={11} top={28} pad={36} nodes={(r.kids || []).map(branch)} />,
@@ -211,7 +213,9 @@ export function CommentsSheet({ videoId, open, onClose, onSeek, zIndex = 420 }: 
       if (my !== gen.current) return;
       if (p.disabled) { setState('disabled'); return; }
       if (p.error && !p.items.length) { if (reset) setState('error'); else setNext(''); return; }
-      setItems((x) => (reset ? p.items : [...x, ...p.items.filter((c) => !x.some((y) => y.id === c.id))]));
+      // 인기순: 받은 묶음(100개)을 좋아요 많은 순으로 — 내려도 계속 인기순으로 이어짐
+      const got = ord === 'relevance' ? [...p.items].sort((a, b) => b.likes - a.likes) : p.items;
+      setItems((x) => (reset ? got : [...x, ...got.filter((c) => !x.some((y) => y.id === c.id))]));
       setNext(p.next);
       if (p.total != null) setTotal(p.total);
       setState('ok');
