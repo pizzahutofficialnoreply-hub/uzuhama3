@@ -12,7 +12,8 @@ describe('nestReplies', () => {
       r('d', '@D', '@B 그러게', '2026-01-04'),
     ]);
     expect(t.map((x) => x.id)).toEqual(['a', 'c']);
-    expect(t[0].kids?.map((x) => x.id)).toEqual(['b', 'd']);
+    expect(t[0].kids?.map((x) => x.id)).toEqual(['b']);
+    expect(t[0].kids?.[0].kids?.map((x) => x.id)).toEqual(['d']);
   });
 });
 
@@ -26,5 +27,20 @@ describe('nestReplies 순서', () => {
     const t = nestReplies('@Top', [r('a', '@Top', '저도 그래요', '2026-01-01'), r('b', '@B', '@Top 그렇군요', '2026-01-02')]);
     expect(t.map((n) => n.id)).toEqual(['a']);
     expect(t[0].kids?.map((n) => n.id)).toEqual(['b']);
+  });
+});
+
+describe('nestReplies 실제 모양', () => {
+  it('앞에 보이지 않는 글자(U+200B)가 붙은 멘션도 알아보고, 세 단계까지 가지로', () => {
+    const t = nestReplies('@H', [
+      r('j', '@자몽', '구독료도 있고', '2026-09-28'),
+      r('e', '@elise', '@자몽 구독료가 왜?', '2026-10-04a'.slice(0, 10)),
+      r('h', '@H', '@elise 모르겠어요', '2026-10-05'),
+      r('x', '@X', '\u200b@H 치지직 구독료요', '2026-10-07'),
+      r('y', '@Y', '\u200b@자몽 멤버쉽 없는데', '2026-10-08'),
+    ]);
+    expect(t.map((n) => n.id)).toEqual(['j']);
+    expect(t[0].kids?.map((n) => n.id)).toEqual(['e', 'y']);
+    expect(t[0].kids?.[0].kids?.map((n) => n.id)).toEqual(['h', 'x']);
   });
 });

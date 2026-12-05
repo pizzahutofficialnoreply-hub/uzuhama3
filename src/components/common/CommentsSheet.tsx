@@ -48,12 +48,12 @@ const num = (n: number) => (n >= 10000 ? `${Math.round(n / 1000) / 10}만` : n >
 
 /** 본문: 시간(1:23·12:34·1:02:03)은 누르면 그 시간으로 */
 function Body({ text, onSeek }: { text: string; onSeek?: (t: number) => void }) {
-  const m = text.match(/^\s*@+[^\s@]+/);
-  const at = m ? m[0].trim() : '';
+  const m = text.match(/^[\s\u200b-\u200d\u2060\ufeff]*@+[^\s@\u200b]+/);
+  const at = m ? m[0].replace(/^[\s\u200b-\u200d\u2060\ufeff]+/, '') : '';
   const rest = m ? text.slice(m[0].length) : text;
   const parts = rest.split(/(\b(?:\d{1,2}:)?\d{1,2}:\d{2}\b)/g);
   return (
-    <p className="font-pro mt-0.5 text-[length:calc(13px*var(--fs,1))] leading-[1.5] text-zinc-900 dark:text-zinc-100 whitespace-pre-wrap [overflow-wrap:anywhere]">
+    <p className="font-pro mt-0.5 text-[length:calc(12.5px*var(--fs,1))] leading-[1.5] text-zinc-900 dark:text-zinc-100 whitespace-pre-wrap [overflow-wrap:anywhere]">
       {at && <span className="text-blue-500 dark:text-blue-400">{at}</span>}
       {parts.map((p, i) => {
         if (i % 2 === 1 && onSeek) {
@@ -79,11 +79,11 @@ function Row({ c, vid, small, onSeek }: { c: C; vid: string; small?: boolean; on
       </a>
       <div className="min-w-0 flex-1">
         <div className="flex items-start gap-2">
-          <p className="flex-1 min-w-0 text-[length:calc(11.5px*var(--fs,1))] leading-[1.6] text-zinc-500 dark:text-zinc-400 truncate">{c.author} · {ago(c.at)}{c.edited ? '(수정됨)' : ''}</p>
+          <p className="flex-1 min-w-0 text-[length:calc(11px*var(--fs,1))] leading-[1.6] text-zinc-500 dark:text-zinc-400 truncate">{c.author} · {ago(c.at)}{c.edited ? '(수정됨)' : ''}</p>
           <a href={ytLink(vid, c.id)} target="_blank" rel="noopener noreferrer" aria-label="YouTube에서 이 댓글 보기" className="-mt-1 -mr-1 p-1 text-zinc-500 dark:text-zinc-400"><MoreHorizontal className="w-4 h-4" /></a>
         </div>
         <Body text={c.text} onSeek={onSeek} />
-        <div className="mt-1.5 flex items-center text-[length:calc(11.5px*var(--fs,1))] text-zinc-600 dark:text-zinc-300">
+        <div className="mt-1.5 flex items-center text-[length:calc(11px*var(--fs,1))] text-zinc-600 dark:text-zinc-300">
           <span className="inline-flex items-center gap-1.5"><ThumbsUp className="w-[15px] h-[15px]" />{c.likes > 0 ? num(c.likes) : ''}</span>
         </div>
       </div>
@@ -114,23 +114,32 @@ function Tree({ head, stem, top, pad, nodes }: { head: ReactNode; stem: number; 
   );
 }
 
-type N = C & { kids?: N[] };
+type N = C & { kids?: N[]; up?: N; depth: number };
 const handle = (s: string) => s.trim().replace(/^@+/, '').toLowerCase();
+const MENTION = /^[\s\u200b-\u200d\u2060\ufeff]*@+([^\s@\u200b]+)/;
+const MAX_DEPTH = 3; // 답글 → 재답글 → 재재답글까지 가지로
 /**
  * 답글 정리
- *  - '@누구'로 시작하는 답글(멘션)은 그 사람이 단 답글 밑으로 한 단계 들여 씀 (원댓 작성자가 답글을 달았으면 그 밑으로도)
+ *  - '@누구'로 시작하는 답글(멘션)은 그 사람이 단 가장 최근 답글 밑으로 (세 단계까지, 더 깊으면 같은 단계에 나란히)
  *  - 1단 답글 순서: 미리 보인 답글(pin)이 맨 위 → 인기순(좋아요 많은 순) 또는 최신순, 안쪽 답글은 오래된 순
  */
 export function nestReplies(_parentAuthor: string, list: C[], order: 'relevance' | 'time' = 'relevance', pin = ''): N[] {
   const byTime = [...list].sort((a, b) => (Date.parse(a.at) || 0) - (Date.parse(b.at) || 0));
   const roots: N[] = [];
-  const home = new Map<string, N>(); // 답글 단 사람 → 그 사람이 들어가 있는 1단 답글
+  const last = new Map<string, N>(); // 사람 → 그 사람이 단 가장 최근 답글
   for (const r of byTime) {
-    const n: N = { ...r };
-    const m = r.text.match(/^\s*@+([^\s@]+)/);
-    const to = m ? home.get(m[1].toLowerCase()) : undefined;
-    if (to && r.id !== pin) { (to.kids ||= []).push(n); if (!home.has(handle(r.author))) home.set(handle(r.author), to); }
-    else { roots.push(n); home.set(handle(r.author), n); }
+    const m = r.text.match(MENTION);
+    const to = m && r.id !== pin ? last.get(m[1].toLowerCase()) : undefined;
+    let n: N;
+    if (to) {
+      const parent = to.depth < MAX_DEPTH ? to : to.up!;
+      n = { ...r, depth: parent.depth + 1, up: parent };
+      (parent.kids ||= []).push(n);
+    } else {
+      n = { ...r, depth: 1 };
+      roots.push(n);
+    }
+    last.set(handle(r.author), n);
   }
   const t = (x: C) => Date.parse(x.at) || 0;
   roots.sort((a, b) => (b.id === pin ? 1 : 0) - (a.id === pin ? 1 : 0)
@@ -159,12 +168,12 @@ function Thread({ c, vid, order, onSeek }: { c: C & { first?: C | null }; vid: s
   const left = Math.max(0, count - raw.length);
   const tail = (more && open) ? (next ? 'more' : 'hide') : left > 0 ? 'more' : more ? 'hide' : null;
   const tree = nestReplies(c.author, raw, order, pin?.id);
-  const btn = 'w-full -my-1.5 py-1.5 flex items-center gap-1 text-left text-[length:calc(13px*var(--fs,1))] font-bold text-zinc-900 dark:text-white cursor-pointer';
-  const nodes = tree.map((r) => ({
+  const btn = 'w-full -my-1.5 py-1.5 flex items-center gap-1 text-left text-[length:calc(12.5px*var(--fs,1))] font-bold text-zinc-900 dark:text-white cursor-pointer';
+  const branch = (r: N): { key: string; el: ReactNode } => ({
     key: r.id,
-    el: <Tree head={<Row c={r} vid={vid} small onSeek={onSeek} />} stem={11} top={28} pad={36}
-      nodes={(r.kids || []).map((k) => ({ key: k.id, el: <Row c={k} vid={vid} small onSeek={onSeek} /> }))} />,
-  }));
+    el: <Tree head={<Row c={r} vid={vid} small onSeek={onSeek} />} stem={11} top={28} pad={36} nodes={(r.kids || []).map(branch)} />,
+  });
+  const nodes = tree.map(branch);
   if (tail) nodes.push({
     key: '_tail',
     el: tail === 'more' ? (
