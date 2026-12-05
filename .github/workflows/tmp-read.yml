@@ -1,0 +1,11 @@
+name: tmp-read
+on: workflow_dispatch
+jobs:
+  r:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          B=$(grep -o 'https://[a-z0-9.-]*vercel\.app' firebase.json | head -1)
+          curl -s "$B/api/videos/meta?comments=ChgNRVrnZrU&order=relevance" | python3 -c "import json,sys;j=json.load(sys.stdin);print('RES total',j.get('total'),'n',len(j.get('items',[])),'next',bool(j.get('next')),'err',j.get('error'),'first',[(c['author'][:12],c['likes'],c['replyCount']) for c in j.get('items',[])[:3]])"
+          curl -s "$B/api/videos/meta?comments=ChgNRVrnZrU&order=time" | python3 -c "import json,sys;j=json.load(sys.stdin);print('RES time n',len(j.get('items',[])),[c['at'][:10] for c in j.get('items',[])[:3]])"
