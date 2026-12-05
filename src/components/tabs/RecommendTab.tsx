@@ -1,3 +1,4 @@
+import { shortEditMap } from '../../utils/shortEdits';
 import { videoGames } from '../../utils/videoGames';
 import { josa } from '../../utils/josa';
 import { chooseSheet } from '../../utils/ui';
@@ -1370,14 +1371,14 @@ export function RecommendTab({
   const channelShorts = useChannelShorts();
   const shortsRelatedMap = useShortsRelated();
   const allShortsLite = useMemo(() => {
-    const byId = new Map<string, { id?: string; url: string; title: string; caption?: string; liveUrl?: string; editUrl?: string; relatedTitle?: string; interest?: InterestItem }>();
+    const byId = new Map<string, { id?: string; url: string; title: string; caption?: string; liveUrl?: string; editUrl?: string; relatedTitle?: string; interest?: InterestItem; _log?: any; gameNames?: string[] }>();
     const logs = Array.isArray(data?.logs) ? data!.logs : Object.values(data?.logs || {});
     (logs as any[]).forEach((log) => (Array.isArray(log?.shorts) ? log.shorts : []).forEach((s: any) => {
       const url = typeof s === 'string' ? s : s?.url;
       const id = extractYoutubeId(url || '');
       if (id && byId.has(id)) { const h: any = byId.get(id); h._n = (h._n || 1) + 1; h.caption = `몰아보기 · ${h._n}개 방송`; return; }
       if (!id) return;
-      byId.set(id, { id, interest: { id, kind: 'short', title: cleanShortsTitle(s.title || ''), tokens: tokensOf(Array.isArray(log?.games) && log.games.length ? log.games : log?.game ? [{ name: log.game, category: log.category }] : [], [log?.category]) },
+      byId.set(id, { id, _log: log, interest: { id, kind: 'short', title: cleanShortsTitle(s.title || ''), tokens: tokensOf(Array.isArray(log?.games) && log.games.length ? log.games : log?.game ? [{ name: log.game, category: log.category }] : [], [log?.category]) },
         url, title: (typeof s === 'string' ? '' : s?.title) || '', caption: log?.date ? `${log.date} 방송` : undefined,
         liveUrl: (Array.isArray(log?.vods) ? log.vods : []).find((v: any) => v?.url)?.url });
     }));
@@ -1406,13 +1407,24 @@ export function RecommendTab({
         if (hit && (!s.caption || s.caption.endsWith('업로드')) && hit.log?.date) s.caption = `${hit.log.date} 방송`;
         s.relatedTitle = videoTitleOf.get(rel);
       }
+      // 통합 검색의 게임 이름 찾기용: 이 쇼츠의 게임 (짝 편집본의 게임 → 그날 게임이 하나뿐이면 그 게임 · 애매하면 없음)
+      {
+        const relV = rel ? videoById.get(rel) : null;
+        const relLive = rel ? logByVid.get(rel)?.live : false;
+        const lg = s._log;
+        const logGameNames: string[] = (Array.isArray(lg?.games) && lg.games.length ? lg.games.map((g: any) => g?.name || g) : lg?.game ? [lg.game] : []).filter(Boolean);
+        const pairUrl = lg ? shortEditMap(lg).get(id) : undefined;
+        const pairV = pairUrl ? videoById.get(extractYoutubeId(pairUrl) || '') : null;
+        const src = relV && !relLive ? relV : pairV;
+        s.gameNames = src ? (src.games || []).map((g: any) => g?.name).filter(Boolean) : relLive ? [] : logGameNames.length === 1 ? logGameNames : [];
+      }
       // 맞춤 추천용: 기록에 없는 쇼츠는 연결된 본영상의 게임·장르로
       if (!s.interest || !s.interest.tokens.length) {
         const v = rel ? videoById.get(rel) : null;
         s.interest = { id, kind: 'short', title: cleanShortsTitle(s.title || ''), tokens: v ? videoInterestItem(v).tokens : [] };
       }
     });
-    return [...byId.values()].filter((s) => s.title).map((s) => ({ ...s, title: cleanShortsTitle(s.title) }));
+    return [...byId.values()].filter((s) => s.title).map(({ _log, ...s }) => { void _log; return { ...s, title: cleanShortsTitle(s.title) }; });
   }, [data?.logs, channelShorts, shortsRelatedMap, allVideos]);
 
   // 일반 영상 ID → 그 영상이 걸린 쇼츠들 (쇼츠 아래 '관련 동영상' 기준, 영상 카드에 함께 보여 줌)
@@ -1596,12 +1608,12 @@ export function RecommendTab({
     const scoreOf = (s: { title: string; relatedTitle?: string }) => (pb ? scoreDoc(pb.plan, pb.weights, makeDoc({ title: s.title, extra: s.relatedTitle ? [s.relatedTitle] : [] })) : null);
     return allShortsLite
       .map((s) => ({ s, sc: scoreOf(s) }))
-      .filter(({ s, sc }) => (lit.length >= 2 && (titleMatches(lit, s.title) || (s.relatedTitle && titleMatches(lit, s.relatedTitle)))) || (sc && pb && isHit(pb.plan, sc)))
+      .filter(({ s, sc }) => (lit.length >= 2 && (titleMatches(lit, s.title) || (s.relatedTitle && titleMatches(lit, s.relatedTitle)) || (s.gameNames || []).some((g: string) => fuzzyKoreanMatch(lit, g, chos)))) || (sc && pb && isHit(pb.plan, sc)))
       .sort((a, b) => (pb ? Number(b.sc?.phrase) - Number(a.sc?.phrase) || (b.sc?.rel || 0) - (a.sc?.rel || 0) : 0))
       .map(({ s }) => s)
       .filter((s) => !excludedIds.has(extractYoutubeId(s.url) || ''))
       .slice(0, 20);
-  }, [effectiveSearchTerm, literalTerm, planBundle, allShortsLite, subTab, excludedIds]);
+  }, [effectiveSearchTerm, literalTerm, planBundle, allShortsLite, subTab, excludedIds, chos]);
 
   // 카테고리 사전: 게임 장르(games[].category)를 기준으로 만들고, 게임명이 섞여 들어간 값은 제외
   const categoryIndex = useMemo(() => {
@@ -1750,7 +1762,9 @@ export function RecommendTab({
   const recommendedBase = useMemo(() => {
     // 말하듯 검색에서 '긴 영상'·'몰아보기'·'이동하면서' → 홈에서는 몰아보기와 생방송 다시보기를 함께
     const longMode = subTab === 'home' && Boolean(intent.long);
-    const pool = subTab === 'live' ? liveVideos : longMode ? [...allVideos.filter((v) => v.isCompilation), ...liveVideos] : allVideos;
+    // 홈(통합 검색): 검색어가 있으면 생방송 다시보기도 같이 (동영상·라이브 탭은 그 종류만)
+    const homeSearch = subTab === 'home' && literalTerm.trim().length > 0;
+    const pool = subTab === 'live' ? liveVideos : longMode ? [...allVideos.filter((v) => v.isCompilation), ...liveVideos] : homeSearch ? [...allVideos, ...liveVideos] : allVideos;
     if (pool.length === 0) return [];
     // 오타를 자동으로 고친 경우 고친 검색어로 찾음 (추천 탭은 검색과 상관없이 추천만)
     const searchTerm = subTab === 'recommend' ? '' : literalTerm;
@@ -1875,9 +1889,13 @@ export function RecommendTab({
         const qLower = term.toLowerCase();
         if (v.category && (fkm(term, v.category) || v.category.toLowerCase().includes(qLower))) return true;
         if (v.games?.some((g: any) => fkm(term, g.name) || (g.category && (fkm(term, g.category) || g.category.toLowerCase().includes(qLower))))) return true;
-        if (v.parentLog?.games?.some((g: any) => fkm(term, g.name) || (g.category && (fkm(term, g.category) || g.category.toLowerCase().includes(qLower))))) return true;
-        if (v.parentLog?.game && fkm(term, v.parentLog.game)) return true;
-        if (v.parentLog?.category && (fkm(term, v.parentLog.category) || v.parentLog.category.toLowerCase().includes(qLower))) return true;
+        // 그날 방송의 다른 게임으로는 편집본을 찾지 않음 (편집본은 그 영상에 나온 게임으로만 · 생방송은 그날 게임 전부)
+        const ownGames = !v.isLive && !v.isCompilation && Array.isArray(v.games) && v.games.length > 0;
+        if (!ownGames) {
+          if (v.parentLog?.games?.some((g: any) => fkm(term, g.name) || (g.category && (fkm(term, g.category) || g.category.toLowerCase().includes(qLower))))) return true;
+          if (v.parentLog?.game && fkm(term, v.parentLog.game)) return true;
+          if (v.parentLog?.category && (fkm(term, v.parentLog.category) || v.parentLog.category.toLowerCase().includes(qLower))) return true;
+        }
         // 5. 검색 도우미: 중요한 단어가 맞거나, 줄임말·비슷한 말(겨울 → 눈사람·크리스마스)·썸네일 분위기로 맞으면
         const ps = planScore(v);
         if (ps && plan && isHit(plan.plan, ps)) return true;

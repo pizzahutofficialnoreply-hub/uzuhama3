@@ -461,18 +461,9 @@ export function AiCardExpandHost({ logs }: { logs?: Record<string, any> } = {}) 
                 </>) : <VideoCardInfo key={t.id} id={t.id} title={data?.title || t.title} sub={t.sub} logs={logs} hideGames={!t.compilation && !t.embed} />}
                 {bodyReady && <>
 
-                {/* 연결된 생방송·쇼츠를 AI 요약보다 먼저 (유튜브로 보기는 위 제목 칸에 그대로) */}
-                {!t.compilation && !t.embed && (
-                  <div className="-mt-2">
-                    <SimilarVideos part="linked" id={t.id} title={data?.title || t.title} logs={logs} onPick={(id, title) => switchTo(id, title)} onShorts={(items, i, games) => {
-                      try { frame.current?.contentWindow?.postMessage(JSON.stringify({ event: 'command', func: 'pauseVideo', args: [] }), '*'); } catch { /* */ }
-                      setShortsView({ items: [...items, ...recommendShorts(logs, games, items.map((x) => x.url))], i });
-                    }} />
-                  </div>
-                )}
-                {/* 이 방송의 게임(편집본은 '이 영상의 게임'): 게임 화면 썸네일 카드 + 그 아래 AI 게임 요약(결과·이야기)을 옮겨 옴 · 몰아보기 제외 */}
+                {/* 이 방송의 게임(편집본은 '이 영상의 게임') — '이 영상의 생방송'보다 위: 게임 화면 썸네일 카드 + 그 아래 AI 게임 요약(결과·이야기)을 옮겨 옴 · 몰아보기 제외 */}
                 {!t.compilation && !t.embed && cardGames.length > 0 && (
-                  <div className="mt-4">
+                  <div className="mb-4">
                     <p className="mb-2 text-[length:calc(13px*var(--fs,1))] font-black text-zinc-900 dark:text-white">{findVideo(t.id, logs)?.kind === 'video' ? '이 영상의 게임' : '이 방송의 게임'}</p>
                     <div className="space-y-3">{cardGames.map((g: any, i: number) => (
                       <div key={`${g.name}-${i}`}>
@@ -480,6 +471,15 @@ export function AiCardExpandHost({ logs }: { logs?: Record<string, any> } = {}) 
                         {data?.found && !data.compilation && <GameStoryBits d={data} name={g.name} link={g.link} spoil={spoil} onSearch={(q) => { close(); goSearch(q); }} />}
                       </div>
                     ))}</div>
+                  </div>
+                )}
+                {/* 연결된 생방송·쇼츠를 AI 요약보다 먼저 (유튜브로 보기는 위 제목 칸에 그대로) */}
+                {!t.compilation && !t.embed && (
+                  <div className={cardGames.length > 0 ? '' : '-mt-2'}>
+                    <SimilarVideos part="linked" id={t.id} title={data?.title || t.title} logs={logs} onPick={(id, title) => switchTo(id, title)} onShorts={(items, i, games) => {
+                      try { frame.current?.contentWindow?.postMessage(JSON.stringify({ event: 'command', func: 'pauseVideo', args: [] }), '*'); } catch { /* */ }
+                      setShortsView({ items: [...items, ...recommendShorts(logs, games, items.map((x) => x.url))], i });
+                    }} />
                   </div>
                 )}
                 {/* 몰아보기·재생목록: 들어 있는 영상(연결된 것)을 먼저, 그다음 AI 요약 */}

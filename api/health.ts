@@ -563,6 +563,34 @@ export default async function handler(req: any, res: any) {
     g.__snap = { at: Date.now(), latest, body };
     return res.status(200).json(body);
   }
+  // ── 방문자 수: 기기마다 하루 한 번 (이름·기기 정보 없이 숫자만) · 처음 온 기기 / 다시 온 기기
+  if (req.query?.visit) {
+    const { db, hasAdminCredentials, verifyAdmin } = await import('./_firebase.js');
+    if (!hasAdminCredentials) return res.status(500).json({ error: 'no admin credentials' });
+    const kday = (d = 0) => new Date(Date.now() + 9 * 3600000 - d * 86400000).toISOString().slice(0, 10);
+    if (req.method === 'POST') {
+      const ua = String(req.headers?.['user-agent'] || '');
+      if (/bot|crawl|spider|slurp|headless|lighthouse|google-|preview/i.test(ua)) return res.status(204).end();
+      let body: any = req.body;
+      if (typeof body === 'string') { try { body = JSON.parse(body); } catch { body = {}; } }
+      const isNew = body?.n === 1;
+      const ch = body?.ch === 'beta' ? 'beta' : 'main';
+      const { FieldValue } = await import('firebase-admin/firestore');
+      const hr = `h${new Date(Date.now() + 9 * 3600000).toISOString().slice(11, 13)}`;
+      try {
+        await db.collection('admin_data').doc(`visits_${kday()}`).set({
+          total: FieldValue.increment(1), [isNew ? 'new' : 'back']: FieldValue.increment(1), [ch]: FieldValue.increment(1),
+          ...(body?.pwa === 1 ? { app: FieldValue.increment(1) } : {}), hours: { [hr]: FieldValue.increment(1) },
+        }, { merge: true });
+      } catch { /* */ }
+      return res.status(204).end();
+    }
+    try { if (!(await verifyAdmin(req))) return res.status(403).json({ error: '관리자만' }); } catch { return res.status(403).json({ error: '관리자만' }); }
+    const n = Math.min(60, Math.max(1, Number(req.query.days) || 30));
+    const snaps = await db.getAll(...Array.from({ length: n }, (_, i) => db.collection('admin_data').doc(`visits_${kday(i)}`)));
+    res.setHeader('Cache-Control', 'no-store');
+    return res.status(200).json({ days: snaps.map((x: any, i: number) => ({ day: kday(i), ...(x.data() || {}) })) });
+  }
   if (req.query?.readstat) {
     const { db, hasAdminCredentials, verifyAdmin } = await import('./_firebase.js');
     if (!hasAdminCredentials) return res.status(500).json({ error: 'no admin credentials' });
