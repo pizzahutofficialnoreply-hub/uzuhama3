@@ -15,7 +15,6 @@ import { ScriptView, loadScript, lineAt, type Script } from './ScriptView';
 import { GlassPlayButton } from './MediaIcons';
 import { Skeleton } from './Skeleton';
 import { VideoCardInfo, findVideo } from './VideoCardInfo';
-import { CardFind } from './CardFind';
 import { fullHeight, bottomBase } from '../../utils/viewport';
 
 /**
@@ -486,8 +485,7 @@ export function AiCardExpandHost({ logs }: { logs?: Record<string, any> } = {}) 
                 {t.compilation && isLaugh ? (
                   <div className="-mx-1.5"><CompLives id={t.id} logs={logs} ranges={data?.ranges} onPick={(id, title) => switchTo(id, title)} onSeek={(s) => seek(s)} /></div>
                 ) : t.extra && <div className="mt-4 -mx-3">{t.extra(close, pickFromList)}</div>}
-                {/* AI 요약·스크립트에서 찾기: AI 요약 바로 위 (있을 때만) */}
-                {!t.embed && (ready || hasScript || compHas) && <div className="mt-4"><CardFind key={`f-${t.id}`} id={t.id} onSeek={(x) => seek(x)} onOpen={(id, title, x) => switchTo(id, title, x)} /></div>}
+                {/* (카드 안 'AI 요약·스크립트에서 찾기'는 다른 영상까지 찾아서 없앰 → 위 검색창의 AI 검색에서 찾음) */}
                 {(showSummary || hasScript) && <div data-tour="card-summary" data-open={open ? '1' : '0'} className="mt-4 rounded-2xl border border-purple-100 dark:border-purple-900/50 bg-purple-50/40 dark:bg-purple-950/20">
                   <div className="flex items-center gap-2 px-4 py-3">
                     {showSummary && hasScript ? (

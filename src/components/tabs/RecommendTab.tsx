@@ -1548,12 +1548,26 @@ export function RecommendTab({
   // 예전 방식(제목·초성·날짜 등)으로 찾을 말: 말하듯 썼으면 부탁하는 말을 뺀 것
   const literalTerm = planBundle?.plan.natural ? planBundle.plan.core : effectiveSearchTerm;
   const intent: Intent = useMemo(() => (planBundle?.plan.natural ? planBundle.plan.intent : {}), [planBundle]);
+  // 검색어 끝(또는 앞)에 종류를 붙이면: '가나다 생방' → '가나다'로 찾고, 홈(통합 검색)에선 그 종류를 맨 앞에
+  const kindQ = useMemo(() => {
+    const t = literalTerm.trim();
+    const KIND = '(생방송|생방|라이브|다시보기|풀영상|쇼츠|숏츠|shorts|편집본|편집 영상)';
+    const m = t.match(new RegExp(`^(.+?)\\s+${KIND}$`, 'i')) || t.match(new RegExp(`^${KIND}\\s+(.+)$`, 'i'));
+    if (!m) return { core: literalTerm, kind: null as null | 'live' | 'shorts' | 'edit' };
+    const [a, b] = /^(생방송|생방|라이브|다시보기|풀영상|쇼츠|숏츠|shorts|편집본|편집 영상)$/i.test(m[1]) ? [m[2], m[1]] : [m[1], m[2]];
+    const w = b.toLowerCase();
+    return { core: a, kind: (/쇼츠|숏츠|shorts/.test(w) ? 'shorts' : /편집/.test(w) ? 'edit' : 'live') as 'live' | 'shorts' | 'edit' };
+  }, [literalTerm]);
+  const homeKind = subTab === 'home' ? (kindQ.kind || (intent.tab === 'live' ? 'live' : intent.tab === 'shorts' ? 'shorts' : null)) : null;
+  const shortsFirst = homeKind === 'shorts';
   // '수면방송 추천' → 라이브 탭, '짧은 거' → 쇼츠 탭으로 (검색어가 바뀔 때 한 번만)
   const intentTabFor = useRef('');
   useEffect(() => {
     const raw = planBundle?.plan.raw || '';
     if (!intent.tab || intentTabFor.current === raw) return;
     intentTabFor.current = raw;
+    // 홈(통합 검색)에서 '가나다 생방'·'가나다 쇼츠' → 탭은 그대로, 그 종류를 맨 앞에 (아래 homeFirst)
+    if (subTab === 'home' && (intent.tab === 'live' || intent.tab === 'shorts')) return;
     if (subTab !== intent.tab && subTab !== 'playlists') changeSubTab(intent.tab);
   }, [intent, planBundle]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -1605,7 +1619,7 @@ export function RecommendTab({
         || matchMediaUrl(s.liveUrl, raw)).slice(0, 20);
     }
     // 제목, 또는 쇼츠가 연결된 본영상 제목으로 (검색 도우미: 중요한 단어·줄임말·말하듯 검색)
-    const lit = literalTerm.trim().replace(/^#+/, '');
+    const lit = kindQ.core.trim().replace(/^#+/, '');
     const pb = planBundle;
     const scoreOf = (s: { title: string; relatedTitle?: string }) => (pb ? scoreDoc(pb.plan, pb.weights, makeDoc({ title: s.title, extra: s.relatedTitle ? [s.relatedTitle] : [] })) : null);
     return allShortsLite
@@ -1615,7 +1629,7 @@ export function RecommendTab({
       .map(({ s }) => s)
       .filter((s) => !excludedIds.has(extractYoutubeId(s.url) || ''))
       .slice(0, 20);
-  }, [effectiveSearchTerm, literalTerm, planBundle, allShortsLite, subTab, excludedIds, chos]);
+  }, [effectiveSearchTerm, literalTerm, planBundle, allShortsLite, subTab, excludedIds, chos, kindQ]);
 
   // 카테고리 사전: 게임 장르(games[].category)를 기준으로 만들고, 게임명이 섞여 들어간 값은 제외
   const categoryIndex = useMemo(() => {
@@ -1769,7 +1783,7 @@ export function RecommendTab({
     const pool = subTab === 'live' ? liveVideos : longMode ? [...allVideos.filter((v) => v.isCompilation), ...liveVideos] : homeSearch ? [...allVideos, ...liveVideos] : allVideos;
     if (pool.length === 0) return [];
     // 오타를 자동으로 고친 경우 고친 검색어로 찾음 (추천 탭은 검색과 상관없이 추천만)
-    const searchTerm = subTab === 'recommend' ? '' : literalTerm;
+    const searchTerm = subTab === 'recommend' ? '' : kindQ.core;
     const fkm = (q: string, t: string) => fuzzyKoreanMatch(q, t, chos);
     const plan = subTab === 'recommend' ? null : planBundle;
     const planScore = (v: any) => (plan ? scoreDoc(plan.plan, plan.weights, docOf(v)) : null);
@@ -2226,8 +2240,11 @@ export function RecommendTab({
       }
     }
 
+    // 홈 통합 검색에서 '…생방'처럼 종류를 말하면 그 종류를 맨 앞으로 (나머지는 그대로 뒤에)
+    if (homeKind === 'live' && rawSearch) return [...scoredVids.filter((v: any) => v.isLive), ...scoredVids.filter((v: any) => !v.isLive)];
+    if (homeKind === 'edit' && rawSearch) return [...scoredVids.filter((v: any) => !v.isLive), ...scoredVids.filter((v: any) => v.isLive)];
     return scoredVids;
-  }, [allVideos, categoryIndex, categories, selectedCategories, literalTerm, shuffleSeed, effectiveSortOrder, pinLocal, subTab, searchIndex, gameKeywordMap, shortsByVideo, liveVideos, planBundle, docOf, chos, useRelated, sOpts, intent, excludedIds, ytViews, pubOf]); // Removed ratings and history to prevent jumping on watch
+  }, [allVideos, categoryIndex, categories, selectedCategories, literalTerm, shuffleSeed, effectiveSortOrder, pinLocal, subTab, searchIndex, gameKeywordMap, shortsByVideo, liveVideos, planBundle, docOf, chos, useRelated, sOpts, intent, excludedIds, ytViews, pubOf, kindQ, homeKind]); // Removed ratings and history to prevent jumping on watch
 
   // 보던 영상 (3~95% 본 영상, 최근 5개)
   const watchHistory = useWatchHistory();
@@ -2832,6 +2849,15 @@ export function RecommendTab({
         </section>
       )}
       <div id="recommend-cards-container" className="min-h-[400px]">
+        {/* 홈 통합 검색에서 '…쇼츠'라고 하면 쇼츠 줄을 맨 앞에 */}
+        {shortsFirst && matchingShorts.length > 0 && currentPage === 1 && (
+          <div className="mb-5" data-no-swipe>
+            <div className="flex items-center gap-1.5 px-1 mb-2 text-sm font-bold text-zinc-900 dark:text-white">
+              <ShortsIcon className="w-4 h-4 text-red-500" /> Shorts <span className="text-xs font-semibold text-zinc-400">{matchingShorts.length}개</span>
+            </div>
+            <ShortsShelf items={matchingShorts} />
+          </div>
+        )}
         {/* 보기 방식: 카드 / 목록(유튜브 동영상 탭처럼) + 모바일 카드 1개·2개씩 */}
         {recommended.length > 0 && (
           <div className="flex items-center justify-between gap-2 px-1 mb-3">
@@ -3001,7 +3027,7 @@ export function RecommendTab({
         )}
 
         {/* 홈 검색: 제목이 맞는 쇼츠 줄 (영상 카드 다음에, 영상이 없으면 맨 위) */}
-        {matchingShorts.length > 0 && currentPage === 1 && (
+        {!shortsFirst && matchingShorts.length > 0 && currentPage === 1 && (
           <div className={cn(recommended.length ? 'mt-6' : 'mb-5')} data-no-swipe>
             <div className="flex items-center gap-1.5 px-1 mb-2 text-sm font-bold text-zinc-900 dark:text-white">
               <ShortsIcon className="w-4 h-4 text-red-500" /> Shorts <span className="text-xs font-semibold text-zinc-400">{matchingShorts.length}개</span>

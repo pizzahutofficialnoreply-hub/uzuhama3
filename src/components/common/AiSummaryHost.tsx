@@ -510,28 +510,7 @@ export function AiSummaryHost() {
             </div>
 
             <div className="px-5 py-4 space-y-5">
-              {/* 모든 AI 요약에서 찾기 */}
-              <form onSubmit={(e) => { e.preventDefault(); runFind(); }} className="flex items-center gap-2 h-10 px-3 rounded-full bg-zinc-100 dark:bg-zinc-800">
-                <Search className="w-4 h-4 text-zinc-400 shrink-0" />
-                <input value={q} onChange={(e) => setQ(e.target.value)} enterKeyHint="search" placeholder="AI 요약에서 찾기 (예: 소녀가 실종되는 스토리)" className="flex-1 min-w-0 bg-transparent text-[length:calc(14px*var(--fs,1))] outline-none text-zinc-900 dark:text-white placeholder:text-zinc-400" />
-                {searching ? <Loader2 className="w-4 h-4 animate-spin text-purple-500" /> : q && <button type="button" onClick={() => { setQ(''); setFound(null); }} className="text-zinc-400 cursor-pointer" aria-label="지우기"><X className="w-4 h-4" /></button>}
-              </form>
-              {found && (
-                <div className="space-y-1.5 -mt-2">
-                  {found.r.length === 0 && <p className="text-[length:calc(12px*var(--fs,1))] text-zinc-500 px-1">'{found.q}'에 맞는 요약을 아직 못 찾았어요.</p>}
-                  {found.r.map((r) => (
-                    <button key={r.id} type="button" onClick={() => { open({ id: r.id, title: r.title, kind: r.kind, t: r.scenes[0] ? Math.max(0, r.scenes[0].t - 5) : undefined }); }} className="w-full flex items-center gap-3 p-2 rounded-2xl hover:bg-zinc-50 dark:hover:bg-zinc-800/60 text-left cursor-pointer">
-                      <img src={`https://i.ytimg.com/vi/${r.id}/mqdefault.jpg`} alt="" loading="lazy" className="w-24 aspect-video rounded-lg object-cover shrink-0 bg-zinc-100" />
-                      <span className="min-w-0 flex-1">
-                        <span className="block text-[length:calc(12.5px*var(--fs,1))] font-bold text-zinc-900 dark:text-white line-clamp-2">{r.title}</span>
-                        {r.scenes[0] && <span className="block text-[length:calc(11px*var(--fs,1))] text-zinc-500 line-clamp-1"><b className="text-purple-600 tabular-nums">{fmtTime(r.scenes[0].t)}</b> {pk(r.scenes[0].d)}</span>}
-                      </span>
-                      <ChevronRight className="w-4 h-4 text-zinc-300 shrink-0" />
-                    </button>
-                  ))}
-                </div>
-              )}
-
+              {/* (모든 AI 요약에서 찾기는 위 검색창의 AI 검색으로 옮김) */}
               {!data && (
                 <div className="space-y-4">
                   <TextSkeleton lines={3} />
