@@ -1270,7 +1270,11 @@ export async function aiSearch(db: any, q: string, sceneLimit = 3) {
       const key = strong.length ? strong : toks;
       const sceneHit = (x: any) => key.some((t) => normWord(x.d).includes(t));
       const mainHit = has(v.title || '', key).length > 0 || key.some((t) => (v.kw || []).includes(t)) || scenes.some((x: any) => x.main > 0 && sceneHit(x)) || has(gameText, key).length > 0;
-      const weakOnly = !mainHit && !(extra.length > 0 && scenes.some((x: any) => x.ex >= 1 && !x.vague) && score >= 4);
+      // 검색어가 여러 단어면 (예: 'plug & play') 그중 한 단어만 걸린 건 아님 → 서로 다른 단어 2개 이상이 영상 어딘가에 나와야
+      const allText = normWord([v.title || '', ...(v.kw || []), gameText, ...scenes.map((x: any) => x.d)].join(' '));
+      const covered = key.filter((t) => allText.includes(t)).length;
+      const partialOnly = key.length >= 2 && covered < 2;
+      const weakOnly = (!mainHit || partialOnly) && !(extra.length > 0 && scenes.some((x: any) => x.ex >= 1 && !x.vague) && score >= 4);
       return {
         weakOnly,
         id: v.id || d.id, title: v.title, kind: v.kind, publishedAt: v.publishedAt, duration: v.duration,

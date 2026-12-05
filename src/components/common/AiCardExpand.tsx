@@ -463,7 +463,7 @@ export function AiCardExpandHost({ logs }: { logs?: Record<string, any> } = {}) 
 
                 {/* 이 방송의 게임(편집본은 '이 영상의 게임') — '이 영상의 생방송'보다 위: 게임 화면 썸네일 카드 + 그 아래 AI 게임 요약(결과·이야기)을 옮겨 옴 · 몰아보기 제외 */}
                 {!t.compilation && !t.embed && cardGames.length > 0 && (
-                  <div className="mb-4">
+                  <div className="mt-5 mb-5">
                     <p className="mb-2 text-[length:calc(13px*var(--fs,1))] font-black text-zinc-900 dark:text-white">{findVideo(t.id, logs)?.kind === 'video' ? '이 영상의 게임' : '이 방송의 게임'}</p>
                     <div className="space-y-3">{cardGames.map((g: any, i: number) => (
                       <div key={`${g.name}-${i}`}>

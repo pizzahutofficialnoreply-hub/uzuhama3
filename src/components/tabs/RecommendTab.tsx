@@ -1480,17 +1480,19 @@ export function RecommendTab({
       if (d) return d;
       const yid = extractYoutubeId(v.videoUrl) || v.id;
       const e: any = searchIndex[yid];
-      const gl = [...(v.parentLog?.games || []), ...(v.games || [])];
+      // 편집본은 그 영상에 나온 게임만 (같은 날 방송의 다른 게임으로 찾히지 않게) · 생방송·몰아보기는 그날 게임 전부
+      const own = !v.isLive && !v.isCompilation && Array.isArray(v.games) && v.games.length > 0;
+      const gl = own ? [...v.games] : [...(v.parentLog?.games || []), ...(v.games || [])];
       d = makeDoc({
         title: v.videoTitle,
-        games: [v.parentLog?.game, v.category, v.parentLog?.category, ...gl.map((g: any) => g?.name)].filter(Boolean),
+        games: [own ? null : v.parentLog?.game, v.category, own ? null : v.parentLog?.category, ...gl.map((g: any) => g?.name)].filter(Boolean),
         extra: (shortsByVideo.get(yid) || []).map((x) => x.title || ''),
         meta: e ? [e.t, ...(e.k || []), ...(e.g || [])].filter(Boolean) : [],
         desc: e?.d,
         moods: e?.m,
         dates: [v.parentLog?.date, ...(Array.isArray(v.allBroadcastDates) ? v.allBroadcastDates : [])].filter(Boolean),
         // 장르: 게임마다 적힌 장르 + 편집본·방송 기록에 적힌 장르 (예: '공포, 인디')
-        genres: [...gl.map((g: any) => g?.category), v.category, v.parentLog?.category].flatMap((c: any) => String(c || '').split(',')).map((c) => c.trim()).filter(Boolean),
+        genres: [...gl.map((g: any) => g?.category), v.category, own ? null : v.parentLog?.category].flatMap((c: any) => String(c || '').split(',')).map((c) => c.trim()).filter(Boolean),
       });
       cache.set(v, d);
       return d;
@@ -1913,8 +1915,11 @@ export function RecommendTab({
       if (!isUrl && useRelated) {
         const found = new Set(vids.map((v) => v.id));
         const kwGames = gamesMatchingKeyword(gameKeywordMap, term);
-        const gameNamesOf = (v: any) => [v.parentLog?.game, ...(v.parentLog?.games || []).map((g: any) => g?.name), ...(v.games || []).map((g: any) => g?.name)]
-          .filter(Boolean).map((n: string) => normSearch(n));
+        const gameNamesOf = (v: any) => {
+          const own = !v.isLive && !v.isCompilation && Array.isArray(v.games) && v.games.length > 0;
+          return (own ? v.games.map((g: any) => g?.name) : [v.parentLog?.game, ...(v.parentLog?.games || []).map((g: any) => g?.name), ...(v.games || []).map((g: any) => g?.name)])
+            .filter(Boolean).map((n: string) => normSearch(n));
+        };
         // 아무렇게나 친 글자로 검색하면, 제목에 막 친 글자가 들어간 영상을 연관으로
         const smash = isKeysmash(term);
         const extra = searchTarget.filter((v) => {
