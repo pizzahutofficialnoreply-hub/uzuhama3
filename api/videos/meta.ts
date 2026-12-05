@@ -138,7 +138,7 @@ async function comments(req: any, res: any) {
   const order = req.query?.order === 'time' ? 'time' : 'relevance';
   const k = encodeURIComponent(key);
   const url = vid
-    ? `https://www.googleapis.com/youtube/v3/commentThreads?part=snippet&videoId=${vid}&order=${order}&maxResults=20&textFormat=plainText${page ? `&pageToken=${page}` : ''}&key=${k}`
+    ? `https://www.googleapis.com/youtube/v3/commentThreads?part=snippet,replies&videoId=${vid}&order=${order}&maxResults=20&textFormat=plainText${page ? `&pageToken=${page}` : ''}&key=${k}`
     : `https://www.googleapis.com/youtube/v3/comments?part=snippet&parentId=${encodeURIComponent(parent)}&maxResults=20&textFormat=plainText${page ? `&pageToken=${page}` : ''}&key=${k}`;
   const c = (s: any, id: string) => ({
     id, author: String(s?.authorDisplayName || ''), avatar: String(s?.authorProfileImageUrl || ''), channel: String(s?.authorChannelUrl || ''),
@@ -162,7 +162,9 @@ async function comments(req: any, res: any) {
       if (Number.isFinite(n)) total = n;
     }
     const items = vid
-      ? (j.items || []).map((t: any) => ({ ...c(t?.snippet?.topLevelComment?.snippet, t?.snippet?.topLevelComment?.id || t.id), replyCount: Number(t?.snippet?.totalReplyCount) || 0 }))
+      ? (j.items || []).map((t: any) => ({ ...c(t?.snippet?.topLevelComment?.snippet, t?.snippet?.topLevelComment?.id || t.id), replyCount: Number(t?.snippet?.totalReplyCount) || 0,
+          // 첫 답글 하나는 바로 보이게 (유튜브처럼) · 나머지는 '답글 더보기'
+          first: (t?.replies?.comments || []).slice(-1).map((x: any) => c(x?.snippet, x.id))[0] || null }))
       : (j.items || []).map((x: any) => c(x?.snippet, x.id)).reverse();
     res.setHeader('Cache-Control', 'public, s-maxage=1800, stale-while-revalidate=86400');
     return res.status(200).json({ items, next: j.nextPageToken || '', ...(total != null ? { total } : {}) });

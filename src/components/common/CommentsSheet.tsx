@@ -7,7 +7,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { motion, AnimatePresence } from 'motion/react';
-import { X, ThumbsUp, ChevronDown, ChevronUp, Loader2, MessageSquare } from 'lucide-react';
+import { X, ThumbsUp, ThumbsDown, ChevronDown, ChevronUp, Loader2, MessageSquare, MessageSquareText, MoreHorizontal } from 'lucide-react';
 import { useBackToClose } from '../../hooks/useBackToClose';
 import { isBetaSite } from '../../utils/channel';
 
@@ -18,7 +18,7 @@ const API_BASE = (import.meta.env.VITE_VERCEL_API_URL ||
 /** 댓글 기능을 보여 줄지 (지금은 베타에서만) */
 export const commentsEnabled = () => isBetaSite();
 
-type C = { id: string; author: string; avatar: string; channel: string; text: string; likes: number; at: string; edited?: boolean; replyCount?: number };
+type C = { id: string; author: string; avatar: string; channel: string; text: string; likes: number; at: string; edited?: boolean; replyCount?: number; first?: C | null };
 type Page = { items: C[]; next: string; total?: number; disabled?: boolean; error?: string };
 
 const cache = new Map<string, Page>();
@@ -50,7 +50,7 @@ const num = (n: number) => (n >= 10000 ? `${Math.round(n / 1000) / 10}만` : n >
 function Body({ text, onSeek }: { text: string; onSeek?: (t: number) => void }) {
   const parts = text.split(/(\b(?:\d{1,2}:)?\d{1,2}:\d{2}\b)/g);
   return (
-    <p className="mt-0.5 text-[length:calc(14px*var(--fs,1))] leading-snug text-zinc-900 dark:text-zinc-100 whitespace-pre-wrap break-words">
+    <p className="font-pro mt-0.5 text-[length:calc(15px*var(--fs,1))] leading-[1.45] text-zinc-900 dark:text-zinc-100 whitespace-pre-wrap break-words [&_span]:font-pro">
       {parts.map((p, i) => {
         if (i % 2 === 1 && onSeek) {
           const sec = p.split(':').map(Number).reduce((a, b) => a * 60 + b, 0);
@@ -62,40 +62,83 @@ function Body({ text, onSeek }: { text: string; onSeek?: (t: number) => void }) 
   );
 }
 
-function Row({ c, small, onSeek }: { c: C; small?: boolean; onSeek?: (t: number) => void }) {
+const LINE = 'border-zinc-300 dark:border-zinc-700';
+const ytLink = (vid: string, cid: string) => `https://www.youtube.com/watch?v=${vid}&lc=${encodeURIComponent(cid)}`;
+
+/** 댓글 한 줄 (요즘 유튜브 댓글 모양: 이름·시간 → 본문 → 👍 수 · 👎 · 답글 아이콘, 오른쪽 ⋯) */
+function Row({ c, vid, small, onSeek }: { c: C; vid: string; small?: boolean; onSeek?: (t: number) => void }) {
+  const icon = 'w-[18px] h-[18px]';
   return (
     <div className="flex gap-3">
-      <a href={c.channel || undefined} target="_blank" rel="noopener noreferrer" className="shrink-0">
-        {c.avatar ? <img src={c.avatar} alt="" loading="lazy" referrerPolicy="no-referrer" className={small ? 'w-6 h-6 rounded-full' : 'w-9 h-9 rounded-full'} />
+      <a href={c.channel || undefined} target="_blank" rel="noopener noreferrer" className="shrink-0 relative z-[1]">
+        {c.avatar ? <img src={c.avatar} alt="" loading="lazy" referrerPolicy="no-referrer" className={`${small ? 'w-6 h-6' : 'w-9 h-9'} rounded-full bg-zinc-200 dark:bg-zinc-800`} />
           : <span className={`block rounded-full bg-zinc-300 dark:bg-zinc-700 ${small ? 'w-6 h-6' : 'w-9 h-9'}`} />}
       </a>
       <div className="min-w-0 flex-1">
-        <p className="text-[length:calc(12px*var(--fs,1))] text-zinc-500 dark:text-zinc-400 truncate">{c.author} · {ago(c.at)}{c.edited ? '(수정됨)' : ''}</p>
+        <div className="flex items-start gap-2">
+          <p className="flex-1 min-w-0 text-[length:calc(12.5px*var(--fs,1))] text-zinc-500 dark:text-zinc-400 truncate">{c.author} · {ago(c.at)}{c.edited ? '(수정됨)' : ''}</p>
+          <a href={ytLink(vid, c.id)} target="_blank" rel="noopener noreferrer" aria-label="YouTube에서 이 댓글 보기" className="-mt-1 -mr-1 p-1 text-zinc-500 dark:text-zinc-400"><MoreHorizontal className="w-4 h-4" /></a>
+        </div>
         <Body text={c.text} onSeek={onSeek} />
-        <p className="mt-1.5 flex items-center gap-1.5 text-[length:calc(12px*var(--fs,1))] text-zinc-500 dark:text-zinc-400"><ThumbsUp className="w-3.5 h-3.5" />{c.likes > 0 ? num(c.likes) : ''}</p>
+        <div className="mt-2 flex items-center gap-5 text-[length:calc(12.5px*var(--fs,1))] text-zinc-600 dark:text-zinc-300">
+          <span className="inline-flex items-center gap-1.5"><ThumbsUp className={icon} />{c.likes > 0 ? num(c.likes) : ''}</span>
+          <ThumbsDown className={icon} />
+          <a href={ytLink(vid, c.id)} target="_blank" rel="noopener noreferrer" aria-label="YouTube에서 답글 달기"><MessageSquareText className={icon} /></a>
+        </div>
       </div>
     </div>
   );
 }
 
-function Replies({ c, onSeek }: { c: C; onSeek?: (t: number) => void }) {
-  const [open, setOpen] = useState(false);
-  const [items, setItems] = useState<C[]>([]);
+/** 답글 칸: 부모 사진에서 내려오는 줄 + 답글마다 둥글게 꺾인 줄 (유튜브처럼) */
+function Thread({ c, vid, onSeek }: { c: C & { first?: C | null }; vid: string; onSeek?: (t: number) => void }) {
+  const [more, setMore] = useState<C[] | null>(null);
   const [next, setNext] = useState('');
   const [busy, setBusy] = useState(false);
-  const more = async (page = '') => {
+  const [open, setOpen] = useState(true);
+  const load2 = async (page = '') => {
     setBusy(true);
-    try { const p = await load(`replies=${encodeURIComponent(c.id)}${page ? `&page=${page}` : ''}`); setItems((x) => [...x, ...p.items]); setNext(p.next); } finally { setBusy(false); }
+    try {
+      const p = await load(`replies=${encodeURIComponent(c.id)}${page ? `&page=${page}` : ''}`);
+      setMore((x) => [...(x || []), ...p.items]); setNext(p.next);
+    } finally { setBusy(false); }
   };
-  if (!c.replyCount) return null;
+  const count = c.replyCount || 0;
+  // 보이는 답글: 펼치기 전엔 첫 답글 하나 · 펼치면 전부(첫 답글과 겹치는 건 한 번만)
+  const shown: C[] = more && open ? more : c.first ? [c.first] : [];
+  const left = count - shown.length;
+  const tail = (more && open) ? (next ? 'more' : 'hide') : left > 0 ? 'more' : more ? 'hide' : null;
+  const kids = shown.length + (tail ? 1 : 0);
   return (
-    <div className="ml-12 mt-1.5">
-      {open && <div className="space-y-4 mt-2 mb-2">{items.map((r) => <Row key={r.id} c={r} small onSeek={onSeek} />)}</div>}
-      {open && next && <button type="button" onClick={() => more(next)} className="mb-1 text-[length:calc(13px*var(--fs,1))] font-bold text-blue-600 dark:text-blue-400 cursor-pointer">답글 더보기</button>}
-      <button type="button" onClick={() => { if (!open && !items.length) void more(); setOpen((v) => !v); }} className="inline-flex items-center gap-1 text-[length:calc(13px*var(--fs,1))] font-bold text-blue-600 dark:text-blue-400 cursor-pointer">
-        {open ? <>답글 숨기기 <ChevronUp className="w-4 h-4" /></> : <>답글 {c.replyCount}개 <ChevronDown className="w-4 h-4" /></>}
-        {busy && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
-      </button>
+    <div className="relative">
+      {/* 부모 사진 아래로 내려오는 줄 */}
+      {kids > 0 && <span className={`absolute left-[17px] top-10 bottom-0 border-l-2 ${LINE}`} aria-hidden />}
+      <Row c={c} vid={vid} onSeek={onSeek} />
+      {kids > 0 && (
+        <div className="pl-12 pt-3 space-y-4">
+          {shown.map((r, i) => (
+            <div key={r.id} className="relative">
+              <span className={`absolute -left-[31px] -top-4 h-[28px] w-[26px] border-l-2 border-b-2 rounded-bl-[14px] ${LINE}`} aria-hidden />
+              {(i < kids - 1) && <span className={`absolute -left-[31px] top-0 -bottom-4 border-l-2 ${LINE}`} aria-hidden />}
+              <Row c={r} vid={vid} small onSeek={onSeek} />
+            </div>
+          ))}
+          {tail && (
+            <div className="relative">
+              <span className={`absolute -left-[31px] -top-4 h-[28px] w-[26px] border-l-2 border-b-2 rounded-bl-[14px] ${LINE}`} aria-hidden />
+              {tail === 'more' ? (
+                <button type="button" onClick={() => { if (more && open) void load2(next); else if (more) setOpen(true); else void load2(); }} className="inline-flex items-center gap-1 text-[length:calc(14px*var(--fs,1))] font-bold text-zinc-900 dark:text-white cursor-pointer">
+                  {more && open ? '답글 더보기' : `답글 ${left}개`} <ChevronDown className="w-4 h-4" /> {busy && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                </button>
+              ) : (
+                <button type="button" onClick={() => setOpen(false)} className="inline-flex items-center gap-1 text-[length:calc(14px*var(--fs,1))] font-bold text-zinc-900 dark:text-white cursor-pointer">
+                  답글 숨기기 <ChevronUp className="w-4 h-4" />
+                </button>
+              )}
+            </div>
+          )}
+        </div>
+      )}
     </div>
   );
 }
@@ -141,7 +184,7 @@ export function CommentsSheet({ videoId, open, onClose, onSeek, zIndex = 420 }: 
   return createPortal(
     <AnimatePresence>
       {open && (
-        <motion.div key="cm" className="fixed inset-x-0 bottom-0 flex flex-col bg-white dark:bg-zinc-900 rounded-t-[24px] shadow-[0_-8px_30px_rgba(0,0,0,0.25)]"
+        <motion.div key="cm" className="font-pro fixed inset-x-0 bottom-0 flex flex-col bg-white dark:bg-[#0f0f0f] rounded-t-[24px] shadow-[0_-8px_30px_rgba(0,0,0,0.25)]"
           style={{ zIndex, height: '62dvh', paddingBottom: 'env(safe-area-inset-bottom)' }}
           initial={{ y: '100%' }} animate={{ y: 0 }} exit={{ y: '100%' }} transition={{ type: 'spring', damping: 32, stiffness: 320 }}
           drag="y" dragConstraints={{ top: 0, bottom: 0 }} dragElastic={{ top: 0, bottom: 0.6 }} onDragEnd={(_, i) => { if (i.offset.y > 120 || i.velocity.y > 600) onClose(); }}
@@ -159,17 +202,12 @@ export function CommentsSheet({ videoId, open, onClose, onSeek, zIndex = 420 }: 
                 className={`px-3.5 py-1.5 rounded-lg text-sm font-bold cursor-pointer ${order === k ? 'bg-zinc-900 text-white dark:bg-white dark:text-zinc-900' : 'bg-zinc-100 text-zinc-800 dark:bg-zinc-800 dark:text-zinc-200'}`}>{l}</button>
             ))}
           </div>
-          <div ref={scroller} onScroll={onScroll} className="flex-1 overflow-y-auto overscroll-contain px-4 py-3 space-y-5" onPointerDownCapture={(e) => e.stopPropagation()}>
+          <div ref={scroller} onScroll={onScroll} className="flex-1 overflow-y-auto overscroll-contain px-4 py-4 space-y-6" onPointerDownCapture={(e) => e.stopPropagation()}>
             {state === 'loading' && <div className="py-10 flex justify-center"><Loader2 className="w-6 h-6 animate-spin text-zinc-400" /></div>}
             {state === 'disabled' && <p className="py-10 text-center text-sm text-zinc-500">이 영상은 댓글을 막아 두었어요.</p>}
             {state === 'error' && <p className="py-10 text-center text-sm text-zinc-500">댓글을 불러오지 못했어요. 잠시 뒤 다시 열어 주세요.</p>}
             {state === 'ok' && !items.length && <p className="py-10 text-center text-sm text-zinc-500">아직 댓글이 없어요.</p>}
-            {items.map((c) => (
-              <div key={c.id}>
-                <Row c={c} onSeek={onSeek} />
-                <Replies c={c} onSeek={onSeek} />
-              </div>
-            ))}
+            {items.map((c) => <Thread key={c.id} c={c} vid={videoId} onSeek={onSeek} />)}
             {next && state === 'ok' && <div className="py-3 flex justify-center"><Loader2 className="w-5 h-5 animate-spin text-zinc-300" /></div>}
             <p className="pt-2 pb-4 text-center text-[11px] text-zinc-400">YouTube 댓글 · 댓글 쓰기·좋아요는 YouTube에서</p>
           </div>
