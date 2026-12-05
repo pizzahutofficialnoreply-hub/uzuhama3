@@ -48,9 +48,13 @@ const num = (n: number) => (n >= 10000 ? `${Math.round(n / 1000) / 10}만` : n >
 
 /** 본문: 시간(1:23·12:34·1:02:03)은 누르면 그 시간으로 */
 function Body({ text, onSeek }: { text: string; onSeek?: (t: number) => void }) {
-  const parts = text.split(/(\b(?:\d{1,2}:)?\d{1,2}:\d{2}\b)/g);
+  const m = text.match(/^\s*@+[^\s@]+/);
+  const at = m ? m[0].trim() : '';
+  const rest = m ? text.slice(m[0].length) : text;
+  const parts = rest.split(/(\b(?:\d{1,2}:)?\d{1,2}:\d{2}\b)/g);
   return (
-    <p className="font-pro mt-0.5 text-[length:calc(13.5px*var(--fs,1))] leading-[1.55] text-zinc-900 dark:text-zinc-100 whitespace-pre-wrap [overflow-wrap:anywhere]">
+    <p className="font-pro mt-0.5 text-[length:calc(13px*var(--fs,1))] leading-[1.5] text-zinc-900 dark:text-zinc-100 whitespace-pre-wrap [overflow-wrap:anywhere]">
+      {at && <span className="text-blue-500 dark:text-blue-400">{at}</span>}
       {parts.map((p, i) => {
         if (i % 2 === 1 && onSeek) {
           const sec = p.split(':').map(Number).reduce((a, b) => a * 60 + b, 0);
@@ -75,12 +79,12 @@ function Row({ c, vid, small, onSeek }: { c: C; vid: string; small?: boolean; on
       </a>
       <div className="min-w-0 flex-1">
         <div className="flex items-start gap-2">
-          <p className="flex-1 min-w-0 text-[length:calc(12px*var(--fs,1))] leading-[1.6] text-zinc-500 dark:text-zinc-400 truncate">{c.author} · {ago(c.at)}{c.edited ? '(수정됨)' : ''}</p>
+          <p className="flex-1 min-w-0 text-[length:calc(11.5px*var(--fs,1))] leading-[1.6] text-zinc-500 dark:text-zinc-400 truncate">{c.author} · {ago(c.at)}{c.edited ? '(수정됨)' : ''}</p>
           <a href={ytLink(vid, c.id)} target="_blank" rel="noopener noreferrer" aria-label="YouTube에서 이 댓글 보기" className="-mt-1 -mr-1 p-1 text-zinc-500 dark:text-zinc-400"><MoreHorizontal className="w-4 h-4" /></a>
         </div>
         <Body text={c.text} onSeek={onSeek} />
-        <div className="mt-1.5 flex items-center text-[length:calc(12px*var(--fs,1))] text-zinc-600 dark:text-zinc-300">
-          <span className="inline-flex items-center gap-1.5"><ThumbsUp className="w-4 h-4" />{c.likes > 0 ? num(c.likes) : ''}</span>
+        <div className="mt-1.5 flex items-center text-[length:calc(11.5px*var(--fs,1))] text-zinc-600 dark:text-zinc-300">
+          <span className="inline-flex items-center gap-1.5"><ThumbsUp className="w-[15px] h-[15px]" />{c.likes > 0 ? num(c.likes) : ''}</span>
         </div>
       </div>
     </div>
@@ -112,25 +116,30 @@ function Tree({ head, stem, top, pad, nodes }: { head: ReactNode; stem: number; 
 
 type N = C & { kids?: N[] };
 const handle = (s: string) => s.trim().replace(/^@+/, '').toLowerCase();
-/** 답글 정리: 오래된 순 · '@누구'로 시작하는 답글은 그 사람 답글 밑으로 (한 단계까지, 원댓 작성자를 부른 건 그대로) */
-export function nestReplies(parentAuthor: string, list: C[]): N[] {
-  const sorted = [...list].sort((a, b) => (Date.parse(a.at) || 0) - (Date.parse(b.at) || 0));
+/**
+ * 답글 정리
+ *  - '@누구'로 시작하는 답글(멘션)은 그 사람이 단 답글 밑으로 한 단계 들여 씀 (원댓 작성자가 답글을 달았으면 그 밑으로도)
+ *  - 1단 답글 순서: 미리 보인 답글(pin)이 맨 위 → 인기순(좋아요 많은 순) 또는 최신순, 안쪽 답글은 오래된 순
+ */
+export function nestReplies(_parentAuthor: string, list: C[], order: 'relevance' | 'time' = 'relevance', pin = ''): N[] {
+  const byTime = [...list].sort((a, b) => (Date.parse(a.at) || 0) - (Date.parse(b.at) || 0));
   const roots: N[] = [];
   const home = new Map<string, N>(); // 답글 단 사람 → 그 사람이 들어가 있는 1단 답글
-  const top = handle(parentAuthor);
-  for (const r of sorted) {
+  for (const r of byTime) {
     const n: N = { ...r };
     const m = r.text.match(/^\s*@+([^\s@]+)/);
-    const h = m ? m[1].toLowerCase() : '';
-    const to = h && h !== top ? home.get(h) : undefined;
-    if (to) { (to.kids ||= []).push(n); if (!home.has(handle(r.author))) home.set(handle(r.author), to); }
+    const to = m ? home.get(m[1].toLowerCase()) : undefined;
+    if (to && r.id !== pin) { (to.kids ||= []).push(n); if (!home.has(handle(r.author))) home.set(handle(r.author), to); }
     else { roots.push(n); home.set(handle(r.author), n); }
   }
+  const t = (x: C) => Date.parse(x.at) || 0;
+  roots.sort((a, b) => (b.id === pin ? 1 : 0) - (a.id === pin ? 1 : 0)
+    || (order === 'time' ? t(b) - t(a) : (b.likes - a.likes) || (t(a) - t(b))));
   return roots;
 }
 
 /** 원댓 + 답글 */
-function Thread({ c, vid, onSeek }: { c: C & { first?: C | null }; vid: string; onSeek?: (t: number) => void }) {
+function Thread({ c, vid, order, onSeek }: { c: C & { first?: C | null }; vid: string; order: 'relevance' | 'time'; onSeek?: (t: number) => void }) {
   const [more, setMore] = useState<C[] | null>(null);
   const [next, setNext] = useState('');
   const [busy, setBusy] = useState(false);
@@ -143,12 +152,14 @@ function Thread({ c, vid, onSeek }: { c: C & { first?: C | null }; vid: string; 
     } finally { setBusy(false); }
   };
   const count = c.replyCount || 0;
-  // 보이는 답글: 펼치기 전엔 첫 답글 하나 · 펼치면 전부
-  const raw: C[] = more && open ? more : c.first ? [c.first] : [];
-  const left = count - raw.length;
+  // 보이는 답글: 펼치기 전엔 미리보기 답글 하나(답글이 하나뿐이면 미리보기 없이 '답글 1개') · 펼치면 전부(미리보기 답글이 맨 위)
+  const pin = count > 1 && c.first ? c.first : null;
+  const all: C[] = more ? (pin ? [pin, ...more.filter((x) => x.id !== pin.id)] : more) : [];
+  const raw: C[] = more && open ? all : pin ? [pin] : [];
+  const left = Math.max(0, count - raw.length);
   const tail = (more && open) ? (next ? 'more' : 'hide') : left > 0 ? 'more' : more ? 'hide' : null;
-  const tree = nestReplies(c.author, raw);
-  const btn = 'inline-flex items-center gap-1 text-[length:calc(13.5px*var(--fs,1))] font-bold text-zinc-900 dark:text-white cursor-pointer';
+  const tree = nestReplies(c.author, raw, order, pin?.id);
+  const btn = 'w-full -my-1.5 py-1.5 flex items-center gap-1 text-left text-[length:calc(13px*var(--fs,1))] font-bold text-zinc-900 dark:text-white cursor-pointer';
   const nodes = tree.map((r) => ({
     key: r.id,
     el: <Tree head={<Row c={r} vid={vid} small onSeek={onSeek} />} stem={11} top={28} pad={36}
@@ -231,7 +242,7 @@ export function CommentsSheet({ videoId, open, onClose, onSeek, zIndex = 420 }: 
             {state === 'disabled' && <p className="py-10 text-center text-sm text-zinc-500">이 영상은 댓글을 막아 두었어요.</p>}
             {state === 'error' && <p className="py-10 text-center text-sm text-zinc-500">댓글을 불러오지 못했어요. 잠시 뒤 다시 열어 주세요.</p>}
             {state === 'ok' && !items.length && <p className="py-10 text-center text-sm text-zinc-500">아직 댓글이 없어요.</p>}
-            {items.map((c) => <Thread key={c.id} c={c} vid={videoId} onSeek={onSeek} />)}
+            {items.map((c) => <Thread key={c.id} c={c} vid={videoId} order={order} onSeek={onSeek} />)}
             {next && state === 'ok' && <div className="py-3 flex justify-center"><Loader2 className="w-5 h-5 animate-spin text-zinc-300" /></div>}
             <p className="pt-2 pb-4 text-center text-[11px] text-zinc-400">YouTube 댓글 · ⋯ 을 누르면 YouTube에서 답글·좋아요</p>
           </div>

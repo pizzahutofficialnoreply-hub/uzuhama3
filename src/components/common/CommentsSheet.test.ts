@@ -15,3 +15,16 @@ describe('nestReplies', () => {
     expect(t[0].kids?.map((x) => x.id)).toEqual(['b', 'd']);
   });
 });
+
+describe('nestReplies 순서', () => {
+  it('미리보기 답글이 맨 위, 나머지는 좋아요 많은 순', () => {
+    const x = (id: string, likes: number, at: string) => ({ ...r(id, '@' + id, '글', at), likes });
+    const t = nestReplies('@Top', [x('a', 1, '2026-01-01'), x('b', 9, '2026-01-02'), x('p', 0, '2026-01-03'), x('c', 5, '2026-01-04')], 'relevance', 'p');
+    expect(t.map((n) => n.id)).toEqual(['p', 'b', 'c', 'a']);
+  });
+  it('원댓 작성자가 답글을 달았으면 그 사람을 부른 답글은 그 밑으로', () => {
+    const t = nestReplies('@Top', [r('a', '@Top', '저도 그래요', '2026-01-01'), r('b', '@B', '@Top 그렇군요', '2026-01-02')]);
+    expect(t.map((n) => n.id)).toEqual(['a']);
+    expect(t[0].kids?.map((n) => n.id)).toEqual(['b']);
+  });
+});
