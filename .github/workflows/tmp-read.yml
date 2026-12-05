@@ -1,0 +1,21 @@
+name: tmp-read
+on: workflow_dispatch
+jobs:
+  r:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          B=$(grep -o 'https://[a-z0-9.-]*vercel\.app' firebase.json | head -1)
+          for v in 5FWyvHqcaXo HtOPQFe2adQ; do
+          curl -s "$B/api/videos/meta?comments=$v&order=relevance" > c.json
+          python3 - <<'PY'
+          import json
+          j=json.load(open('c.json'))
+          print('RES total',j.get('total'))
+          for c in j.get('items',[])[:12]:
+            t=c['text']
+            odd=[hex(ord(ch)) for ch in t if not ('가'<=ch<='힣' or ch.isascii() or 'ㄱ'<=ch<='ㆎ')]
+            print('RES',c['author'][:14],c.get('replyCount'),repr(t[:60]).replace('{','(').replace('}',')'),odd[:12])
+          PY
+          done
