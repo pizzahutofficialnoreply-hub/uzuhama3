@@ -7,8 +7,6 @@ import { RichTextEditor } from '../../../common/RichTextEditor';
 import { DEFAULT_PREFACE_TEMPLATE } from '../../../../content/siteNotices';
 export { DEFAULT_PREFACE_TEMPLATE };
 
-import { DdayEventsCard } from './DdayEventsCard';
-import { TitleDecorCard } from './TitleDecorCard';
 import { confirmSheet } from '../../../../utils/ui';
 
 interface NoticesSubTabProps {
@@ -198,8 +196,6 @@ export const NoticesSubTab: React.FC<NoticesSubTabProps> = ({
 
   return (
     <div className="space-y-6">
-      <DdayEventsCard value={(systemEdit.events as any) || []} onChange={(v) => handleChange('events', v)} />
-      <TitleDecorCard value={((systemEdit as any).titleDecor as any) || []} onChange={(v) => handleChange('titleDecor' as any, v)} />
 
       {/* 1. 기본 글로벌 공지 모드 설정 */}
       <div className="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-2xl p-5 shadow-sm">

@@ -2,8 +2,8 @@ import React, { useState, useEffect } from 'react';
 import { deleteField } from 'firebase/firestore';
 import { AppData, SystemConfig } from '../../../types';
 import { 
-  AlertTriangle, Bell, Plane, Send, Shield, Database, 
-  Check, Save, Sparkles, Activity 
+  AlertTriangle, Bell, Plane, Shield, Database, 
+  Save, Sparkles, Activity, BarChart3, FileText 
 } from 'lucide-react';
 import { MaintenanceSubTab } from './system/MaintenanceSubTab';
 import { NoticesSubTab } from './system/NoticesSubTab';
@@ -13,8 +13,28 @@ import { TermsPolicySubTab } from './system/TermsPolicySubTab';
 import { DataOptionsSubTab } from './system/DataOptionsSubTab';
 import { OnboardingSubTab } from './system/OnboardingSubTab';
 import { AutomationSubTab } from './system/AutomationSubTab';
+import { VisitStatsCard } from './system/VisitStatsCard';
+import { ReadStatsCard } from './system/ReadStatsCard';
+import { WeeklyReportCard } from './system/WeeklyReportCard';
+import { ClientErrorsCard } from './system/ClientErrorsCard';
+import { SelfTestCard } from './system/SelfTestCard';
+import { TestModeCard } from './system/TestModeCard';
+import { DdayEventsCard } from './system/DdayEventsCard';
+import { TitleDecorCard } from './system/TitleDecorCard';
+import { DataCheckCard } from './system/DataCheckCard';
+import { SearchTuningCard } from './system/SearchTuningCard';
+import { AdminSecurityCard } from './system/AdminSecurityCard';
+import { BackupCard } from './system/BackupCard';
 
-export type SystemSubTabId = 'maintenance' | 'notices' | 'absence' | 'push' | 'terms' | 'onboarding' | 'automation' | 'data';
+/**
+ * 관리자 › 시스템: 하위 탭 (자주 보는 순서)
+ *  현황 · 방송·휴방 · 공지·알림 · 꾸미기·첫 화면 · 점검 · 자동화 · 약관 · 보안·데이터
+ */
+export type SystemSubTabId = 'overview' | 'absence' | 'notices' | 'decor' | 'maintenance' | 'automation' | 'terms' | 'data';
+const SUBTAB_KEY = 'uzuhama_admin_system_subtab';
+const SUBTAB_IDS: SystemSubTabId[] = ['overview', 'absence', 'notices', 'decor', 'maintenance', 'automation', 'terms', 'data'];
+/** 저장 버튼이 필요한 탭 (설정 값을 고치는 탭만) */
+const EDIT_TABS = new Set<SystemSubTabId>(['absence', 'notices', 'decor', 'maintenance', 'terms', 'data']);
 
 export function AdminSystemTab({ 
   data, 
@@ -23,7 +43,11 @@ export function AdminSystemTab({
   data: AppData, 
   onUpdateSystemConfig?: (sys: Partial<SystemConfig>) => Promise<void> 
 }) {
-  const [activeSubTab, setActiveSubTab] = useState<SystemSubTabId>('maintenance');
+  const [activeSubTab, setActiveSubTabRaw] = useState<SystemSubTabId>(() => {
+    try { const v = sessionStorage.getItem(SUBTAB_KEY) as SystemSubTabId; if (SUBTAB_IDS.includes(v)) return v; } catch { /* */ }
+    return 'overview';
+  });
+  const setActiveSubTab = (v: SystemSubTabId) => { setActiveSubTabRaw(v); try { sessionStorage.setItem(SUBTAB_KEY, v); } catch { /* */ } };
   const [saving, setSaving] = useState(false);
 
   const [systemEdit, setSystemEdit] = useState<Partial<SystemConfig>>({
@@ -157,56 +181,21 @@ export function AdminSystemTab({
     }
   };
 
-  const subTabs = [
-    {
-      id: 'maintenance' as SystemSubTabId,
-      label: '점검 & 정기점검',
-      icon: AlertTriangle,
-      badge: systemEdit.maintenance ? 'ON' : undefined,
-      badgeColor: 'bg-red-500 text-white'
-    },
-    {
-      id: 'notices' as SystemSubTabId,
-      label: '공지사항 관리',
-      icon: Bell,
-      badge: (systemEdit.noticeList || []).filter(n => n.active).length > 0 
-        ? `${(systemEdit.noticeList || []).filter(n => n.active).length}` 
-        : undefined,
-      badgeColor: 'bg-purple-600 text-white'
-    },
-    {
-      id: 'absence' as SystemSubTabId,
-      label: '휴방 & 건강 정보',
-      icon: Plane,
-      badge: systemEdit.absenceReason ? '설정됨' : undefined,
-      badgeColor: 'bg-amber-500 text-white'
-    },
-    {
-      id: 'push' as SystemSubTabId,
-      label: '웹 푸시 알림',
-      icon: Send,
-    },
-    {
-      id: 'terms' as SystemSubTabId,
-      label: '약관 & 전자고지',
-      icon: Shield,
-    },
-    {
-      id: 'onboarding' as SystemSubTabId,
-      label: '처음 시작 화면',
-      icon: Sparkles,
-    },
-    {
-      id: 'automation' as SystemSubTabId,
-      label: '자동 시스템',
-      icon: Activity,
-    },
-    {
-      id: 'data' as SystemSubTabId,
-      label: '시스템 & 데이터',
-      icon: Database,
-    },
+  const activeNotices = (systemEdit.noticeList || []).filter(n => n.active).length;
+  const subTabs: { id: SystemSubTabId; label: string; icon: any; desc: string; badge?: string; badgeColor?: string }[] = [
+    { id: 'overview', label: '현황', icon: BarChart3, desc: '방문자 수 · DB 읽기 · 주간 리포트 · 앱 오류 · 자체 점검' },
+    { id: 'absence', label: '방송·휴방', icon: Plane, desc: '장기 휴방·건강 정보 · 날짜 지정(방송 예정일·휴방일) · 생방송 화면 테스트',
+      badge: systemEdit.absenceReason ? '설정됨' : undefined, badgeColor: 'bg-amber-500 text-white' },
+    { id: 'notices', label: '공지·알림', icon: Bell, desc: '공지사항 목록·노출 방식 · 일러두기 · 웹 푸시 알림 보내기',
+      badge: activeNotices > 0 ? `${activeNotices}` : undefined, badgeColor: 'bg-purple-600 text-white' },
+    { id: 'decor', label: '꾸미기·첫 화면', icon: Sparkles, desc: 'D-DAY·기념일 · 제목 꾸미기 · 서비스 모드 · 처음 시작 화면' },
+    { id: 'maintenance', label: '점검', icon: AlertTriangle, desc: '점검 모드 · 점검 일정 · 정기 점검 · 점검 화면 문구',
+      badge: systemEdit.maintenance ? 'ON' : undefined, badgeColor: 'bg-red-500 text-white' },
+    { id: 'automation', label: '자동화', icon: Activity, desc: '알림 자동 확인 · 방송 기록 자동 만들기 · 편집본 자동 연결 · 자동 패치 · 검색 색인 · 채널 목록 · 데이터 점검 · 검색 조정' },
+    { id: 'terms', label: '약관', icon: FileText, desc: '이용약관·개인정보처리방침 원문 · 개정안 발행·전자고지' },
+    { id: 'data', label: '보안·데이터', icon: Shield, desc: '관리자 보안 · 백업 · 앱 버전·표시 설정 · 의견 위치 목록 · DB 이관' },
   ];
+  const cur = subTabs.find((t) => t.id === activeSubTab) || subTabs[0];
 
   return (
     <div className="space-y-6">
@@ -240,8 +229,18 @@ export function AdminSystemTab({
         </div>
       </div>
 
+      <p className="-mt-3 px-2 text-[length:calc(12px*var(--fs,1))] text-zinc-500 dark:text-zinc-400 break-keep">{cur.desc}</p>
+
       {/* 세부 서브탭 렌더링 */}
-      <div className="min-h-[500px]">
+      <div className="min-h-[500px] space-y-6">
+        {activeSubTab === 'overview' && (<>
+          <VisitStatsCard />
+          <ReadStatsCard />
+          <WeeklyReportCard />
+          <ClientErrorsCard />
+          <SelfTestCard />
+        </>)}
+
         {activeSubTab === 'maintenance' && (
           <MaintenanceSubTab 
             systemEdit={systemEdit}
@@ -251,27 +250,25 @@ export function AdminSystemTab({
           />
         )}
 
-        {activeSubTab === 'notices' && (
+        {activeSubTab === 'notices' && (<>
           <NoticesSubTab 
             systemEdit={systemEdit}
             handleChange={handleChange}
             onSave={handleSave}
             saving={saving}
           />
-        )}
+          <PushNotificationSubTab />
+        </>)}
 
-        {activeSubTab === 'absence' && (
+        {activeSubTab === 'absence' && (<>
           <AbsenceHealthSubTab 
             systemEdit={systemEdit}
             handleChange={handleChange}
             onSave={handleSave}
             saving={saving}
           />
-        )}
-
-        {activeSubTab === 'push' && (
-          <PushNotificationSubTab />
-        )}
+          <TestModeCard />
+        </>)}
 
         {activeSubTab === 'terms' && (
           <TermsPolicySubTab 
@@ -283,7 +280,9 @@ export function AdminSystemTab({
           />
         )}
 
-        {activeSubTab === 'onboarding' && (
+        {activeSubTab === 'decor' && (<>
+          <DdayEventsCard value={(systemEdit.events as any) || []} onChange={(v) => handleChange('events', v)} />
+          <TitleDecorCard value={((systemEdit as any).titleDecor as any) || []} onChange={(v) => handleChange('titleDecor' as any, v)} />
           <OnboardingSubTab
             systemEdit={systemEdit}
             handleChange={handleChange}
@@ -291,22 +290,28 @@ export function AdminSystemTab({
             saving={saving}
             onUpdateSystemConfig={onUpdateSystemConfig}
           />
-        )}
+        </>)}
 
-        {activeSubTab === 'automation' && <AutomationSubTab />}
+        {activeSubTab === 'automation' && (<>
+          <AutomationSubTab />
+          <DataCheckCard />
+          <SearchTuningCard />
+        </>)}
 
-        {activeSubTab === 'data' && (
+        {activeSubTab === 'data' && (<>
+          <AdminSecurityCard />
+          <BackupCard />
           <DataOptionsSubTab 
             systemEdit={systemEdit}
             handleChange={handleChange}
             onSave={handleSave}
             saving={saving}
           />
-        )}
+        </>)}
       </div>
 
-      {/* 전체 저장 플로팅 액션 바 */}
-      <div className="flex justify-end pt-4 pb-2 sticky bottom-[calc(max(10px,env(safe-area-inset-bottom)-12px)+66px)] sm:bottom-6 z-30 pointer-events-auto">
+      {/* 전체 저장 플로팅 액션 바 (설정을 고치는 탭에서만) */}
+      {EDIT_TABS.has(activeSubTab) && <div className="flex justify-end pt-4 pb-2 sticky bottom-[calc(max(10px,env(safe-area-inset-bottom)-12px)+66px)] sm:bottom-6 z-30 pointer-events-auto">
         <button 
           onClick={handleSave}
           disabled={saving}
@@ -315,7 +320,7 @@ export function AdminSystemTab({
           <Save className="w-4 h-4" />
           <span>{saving ? '시스템 설정 저장 중...' : '모든 시스템 설정 저장'}</span>
         </button>
-      </div>
+      </div>}
     </div>
   );
 }

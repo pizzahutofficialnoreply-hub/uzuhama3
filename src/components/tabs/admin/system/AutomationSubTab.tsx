@@ -1,20 +1,10 @@
-import { BackupCard } from './BackupCard';
-import { ReadStatsCard } from './ReadStatsCard';
-import { VisitStatsCard } from './VisitStatsCard';
-import { DataCheckCard } from './DataCheckCard';
 import React, { useCallback, useEffect, useState } from 'react';
-import { WeeklyReportCard } from './WeeklyReportCard';
-import { AdminSecurityCard } from './AdminSecurityCard';
-import { SelfTestCard } from './SelfTestCard';
-import { SearchTuningCard } from './SearchTuningCard';
-import { ClientErrorsCard } from './ClientErrorsCard';
-import { TestModeCard } from './TestModeCard';
 import { doc, getDoc, setDoc } from 'firebase/firestore';
 import { Activity, AlertTriangle, CheckCircle2, Loader2, Play, RefreshCw } from 'lucide-react';
 import { auth, db } from '../../../../lib/firebase';
 
 /**
- * 관리자 > 시스템 > 자동 시스템
+ * 관리자 > 시스템 > 자동화
  * 사이트가 혼자 돌리는 일들(알림 자동 확인, 검색 색인 채우기, 채널 영상·쇼츠·재생목록 받기)의 상태를 보고 바로 실행
  * - 이 화면을 열 때만 문서 몇 개를 읽음 (방문자 읽기와 무관)
  */
@@ -104,15 +94,6 @@ export function AutomationSubTab() {
       <div className="flex justify-end">
         <button type="button" onClick={load} className={`${btn} bg-zinc-100 dark:bg-zinc-800`}><RefreshCw className="w-3.5 h-3.5" /> 새로 보기</button>
       </div>
-      <VisitStatsCard />
-      <ReadStatsCard />
-      <BackupCard />
-      <AdminSecurityCard />
-      <SelfTestCard />
-      <WeeklyReportCard />
-      <DataCheckCard />
-      <SearchTuningCard />
-      <ClientErrorsCard />
 
       <Card title="알림 자동 확인 (방송 시작·유력 시간)" ok={tick ? tickOk : null}>
         <p className="text-xs text-zinc-600 dark:text-zinc-300">마지막 실행: <b>{ago(lastRun)}</b>{tick?.lastResult?.live ? ` · 방송 ${tick.lastResult.live}` : ''}{tick?.lastResult?.prob?.final != null ? ` · 확률 ${Number(tick.lastResult.prob.final).toFixed(0)}%` : ''}</p>
@@ -182,8 +163,6 @@ export function AutomationSubTab() {
         </button>
         {out.ytsync && <p className="text-[length:calc(11px*var(--fs,1))] text-red-500">{out.ytsync}</p>}
       </Card>
-
-      <TestModeCard />
 
       <Card title="사이트 수정 → 자동 버전·패치 진행 안내 공지" ok={hotfixOn === null ? null : hotfixOn}>
         <p className="text-[length:calc(11px*var(--fs,1))] text-zinc-500 break-keep">패치노트를 따로 쓰지 않고 올린 수정이 쌓이면, 마지막 수정 뒤 20분 동안 더 없을 때 버전을 올리고(새 기능 1.2.0→1.2.1, 고치기만 1.2.0→1.2.0.1) 패치노트 글과 '[안내] 11/20(금) 19:22 패치 진행 사항 안내' 띠 공지를 자동으로 올려요.</p>
