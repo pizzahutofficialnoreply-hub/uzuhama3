@@ -20,15 +20,14 @@ jobs:
           const snap = await db.collection('youtube_cache').get();
           for (const d of snap.docs) { const s = JSON.stringify(d.data()); const i = s.indexOf('비명 지르는 순간'); if (i >= 0) { const ids = [...s.slice(Math.max(0, i - 600), i + 300).matchAll(/"([A-Za-z0-9_-]{11})"/g)].map((m) => m[1]); console.log('ID', d.id, [...new Set(ids)].join(' ')); } }
           JS
-          node a.mjs | tee ids.txt
-          for v in $(grep ^ID ids.txt | cut -d' ' -f3- | tr ' ' '\n' | sort -u | head -8); do
+          true
+          for v in p59s4mXoBrs; do
             curl -s "$B/api/videos/meta?comments=$v&order=relevance" > c.json
             V=$v python3 - <<'PY'
           import json,os
           j=json.load(open('c.json'))
-          if (j.get('total') or 0) < 1000: raise SystemExit
-          print('RES vid',os.environ['V'],j.get('total'))
-          for c in j.get('items',[])[:20]:
+                    print('RES vid',os.environ['V'],j.get('total'))
+          for c in j.get('items',[])[:40]:
             t=c['text']
             if any(k in t for k in ['엉덩','허리','순수체급']) or 'Emily' in c['author']:
               print('RES', c['author'], ' '.join(hex(ord(ch)) if not ('가'<=ch<='힣' or 'ㄱ'<=ch<='ㆎ') else ch for ch in t).replace('{','(').replace('}',')'))
