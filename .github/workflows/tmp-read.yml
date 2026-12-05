@@ -5,19 +5,32 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - run: |
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - env:
+          SA: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_UZUHAMA }}
+        run: |
           B=$(grep -o 'https://[a-z0-9.-]*vercel\.app' firebase.json | head -1)
-          curl -s "$B/api/videos/shorts" > s.json; head -c 300 s.json | tr "{}" "()"; echo
-          v=$(python3 -c "import json,re;s=open('s.json').read();i=s.find('비명 지르는');print(re.findall(r'[A-Za-z0-9_-]{11}',s[max(0,i-400):i+400]))" ); echo "RES ids $v"
-          for v in $(python3 -c "import json,re;s=open('s.json').read();i=s.find('비명 지르는');print(' '.join(dict.fromkeys(re.findall(r'\"([A-Za-z0-9_-]{11})\"',s[max(0,i-400):i+400]))))"); do
-          curl -s "$B/api/videos/meta?comments=$v&order=relevance" > c.json
-          python3 - <<'PY'
-          import json
+          mkdir w && cd w && npm init -y >/dev/null && npm i firebase-admin@14 >/dev/null 2>&1
+          cat > a.mjs <<'JS'
+          import { initializeApp, cert } from 'firebase-admin/app';
+          import { getFirestore } from 'firebase-admin/firestore';
+          const sa = JSON.parse(process.env.SA); sa.private_key = sa.private_key.replace(/\\n/g, '\n');
+          const db = getFirestore(initializeApp({ credential: cert(sa) }));
+          const snap = await db.collection('youtube_cache').get();
+          for (const d of snap.docs) { const s = JSON.stringify(d.data()); const i = s.indexOf('비명 지르는 순간'); if (i >= 0) { const ids = [...s.slice(Math.max(0, i - 600), i + 300).matchAll(/"([A-Za-z0-9_-]{11})"/g)].map((m) => m[1]); console.log('ID', d.id, [...new Set(ids)].join(' ')); } }
+          JS
+          node a.mjs | tee ids.txt
+          for v in $(grep ^ID ids.txt | cut -d' ' -f3- | tr ' ' '\n' | sort -u | head -8); do
+            curl -s "$B/api/videos/meta?comments=$v&order=relevance" > c.json
+            V=$v python3 - <<'PY'
+          import json,os
           j=json.load(open('c.json'))
-          print('RES total',j.get('total'))
+          if (j.get('total') or 0) < 1000: raise SystemExit
+          print('RES vid',os.environ['V'],j.get('total'))
           for c in j.get('items',[])[:20]:
             t=c['text']
-            odd=[hex(ord(ch)) for ch in t if not ('가'<=ch<='힣' or ch.isascii() or 'ㄱ'<=ch<='ㆎ')]
-            print('RES',c['author'][:14],c.get('replyCount'),repr(t[:90]).replace('{','(').replace('}',')'),odd[:12])
+            if any(k in t for k in ['엉덩','허리','순수체급']) or 'Emily' in c['author']:
+              print('RES', c['author'], ' '.join(hex(ord(ch)) if not ('가'<=ch<='힣' or 'ㄱ'<=ch<='ㆎ') else ch for ch in t).replace('{','(').replace('}',')'))
           PY
           done
