@@ -1,0 +1,22 @@
+name: tmp-read
+on: workflow_dispatch
+jobs:
+  r:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: |
+          npm ci --ignore-scripts >/dev/null 2>&1
+          curl -s https://uzuhama.web.app/data/snapshot_logs.json -o snap.json
+          cat > r.ts <<'TS'
+          import { readFileSync } from 'node:fs';
+          import { buildRecap } from './src/utils/yearRecap';
+          const snap = JSON.parse(readFileSync('snap.json', 'utf8'));
+          const logs: Record<string, any> = {};
+          for (const m of snap.months || []) for (const [k, l] of Object.entries(m.items || {})) { if (l && (l as any).date) logs[(l as any).id || k] = { ...(logs[(l as any).id || k] || {}), ...(l as any) }; }
+          const r: any = buildRecap(logs as any, 2026);
+          for (const g of r.topGames) console.log('G', g.name, g.count, 'videos', g.videos.length, 'first', g.videoTitle, '|', g.videos.slice(0, 4).map((v: any) => v.date + ' ' + v.title.slice(0, 25) + (v.live ? '(live)' : '')).join(' ; '));
+          TS
+          npx tsx r.ts
