@@ -4,10 +4,10 @@
  *  - 댓글 속 시간(12:34)을 누르면 위 영상이 그 시간으로 (onSeek 이 있을 때)
  *  - 서버(api/videos/meta?comments)가 유튜브에서 받아 30분 캐시 · DB 는 안 씀 · 공개 댓글 원문 그대로
  */
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { motion, AnimatePresence } from 'motion/react';
-import { X, ThumbsUp, ThumbsDown, ChevronDown, ChevronUp, Loader2, MessageSquare, MessageSquareText, MoreHorizontal } from 'lucide-react';
+import { X, ThumbsUp, ChevronDown, ChevronUp, Loader2, MessageSquare, MoreHorizontal } from 'lucide-react';
 import { useBackToClose } from '../../hooks/useBackToClose';
 import { isBetaSite } from '../../utils/channel';
 
@@ -50,13 +50,13 @@ const num = (n: number) => (n >= 10000 ? `${Math.round(n / 1000) / 10}만` : n >
 function Body({ text, onSeek }: { text: string; onSeek?: (t: number) => void }) {
   const parts = text.split(/(\b(?:\d{1,2}:)?\d{1,2}:\d{2}\b)/g);
   return (
-    <p className="font-pro mt-0.5 text-[length:calc(15px*var(--fs,1))] leading-[1.45] text-zinc-900 dark:text-zinc-100 whitespace-pre-wrap break-words [&_span]:font-pro">
+    <p className="font-pro mt-0.5 text-[length:calc(13.5px*var(--fs,1))] leading-[1.55] text-zinc-900 dark:text-zinc-100 whitespace-pre-wrap [overflow-wrap:anywhere]">
       {parts.map((p, i) => {
         if (i % 2 === 1 && onSeek) {
           const sec = p.split(':').map(Number).reduce((a, b) => a * 60 + b, 0);
-          return <button key={i} type="button" onClick={() => onSeek(sec)} className="text-blue-500 dark:text-blue-400 cursor-pointer">{p}</button>;
+          return <button key={i} type="button" onClick={() => onSeek(sec)} className="font-pro text-blue-500 dark:text-blue-400 cursor-pointer">{p}</button>;
         }
-        return <span key={i}>{p}</span>;
+        return p;
       })}
     </p>
   );
@@ -65,9 +65,8 @@ function Body({ text, onSeek }: { text: string; onSeek?: (t: number) => void }) 
 const LINE = 'border-zinc-300 dark:border-zinc-700';
 const ytLink = (vid: string, cid: string) => `https://www.youtube.com/watch?v=${vid}&lc=${encodeURIComponent(cid)}`;
 
-/** 댓글 한 줄 (요즘 유튜브 댓글 모양: 이름·시간 → 본문 → 👍 수 · 👎 · 답글 아이콘, 오른쪽 ⋯) */
+/** 댓글 한 줄: 이름·시간 → 본문 → 👍 수, 오른쪽 ⋯(유튜브에서 보기) */
 function Row({ c, vid, small, onSeek }: { c: C; vid: string; small?: boolean; onSeek?: (t: number) => void }) {
-  const icon = 'w-[18px] h-[18px]';
   return (
     <div className="flex gap-3">
       <a href={c.channel || undefined} target="_blank" rel="noopener noreferrer" className="shrink-0 relative z-[1]">
@@ -76,21 +75,61 @@ function Row({ c, vid, small, onSeek }: { c: C; vid: string; small?: boolean; on
       </a>
       <div className="min-w-0 flex-1">
         <div className="flex items-start gap-2">
-          <p className="flex-1 min-w-0 text-[length:calc(12.5px*var(--fs,1))] text-zinc-500 dark:text-zinc-400 truncate">{c.author} · {ago(c.at)}{c.edited ? '(수정됨)' : ''}</p>
+          <p className="flex-1 min-w-0 text-[length:calc(12px*var(--fs,1))] leading-[1.6] text-zinc-500 dark:text-zinc-400 truncate">{c.author} · {ago(c.at)}{c.edited ? '(수정됨)' : ''}</p>
           <a href={ytLink(vid, c.id)} target="_blank" rel="noopener noreferrer" aria-label="YouTube에서 이 댓글 보기" className="-mt-1 -mr-1 p-1 text-zinc-500 dark:text-zinc-400"><MoreHorizontal className="w-4 h-4" /></a>
         </div>
         <Body text={c.text} onSeek={onSeek} />
-        <div className="mt-2 flex items-center gap-5 text-[length:calc(12.5px*var(--fs,1))] text-zinc-600 dark:text-zinc-300">
-          <span className="inline-flex items-center gap-1.5"><ThumbsUp className={icon} />{c.likes > 0 ? num(c.likes) : ''}</span>
-          <ThumbsDown className={icon} />
-          <a href={ytLink(vid, c.id)} target="_blank" rel="noopener noreferrer" aria-label="YouTube에서 답글 달기"><MessageSquareText className={icon} /></a>
+        <div className="mt-1.5 flex items-center text-[length:calc(12px*var(--fs,1))] text-zinc-600 dark:text-zinc-300">
+          <span className="inline-flex items-center gap-1.5"><ThumbsUp className="w-4 h-4" />{c.likes > 0 ? num(c.likes) : ''}</span>
         </div>
       </div>
     </div>
   );
 }
 
-/** 답글 칸: 부모 사진에서 내려오는 줄 + 답글마다 둥글게 꺾인 줄 (유튜브처럼) */
+/** 위 댓글(head) 아래로 가지(nodes)를 그림: 사진에서 내려오는 줄 + 가지마다 둥글게 꺾인 줄. 줄은 마지막 가지에서 끝남 */
+function Tree({ head, stem, top, pad, nodes }: { head: ReactNode; stem: number; top: number; pad: number; nodes: { key: string; el: ReactNode }[] }) {
+  if (!nodes.length) return <>{head}</>;
+  const x = stem - pad;
+  return (
+    <div>
+      <div className="relative">
+        <span className={`absolute border-l-2 ${LINE}`} style={{ left: stem, top, bottom: -12 }} aria-hidden />
+        {head}
+      </div>
+      <div className="pt-3 space-y-4" style={{ paddingLeft: pad }}>
+        {nodes.map((n, i) => (
+          <div key={n.key} className="relative">
+            <span className={`absolute -top-4 h-[28px] border-l-2 border-b-2 rounded-bl-[14px] ${LINE}`} style={{ left: x, width: -x - 5 }} aria-hidden />
+            {i < nodes.length - 1 && <span className={`absolute top-0 -bottom-4 border-l-2 ${LINE}`} style={{ left: x }} aria-hidden />}
+            {n.el}
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+type N = C & { kids?: N[] };
+const handle = (s: string) => s.trim().replace(/^@+/, '').toLowerCase();
+/** 답글 정리: 오래된 순 · '@누구'로 시작하는 답글은 그 사람 답글 밑으로 (한 단계까지, 원댓 작성자를 부른 건 그대로) */
+export function nestReplies(parentAuthor: string, list: C[]): N[] {
+  const sorted = [...list].sort((a, b) => (Date.parse(a.at) || 0) - (Date.parse(b.at) || 0));
+  const roots: N[] = [];
+  const home = new Map<string, N>(); // 답글 단 사람 → 그 사람이 들어가 있는 1단 답글
+  const top = handle(parentAuthor);
+  for (const r of sorted) {
+    const n: N = { ...r };
+    const m = r.text.match(/^\s*@+([^\s@]+)/);
+    const h = m ? m[1].toLowerCase() : '';
+    const to = h && h !== top ? home.get(h) : undefined;
+    if (to) { (to.kids ||= []).push(n); if (!home.has(handle(r.author))) home.set(handle(r.author), to); }
+    else { roots.push(n); home.set(handle(r.author), n); }
+  }
+  return roots;
+}
+
+/** 원댓 + 답글 */
 function Thread({ c, vid, onSeek }: { c: C & { first?: C | null }; vid: string; onSeek?: (t: number) => void }) {
   const [more, setMore] = useState<C[] | null>(null);
   const [next, setNext] = useState('');
@@ -104,43 +143,28 @@ function Thread({ c, vid, onSeek }: { c: C & { first?: C | null }; vid: string; 
     } finally { setBusy(false); }
   };
   const count = c.replyCount || 0;
-  // 보이는 답글: 펼치기 전엔 첫 답글 하나 · 펼치면 전부(첫 답글과 겹치는 건 한 번만)
-  const shown: C[] = more && open ? more : c.first ? [c.first] : [];
-  const left = count - shown.length;
+  // 보이는 답글: 펼치기 전엔 첫 답글 하나 · 펼치면 전부
+  const raw: C[] = more && open ? more : c.first ? [c.first] : [];
+  const left = count - raw.length;
   const tail = (more && open) ? (next ? 'more' : 'hide') : left > 0 ? 'more' : more ? 'hide' : null;
-  const kids = shown.length + (tail ? 1 : 0);
-  return (
-    <div className="relative">
-      {/* 부모 사진 아래로 내려오는 줄 */}
-      {kids > 0 && <span className={`absolute left-[17px] top-10 bottom-0 border-l-2 ${LINE}`} aria-hidden />}
-      <Row c={c} vid={vid} onSeek={onSeek} />
-      {kids > 0 && (
-        <div className="pl-12 pt-3 space-y-4">
-          {shown.map((r, i) => (
-            <div key={r.id} className="relative">
-              <span className={`absolute -left-[31px] -top-4 h-[28px] w-[26px] border-l-2 border-b-2 rounded-bl-[14px] ${LINE}`} aria-hidden />
-              {(i < kids - 1) && <span className={`absolute -left-[31px] top-0 -bottom-4 border-l-2 ${LINE}`} aria-hidden />}
-              <Row c={r} vid={vid} small onSeek={onSeek} />
-            </div>
-          ))}
-          {tail && (
-            <div className="relative">
-              <span className={`absolute -left-[31px] -top-4 h-[28px] w-[26px] border-l-2 border-b-2 rounded-bl-[14px] ${LINE}`} aria-hidden />
-              {tail === 'more' ? (
-                <button type="button" onClick={() => { if (more && open) void load2(next); else if (more) setOpen(true); else void load2(); }} className="inline-flex items-center gap-1 text-[length:calc(14px*var(--fs,1))] font-bold text-zinc-900 dark:text-white cursor-pointer">
-                  {more && open ? '답글 더보기' : `답글 ${left}개`} <ChevronDown className="w-4 h-4" /> {busy && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
-                </button>
-              ) : (
-                <button type="button" onClick={() => setOpen(false)} className="inline-flex items-center gap-1 text-[length:calc(14px*var(--fs,1))] font-bold text-zinc-900 dark:text-white cursor-pointer">
-                  답글 숨기기 <ChevronUp className="w-4 h-4" />
-                </button>
-              )}
-            </div>
-          )}
-        </div>
-      )}
-    </div>
-  );
+  const tree = nestReplies(c.author, raw);
+  const btn = 'inline-flex items-center gap-1 text-[length:calc(13.5px*var(--fs,1))] font-bold text-zinc-900 dark:text-white cursor-pointer';
+  const nodes = tree.map((r) => ({
+    key: r.id,
+    el: <Tree head={<Row c={r} vid={vid} small onSeek={onSeek} />} stem={11} top={28} pad={36}
+      nodes={(r.kids || []).map((k) => ({ key: k.id, el: <Row c={k} vid={vid} small onSeek={onSeek} /> }))} />,
+  }));
+  if (tail) nodes.push({
+    key: '_tail',
+    el: tail === 'more' ? (
+      <button type="button" onClick={() => { if (more && open) void load2(next); else if (more) setOpen(true); else void load2(); }} className={btn}>
+        {more && open ? '답글 더보기' : `답글 ${left}개`} <ChevronDown className="w-4 h-4" /> {busy && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+      </button>
+    ) : (
+      <button type="button" onClick={() => setOpen(false)} className={btn}>답글 숨기기 <ChevronUp className="w-4 h-4" /></button>
+    ),
+  });
+  return <Tree head={<Row c={c} vid={vid} onSeek={onSeek} />} stem={17} top={40} pad={48} nodes={nodes} />;
 }
 
 export function CommentsSheet({ videoId, open, onClose, onSeek, zIndex = 420 }: { videoId: string; open: boolean; onClose: () => void; onSeek?: (t: number) => void; zIndex?: number }) {
@@ -209,7 +233,7 @@ export function CommentsSheet({ videoId, open, onClose, onSeek, zIndex = 420 }: 
             {state === 'ok' && !items.length && <p className="py-10 text-center text-sm text-zinc-500">아직 댓글이 없어요.</p>}
             {items.map((c) => <Thread key={c.id} c={c} vid={videoId} onSeek={onSeek} />)}
             {next && state === 'ok' && <div className="py-3 flex justify-center"><Loader2 className="w-5 h-5 animate-spin text-zinc-300" /></div>}
-            <p className="pt-2 pb-4 text-center text-[11px] text-zinc-400">YouTube 댓글 · 댓글 쓰기·좋아요는 YouTube에서</p>
+            <p className="pt-2 pb-4 text-center text-[11px] text-zinc-400">YouTube 댓글 · ⋯ 을 누르면 YouTube에서 답글·좋아요</p>
           </div>
         </motion.div>
       )}
