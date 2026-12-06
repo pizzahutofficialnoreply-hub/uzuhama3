@@ -44,3 +44,21 @@ describe('nestReplies 실제 모양', () => {
     expect(t[0].kids?.[0].kids?.map((n) => n.id)).toEqual(['h', 'x']);
   });
 });
+
+describe('nestReplies 붙어 쓴 멘션', () => {
+  it("'@이름정확히는'처럼 글자가 붙어도 이름을 알아보고, 미리보기 답글도 그 밑으로 · 그 묶음이 맨 위", () => {
+    const x = (id: string, au: string, text: string, likes: number, at: string) => ({ ...r(id, au, text, at), likes });
+    const t = nestReplies('@Top', [
+      x('q', '@다른사람', '인정', 99, '2026-01-01'),
+      x('b', '@뽀롭-s1ne', '살려고 발버둥 치는 지구의 자연', 9, '2026-01-02'),
+      x('j', '@Jihp-012', '@뽀롭-s1ne정확히는 인간이 문제', 1, '2026-01-03'),
+    ], 'relevance', 'j');
+    expect(t.map((n) => n.id)).toEqual(['b', 'q']);
+    expect(t[0].kids?.map((n) => n.id)).toEqual(['j']);
+    expect((t[0].kids?.[0] as { at_?: string }).at_).toBe('@뽀롭-s1ne');
+  });
+  it('이름이 더 길게 이어지는 다른 사람(@abc vs ab)은 붙이지 않음', () => {
+    const t = nestReplies('@Top', [r('a', '@ab', '글', '2026-01-01'), r('b', '@B', '@abc 안녕', '2026-01-02')]);
+    expect(t.map((n) => n.id)).toEqual(['a', 'b']);
+  });
+});

@@ -1,9 +1,10 @@
 import { shareLink } from '../../utils/channel';
+import { layerHandledPop } from '../../hooks/useBackToClose';
 import { useSpeedHold, ScrubBar } from './SpeedHold';
 import { cn } from '../../utils';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Bookmark, ChevronDown, ChevronUp, EyeOff, Flag, Layers, Link2, MessageSquare, Volume2, VolumeX, X } from 'lucide-react';
+import { Bookmark, Film, ChevronDown, ChevronUp, EyeOff, Flag, Layers, Link2, MessageSquare, Volume2, VolumeX, X } from 'lucide-react';
 import { CommentsSheet, commentsEnabled } from './CommentsSheet';
 import { requestReport } from './ItemMenu';
 import { requestSave } from '../../utils/myPlaylists';
@@ -276,7 +277,8 @@ export function ShortsPlayer({ items, startIndex, onClose, allLogs, autoNext = f
     const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
     window.history.pushState({ shortsPlayer: true }, '');
-    const onPop = () => onClose();
+    // 댓글창 같은 위 창을 닫느라 생긴 뒤로 가기는 쇼츠를 닫지 않음
+    const onPop = () => { if (layerHandledPop()) return; onClose(); };
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') window.history.back();
       if (e.key === 'ArrowDown' || e.key === 'PageDown') { e.preventDefault(); go(1); }
@@ -464,36 +466,56 @@ export function ShortsPlayer({ items, startIndex, onClose, allLogs, autoNext = f
           {/* 아래: 제목·날짜·링크 */}
           <div className="absolute bottom-0 inset-x-0 p-4 pb-[calc(max(1rem,env(safe-area-inset-bottom))+14px)] bg-gradient-to-t from-black/75 via-black/35 to-transparent pointer-events-none">
             {/* 제목·날짜를 누르면: 카드 확장의 내용(영상 칸·추천 영상 빼고)이 아래에서 반쯤 올라옴 */}
-            <button type="button" onClick={() => { setInfoFull(false); setInfoOpen(true); }} className="pointer-events-auto block w-full text-left cursor-pointer active:opacity-70" aria-label="이 쇼츠 자세히 보기">
+            <button type="button" onClick={() => { setInfoFull(false); setInfoOpen(true); }} className="pointer-events-auto block w-[calc(100%-4rem)] text-left cursor-pointer active:opacity-70" aria-label="이 쇼츠 자세히 보기">
               <p className="text-[length:calc(15px*var(--fs,1))] font-bold leading-snug line-clamp-2 break-keep">{cleanShortsTitle(cur.title) || '유튜브 쇼츠'}</p>
               {cur.caption && <p className="mt-1 text-xs text-white/70">{cur.caption}</p>}
             </button>
-            <div className="mt-3 flex items-center gap-2 pointer-events-auto">
-              {cur.liveUrl && (
-                <button type="button" data-lp={extractYoutubeId(cur.liveUrl) || undefined} data-lp-title={`${cur.caption || ''} 생방송`.trim()} onClick={() => openVideo(cur.liveUrl!, `${cur.caption || ''} 생방송`.trim(), '생방송')} className="h-9 px-3 rounded-full bg-white/15 backdrop-blur-md flex items-center gap-1.5 text-xs font-semibold cursor-pointer">
-                  <PlaySquare className="w-4 h-4" /> 생방송
-                </button>
-              )}
-              {cur.editUrl && (
-                <button type="button" data-lp={extractYoutubeId(cur.editUrl) || undefined} data-lp-title={editTitleOf(cur.editUrl) || '편집본'} onClick={() => openVideo(cur.editUrl!, editTitleOf(cur.editUrl) || '편집본', '편집본')} className="h-9 px-3 rounded-full bg-white/15 backdrop-blur-md flex items-center gap-1.5 text-xs font-semibold cursor-pointer">
-                  <YoutubeLogo className="w-4 h-4" /> 편집본
-                </button>
-              )}
-              {commentsEnabled() && (
-                <button type="button" onClick={() => setCommentsOpen(true)} className="h-9 px-3 rounded-full bg-white/15 backdrop-blur-md flex items-center gap-1.5 text-xs font-semibold cursor-pointer" aria-label="댓글">
-                  <MessageSquare className="w-4 h-4" /> 댓글
-                </button>
-              )}
-              <a href={tm.cur >= 2 ? `https://youtu.be/${idOf(index)}?t=${Math.floor(tm.cur)}` : `https://www.youtube.com/shorts/${idOf(index)}`} onClick={() => { command('pauseVideo'); setPaused(true); }} target="_blank" rel="noreferrer" className="h-9 px-3 rounded-full bg-white/15 backdrop-blur-md flex items-center text-xs font-semibold">
-                유튜브에서 보기
-              </a>
-              {!!cur.compilation?.length && (
+            {!!cur.compilation?.length && (
+              <div className="mt-3 flex items-center gap-2 pointer-events-auto">
                 <button type="button" onClick={() => { setSheetFull(false); setSheetOpen(true); }} className="h-9 px-3 rounded-full bg-purple-600/90 backdrop-blur-md flex items-center gap-1 text-xs font-bold cursor-pointer">
                   <Layers className="w-4 h-4" /> 자세히 보기 · {cur.compilation.length}
                 </button>
-              )}
-            </div>
+              </div>
+            )}
           </div>
+          {/* 오른쪽 버튼 줄: 생방송 · 편집본 · 유튜브 · 댓글 · 저장 · 공유 · 신고 */}
+          {(() => {
+            const vid = idOf(index);
+            const btn = 'pointer-events-auto flex flex-col items-center gap-1 cursor-pointer active:opacity-70';
+            const ic = 'w-11 h-11 rounded-full bg-black/35 backdrop-blur-md flex items-center justify-center';
+            const lb = 'text-[11px] font-semibold drop-shadow-[0_1px_2px_rgba(0,0,0,0.8)]';
+            return (
+              <div className="absolute right-2 bottom-[calc(max(1rem,env(safe-area-inset-bottom))+24px)] flex flex-col items-center gap-3.5 pointer-events-none">
+                {cur.liveUrl && (
+                  <button type="button" data-lp={extractYoutubeId(cur.liveUrl) || undefined} data-lp-title={`${cur.caption || ''} 생방송`.trim()} onClick={() => openVideo(cur.liveUrl!, `${cur.caption || ''} 생방송`.trim(), '생방송')} className={btn} aria-label="생방송 보기">
+                    <span className={ic}><PlaySquare className="w-6 h-6" /></span><span className={lb}>생방송</span>
+                  </button>
+                )}
+                {cur.editUrl && (
+                  <button type="button" data-lp={extractYoutubeId(cur.editUrl) || undefined} data-lp-title={editTitleOf(cur.editUrl) || '편집본'} onClick={() => openVideo(cur.editUrl!, editTitleOf(cur.editUrl) || '편집본', '편집본')} className={btn} aria-label="편집본 보기">
+                    <span className={ic}><Film className="w-6 h-6" /></span><span className={lb}>편집본</span>
+                  </button>
+                )}
+                <a href={tm.cur >= 2 ? `https://youtu.be/${vid}?t=${Math.floor(tm.cur)}` : `https://www.youtube.com/shorts/${vid}`} onClick={() => { command('pauseVideo'); setPaused(true); }} target="_blank" rel="noreferrer" className={btn} aria-label="유튜브에서 보기">
+                  <span className={ic}><YoutubeLogo className="w-6 h-6" /></span><span className={lb}>유튜브</span>
+                </a>
+                {commentsEnabled() && (
+                  <button type="button" onClick={() => setCommentsOpen(true)} className={btn} aria-label="댓글">
+                    <span className={ic}><MessageSquare className="w-6 h-6" /></span><span className={lb}>댓글</span>
+                  </button>
+                )}
+                <button type="button" onClick={() => requestSave({ id: vid, kind: 'short', title: cur.title || '' })} className={btn} aria-label="저장">
+                  <span className={ic}><Bookmark className="w-6 h-6" /></span><span className={lb}>저장</span>
+                </button>
+                <button type="button" onClick={() => { shareTextOrClipboard(shortsShare(vid), '쇼츠 공유').catch(() => {}); }} className={btn} aria-label="공유">
+                  <span className={ic}><ShareBoxArrowIcon className="w-6 h-6" /></span><span className={lb}>공유</span>
+                </button>
+                <button type="button" onClick={() => requestReport({ id: vid, kind: 'short', title: cur.title || '', search: { query: '', concepts: [], understood: '' } })} className={btn} aria-label="신고">
+                  <span className={ic}><Flag className="w-6 h-6" /></span><span className={lb}>신고</span>
+                </button>
+              </div>
+            );
+          })()}
           {/* 진행바: 끌어서 원하는 곳으로 */}
           {!switching && <ScrubBar cur={tm.cur} dur={tm.dur} className="bottom-[env(safe-area-inset-bottom,0px)]"
             onSeek={(t, final) => { command('seekTo', [t, final]); setTm((p) => ({ ...p, cur: t })); if (final) { command('playVideo'); setPaused(false); } }} />}

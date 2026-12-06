@@ -4,8 +4,9 @@ import { GameLinkCard } from './GameLinkCard';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { motion, AnimatePresence, animate, useMotionValue, useTransform } from 'motion/react';
-import { ChevronDown, EyeOff, Eye, X, ChevronLeft, ChevronRight, MessageSquare } from 'lucide-react';
-import { CommentsSheet, commentsEnabled } from './CommentsSheet';
+import { ChevronDown, EyeOff, Eye, X, ChevronLeft } from 'lucide-react';
+import { CommentsSheet, CommentsPreview, commentsEnabled } from './CommentsSheet';
+import { openVideoCard } from './openVideoCard';
 import { embedSrc, trackYoutubeFrame } from '../../utils/watchHistory';
 import { useBackToClose } from '../../hooks/useBackToClose';
 import { SummaryBody, CompilationSummary, GameStoryBits, loadDetail, goSearch, useDetailUpdates } from './AiSummaryHost';
@@ -113,10 +114,37 @@ function thumbOf(el: HTMLElement | null | undefined): HTMLElement | null {
 
 /** 앱 전체 방송 기록 (기록을 따로 받지 못한 화면에서 공유 글 등을 만들 때) */
 export let appLogs: Record<string, any> | undefined;
+
+/**
+ * 카드 안에서 영상(연결된 생방송·편집본·목록의 영상)을 펼치면 새 칸에 겹쳐서 열림 (처음 카드와 같은 움직임) —
+ * 새 카드를 닫으면 아래 카드가 닫히지 않고 그대로(스크롤 자리 그대로) 보임. 칸은 3개까지.
+ */
+const MAX_LEVELS = 3;
+const LEVEL_Z = 15;
+const occupied: boolean[] = Array.from({ length: MAX_LEVELS }, () => false);
+const shortsAt: boolean[] = Array.from({ length: MAX_LEVELS }, () => false);
+const CHILD_EVENT = 'uzuhama-ai-card-child';
+const CLOSE_ALL_EVENT = 'uzuhama-ai-card-close-all';
+/** 겹쳐 열린 카드를 한꺼번에 닫음 (다른 화면으로 넘어갈 때) */
+const closeAllCards = () => window.dispatchEvent(new Event(CLOSE_ALL_EVENT));
+/** 새로 펼칠 카드를 받을 칸: 쇼츠 보기가 열린 칸이 먼저, 아니면 비어 있는 첫 칸 (다 찼으면 맨 위 칸을 바꿔 씀) */
+function handlerLevel() {
+  for (let l = MAX_LEVELS - 1; l >= 0; l--) if (occupied[l] && shortsAt[l]) return l;
+  let l = 0;
+  while (l < MAX_LEVELS - 1 && occupied[l]) l++;
+  return l;
+}
+
 export function AiCardExpandHost({ logs }: { logs?: Record<string, any> } = {}) {
   appLogs = logs;
+  return <>{Array.from({ length: MAX_LEVELS }, (_, l) => <CardLayer key={l} level={l} logs={logs} />)}</>;
+}
+
+function CardLayer({ logs, level }: { logs?: Record<string, any>; level: number }) {
+  const Z = 320 + level * LEVEL_Z;
   const [t, setT] = useState<Target | null>(null);
   const [closing, setClosing] = useState(false);
+  occupied[level] = Boolean(t) && !closing;
   const [to, setTo] = useState<Rect>(() => (typeof window !== 'undefined' ? finalRect() : { top: 0, left: 0, width: 0, height: 0 }));
   const [data, setData] = useState<any>(null);
   const [open, setOpen] = useState(true);
@@ -129,9 +157,11 @@ export function AiCardExpandHost({ logs }: { logs?: Record<string, any> } = {}) 
   const [tab, setTab] = useState<'sum' | 'script'>('sum');
   const [subOn, setSubOn] = useState(false);
   const [commentsOpen, setCommentsOpen] = useState(false);
-  useEffect(() => { setCommentsOpen(false); }, [t?.id]);
+  const [commentsFocus, setCommentsFocus] = useState('');
+  useEffect(() => { setCommentsOpen(false); setCommentsFocus(''); }, [t?.id]);
   const [shortsView, setShortsView] = useState<{ items: { url: string; title?: string }[]; i: number } | null>(null);
   const shortsRef = useRef(shortsView); shortsRef.current = shortsView;
+  shortsAt[level] = Boolean(shortsView);
   const tRef = useRef(t); tRef.current = t;
   const keepPlay = useRef(false);
   const slotRef = useRef<HTMLDivElement | null>(null);
@@ -189,6 +219,7 @@ export function AiCardExpandHost({ logs }: { logs?: Record<string, any> } = {}) 
 
   useEffect(() => {
     const on = (e: any) => {
+      if (handlerLevel() !== level) return; // 다른 칸이 받음
       // 펼친 카드에서 연 쇼츠 보기 안에서 다른 영상(생방송·편집본)을 누름: 쇼츠 보기를 닫고 이 카드를 그 영상으로 바꿈
       //  (카드가 쇼츠 보기 뒤에서 바뀌어 안 보이던 것) · 위의 '이전 영상으로'로 원래 카드에 돌아감
       if (shortsRef.current && tRef.current && openRef.current) {
@@ -207,6 +238,7 @@ export function AiCardExpandHost({ logs }: { logs?: Record<string, any> } = {}) 
       setDock(null); keepPlay.current = false;
       // 원래 카드는 들려 올라간 것처럼 자리만 남김
       try { if (e.detail?.src) e.detail.src.style.visibility = 'hidden'; } catch { /* */ }
+      if (level > 0) window.dispatchEvent(new CustomEvent(CHILD_EVENT, { detail: { level, open: true } }));
     };
     window.addEventListener(AI_CARD_EVENT, on);
     const rs = () => setTo(finalRect());
@@ -215,6 +247,28 @@ export function AiCardExpandHost({ logs }: { logs?: Record<string, any> } = {}) 
   }, []);
   const dockRef = useRef<Target | null>(null);
   dockRef.current = dock;
+  // 위에 새 카드가 열리면 이 카드는 영상을 멈추고(댓글 창도 닫고), 새 카드를 닫으면 재생 중이었던 영상을 이어서 틀음
+  const resumeAfterChild = useRef(false);
+  const playerCmd = (func: string) => {
+    try { frame.current?.contentWindow?.postMessage(JSON.stringify({ event: 'command', func, args: [] }), '*'); } catch { /* */ }
+  };
+  useEffect(() => {
+    const onChild = (e: any) => {
+      if (e.detail?.level !== level + 1) return;
+      if (e.detail.open) {
+        resumeAfterChild.current = ytState.current === 1 || ytState.current === 3;
+        if (resumeAfterChild.current) { playerCmd('pauseVideo'); ytState.current = 2; }
+        setCommentsOpen(false);
+      } else if (resumeAfterChild.current) {
+        resumeAfterChild.current = false;
+        playerCmd('playVideo'); ytState.current = 1;
+      }
+    };
+    const onCloseAll = () => closeRef.current?.();
+    window.addEventListener(CHILD_EVENT, onChild);
+    window.addEventListener(CLOSE_ALL_EVENT, onCloseAll);
+    return () => { window.removeEventListener(CHILD_EVENT, onChild); window.removeEventListener(CLOSE_ALL_EVENT, onCloseAll); };
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
   useDetailUpdates(t?.id, setData);
   useEffect(() => {
     setScript(null); setTab('sum'); setNow(0);
@@ -292,12 +346,14 @@ export function AiCardExpandHost({ logs }: { logs?: Record<string, any> } = {}) 
     const r = el?.getBoundingClientRect();
     back.current = r && r.bottom > 0 && r.top < window.innerHeight ? { top: r.top, left: r.left, width: r.width, height: r.height } : { ...t.from, top: window.innerHeight + 40 };
     // 재생 중이면 닫아도 카드 썸네일 자리에서 계속 재생 (화면 밖이면 멈춤)
-    keepPlay.current = Boolean(play && (ytState.current === 1 || ytState.current === 3) && el && r && r.bottom > 0 && r.top < window.innerHeight && !(el as HTMLElement).closest?.('[data-no-dock]'));
+    keepPlay.current = level === 0 && Boolean(play && (ytState.current === 1 || ytState.current === 3) && el && r && r.bottom > 0 && r.top < window.innerHeight && !(el as HTMLElement).closest?.('[data-no-dock]'));
     if (!keepPlay.current) setPlay(null);
     setSettled(false);
     setClosing(true);
     animate(dragY, 0, { duration: 0.3, ease: [0.4, 0, 0.2, 1] });
   };
+  const closeRef = useRef<(() => void) | undefined>(undefined);
+  closeRef.current = close;
   const onTouchStart = (e: React.TouchEvent) => {
     if (closing || e.touches.length !== 1) { drag.current = null; return; }
     // 내용이 맨 위일 때만 (아래로 스크롤해 둔 상태면 그냥 스크롤)
@@ -330,7 +386,7 @@ export function AiCardExpandHost({ logs }: { logs?: Record<string, any> } = {}) 
   useBackToClose(Boolean(t) && !closing, close);
   useEffect(() => {
     if (!t) return;
-    const k = (e: KeyboardEvent) => { if (e.key === 'Escape') close(); };
+    const k = (e: KeyboardEvent) => { if (e.key === 'Escape' && !occupied.slice(level + 1).some(Boolean)) close(); };
     window.addEventListener('keydown', k);
     return () => window.removeEventListener('keydown', k);
   });
@@ -346,25 +402,16 @@ export function AiCardExpandHost({ logs }: { logs?: Record<string, any> } = {}) 
   /** 비슷한 영상 누름: 펼친 채로 그 영상으로 바꿔 바로 재생 */
   // 몰아보기·재생목록 안에서 고른 영상으로 바뀌었을 때 돌아갈 원래 카드
   const [parentT, setParentT] = useState<any>(null);
-  const pickFromList = (id: string, title: string, sub?: string) => {
-    if (!t) return;
-    setParentT(t);
-    setT({ id, title, sub, from: t.from, src: null });
-    setData(null); setPlay({ t: 0 }); setBodyReady(true);
-    scrollEl.current?.scrollTo({ top: 0, behavior: 'smooth' });
+  /** 카드 안 영상·목록의 항목을 누르면: 그 자리에서 새 카드가 겹쳐서 펼쳐짐 (닫으면 이 카드로 돌아옴) */
+  const lastTap = useRef<HTMLElement | null>(null);
+  const openInner = (id: string, title: string, sub?: string, el?: Element | null) => {
+    openVideoCard(id, title, (el as HTMLElement | null) || lastTap.current, sub);
   };
+  const pickFromList = (id: string, title: string, sub?: string) => openInner(id, title, sub);
   const backToParent = () => {
     if (!parentT) return;
     const p = parentT; setParentT(null);
     setT(p); setData(null); setPlay({ t: 0 }); setBodyReady(true);
-    scrollEl.current?.scrollTo({ top: 0, behavior: 'smooth' });
-  };
-  const switchTo = (id: string, title: string, start = 0) => {
-    if (!t) return;
-    try { if (t.src) t.src.style.visibility = ''; } catch { /* */ }
-    const el = document.querySelector(`[data-ai-card="${id}"]`) as HTMLElement | null;
-    setT({ id, title, from: t.from, src: el && el.getBoundingClientRect().width ? el : null });
-    setData(null); setOpen(true); setPlay({ t: start });
     scrollEl.current?.scrollTo({ top: 0, behavior: 'smooth' });
   };
   const toggleSpoil = () => setSpoil((v) => { try { localStorage.setItem(SPOIL_KEY, v ? '0' : '1'); } catch { /* */ } return !v; });
@@ -390,7 +437,8 @@ export function AiCardExpandHost({ logs }: { logs?: Record<string, any> } = {}) 
       }
       keepPlay.current = false;
       setT(null); setClosing(false);
-      window.dispatchEvent(new Event(AI_CARD_CLOSED));
+      if (level === 0) window.dispatchEvent(new Event(AI_CARD_CLOSED));
+      else window.dispatchEvent(new CustomEvent(CHILD_EVENT, { detail: { level, open: false } }));
     } else {
       setSettled(true);
       setBodyReady(true);
@@ -404,7 +452,7 @@ export function AiCardExpandHost({ logs }: { logs?: Record<string, any> } = {}) 
     <>
     <AnimatePresence>
       {t && (
-        <motion.div key="ai-card" className="fixed inset-0 z-[320]" initial={{ opacity: 1 }} exit={{ opacity: 0, transition: { duration: 0 } }}>
+        <motion.div key="ai-card" className="fixed inset-0" style={{ zIndex: Z }} initial={{ opacity: 1 }} exit={{ opacity: 0, transition: { duration: 0 } }}>
           <motion.div className="absolute inset-0" initial={{ opacity: 0 }} animate={{ opacity: closing ? 0 : 1 }} transition={{ duration: closing ? 0.3 : 0.35 }} onClick={close}>
             {/* PC 큰 창: 뒤 화면이 살짝 비치게 (휴대폰은 꽉 채워 가림) */}
             <motion.div className={`absolute inset-0 ${to.pc ? 'bg-black/70 backdrop-blur-sm' : 'bg-black'}`} style={{ opacity: shadeOpacity }} />
@@ -450,7 +498,7 @@ export function AiCardExpandHost({ logs }: { logs?: Record<string, any> } = {}) 
             {!to.wide && <div className="ai-card-seam pointer-events-none absolute inset-x-0 top-0 z-10 h-11" aria-hidden>
               <span className="seam-l1" /><span className="seam-l2" /><span className="seam-l3" />
             </div>}
-            <motion.div ref={scrollEl} className="absolute inset-0 overflow-y-auto overscroll-contain" initial={{ opacity: 0.35 }} animate={{ opacity: closing ? 0 : 1 }} transition={{ duration: closing ? 0.14 : 0.24 }}>
+            <motion.div ref={scrollEl} onClickCapture={(e) => { const el = e.target as HTMLElement; lastTap.current = (el.closest?.('[data-thumb]') || el.closest?.('button, a') || el) as HTMLElement; }} className="absolute inset-0 overflow-y-auto overscroll-contain" initial={{ opacity: 0.35 }} animate={{ opacity: closing ? 0 : 1 }} transition={{ duration: closing ? 0.14 : 0.24 }}>
               <div className={to.wide ? 'pl-5 pr-[calc(env(safe-area-inset-right,0px)+20px)] pt-12 pb-[calc(env(safe-area-inset-bottom,0px)+20px)]' : 'px-5 pt-16 pb-[calc(env(safe-area-inset-bottom,0px)+20px)]'}>
                 {parentT && (
                   <button type="button" onClick={backToParent} className="press-row -ml-2 mb-2 inline-flex items-center gap-1 px-2 py-1.5 rounded-xl text-[length:calc(13px*var(--fs,1))] font-bold text-purple-700 dark:text-purple-300 cursor-pointer">
@@ -461,14 +509,9 @@ export function AiCardExpandHost({ logs }: { logs?: Record<string, any> } = {}) 
                   <h2 className="text-[length:calc(16px*var(--fs,1))] font-black leading-snug text-zinc-900 dark:text-white break-keep">{data?.title || t.title}</h2>
                   {t.sub && <p className="mt-1 text-[length:calc(12px*var(--fs,1))] text-zinc-500 tabular-nums">{t.sub}</p>}
                 </>) : <VideoCardInfo key={t.id} id={t.id} title={data?.title || t.title} sub={t.sub} logs={logs} hideGames={!t.compilation && !t.embed} />}
-                {/* 유튜브 댓글 (베타): 누르면 아래에서 댓글 창 · 영상은 위에서 계속 · 댓글 속 시간을 누르면 그 시간으로 */}
-                {commentsEnabled() && !t.embed && (
-                  <button type="button" onClick={() => setCommentsOpen(true)} className="mt-3 w-full flex items-center gap-2 px-3.5 py-2.5 rounded-2xl bg-zinc-100 dark:bg-zinc-800/70 text-left cursor-pointer">
-                    <MessageSquare className="w-4 h-4 text-zinc-500" />
-                    <span className="text-[length:calc(13px*var(--fs,1))] font-bold text-zinc-900 dark:text-white">댓글</span>
-                    <span className="text-[length:calc(12px*var(--fs,1))] text-zinc-500">YouTube 댓글 보기</span>
-                    <ChevronRight className="w-4 h-4 text-zinc-400 ml-auto" />
-                  </button>
+                {/* 유튜브 댓글 (베타): 인기 댓글이 돌아가며 보임 · 누르면 아래에서 댓글 창이 올라오고 그 댓글이 맨 위로 · 영상은 위에서 계속 · 댓글 속 시간을 누르면 그 시간으로 */}
+                {bodyReady && commentsEnabled() && !t.embed && (
+                  <CommentsPreview key={t.id} videoId={t.id} className="mt-3" onOpen={(fid) => { setCommentsFocus(fid); setCommentsOpen(true); }} />
                 )}
                 {bodyReady && <>
 
@@ -479,7 +522,7 @@ export function AiCardExpandHost({ logs }: { logs?: Record<string, any> } = {}) 
                     <div className="space-y-3">{cardGames.map((g: any, i: number) => (
                       <div key={`${g.name}-${i}`}>
                         <GameLinkCard name={g.name} link={g.link} category={g.category} />
-                        {data?.found && !data.compilation && <GameStoryBits d={data} name={g.name} link={g.link} spoil={spoil} onSearch={(q) => { close(); goSearch(q); }} />}
+                        {data?.found && !data.compilation && <GameStoryBits d={data} name={g.name} link={g.link} spoil={spoil} onSearch={(q) => { closeAllCards(); goSearch(q); }} />}
                       </div>
                     ))}</div>
                   </div>
@@ -487,7 +530,7 @@ export function AiCardExpandHost({ logs }: { logs?: Record<string, any> } = {}) 
                 {/* 연결된 생방송·쇼츠를 AI 요약보다 먼저 (유튜브로 보기는 위 제목 칸에 그대로) */}
                 {!t.compilation && !t.embed && (
                   <div className={cardGames.length > 0 ? '' : '-mt-2'}>
-                    <SimilarVideos part="linked" id={t.id} title={data?.title || t.title} logs={logs} onPick={(id, title) => switchTo(id, title)} onShorts={(items, i, games) => {
+                    <SimilarVideos part="linked" id={t.id} title={data?.title || t.title} logs={logs} onPick={(id, title, el) => openInner(id, title, undefined, el)} onShorts={(items, i, games) => {
                       try { frame.current?.contentWindow?.postMessage(JSON.stringify({ event: 'command', func: 'pauseVideo', args: [] }), '*'); } catch { /* */ }
                       setShortsView({ items: [...items, ...recommendShorts(logs, games, items.map((x) => x.url))], i });
                     }} />
@@ -495,8 +538,8 @@ export function AiCardExpandHost({ logs }: { logs?: Record<string, any> } = {}) 
                 )}
                 {/* 몰아보기·재생목록: 들어 있는 영상(연결된 것)을 먼저, 그다음 AI 요약 */}
                 {t.compilation && isLaugh ? (
-                  <div className="-mx-1.5"><CompLives id={t.id} logs={logs} ranges={data?.ranges} onPick={(id, title) => switchTo(id, title)} onSeek={(s) => seek(s)} /></div>
-                ) : t.extra && <div className="mt-4 -mx-3">{t.extra(close, pickFromList)}</div>}
+                  <div className="-mx-1.5"><CompLives id={t.id} logs={logs} ranges={data?.ranges} onPick={(id, title, el) => openInner(id, title, undefined, el)} onSeek={(s) => seek(s)} /></div>
+                ) : t.extra && <div className="mt-4 -mx-3">{t.extra(closeAllCards, pickFromList)}</div>}
                 {/* (카드 안 'AI 요약·스크립트에서 찾기'는 다른 영상까지 찾아서 없앰 → 위 검색창의 AI 검색에서 찾음) */}
                 {(showSummary || hasScript) && <div data-tour="card-summary" data-open={open ? '1' : '0'} className="mt-4 rounded-2xl border border-purple-100 dark:border-purple-900/50 bg-purple-50/40 dark:bg-purple-950/20">
                   <div className="flex items-center gap-2 px-4 py-3">
@@ -535,9 +578,9 @@ export function AiCardExpandHost({ logs }: { logs?: Record<string, any> } = {}) 
                               <Skeleton className="mt-3 h-16 w-full rounded-2xl" />
                             </div>
                           ) : ready ? (
-                            <SummaryBody d={data} date={findVideo(t.id, logs)?.log?.date} skipGames={cardGames.map((g: any) => g.name)} gameItems={findVideo(t.id, logs)?.log?.games} spoil={spoil} onSeek={(s) => seek(s)} onSearch={(q) => { close(); goSearch(q); }} />
+                            <SummaryBody d={data} date={findVideo(t.id, logs)?.log?.date} skipGames={cardGames.map((g: any) => g.name)} gameItems={findVideo(t.id, logs)?.log?.games} spoil={spoil} onSeek={(s) => seek(s)} onSearch={(q) => { closeAllCards(); goSearch(q); }} />
                           ) : compHas ? (
-                            <CompilationSummary data={data} spoil={spoil} onSeek={(s, id) => seek(s, id)} onSearch={(q) => { close(); goSearch(q); }} />
+                            <CompilationSummary data={data} spoil={spoil} onSeek={(s, id) => seek(s, id)} onSearch={(q) => { closeAllCards(); goSearch(q); }} />
                           ) : null}
                           {tab === 'sum' && showSummary && <p className="mt-4 text-[length:calc(10.5px*var(--fs,1))] text-zinc-400 break-keep">AI가 영상을 보고 정리한 내용이라 틀릴 수 있어요. 시간을 누르면 위에서 그 장면부터 재생돼요.</p>}
                         </div>
@@ -547,7 +590,7 @@ export function AiCardExpandHost({ logs }: { logs?: Record<string, any> } = {}) 
                 </div>}
                 {!t.compilation && !t.embed && (
                   <div className="-mx-1.5">
-                    <SimilarVideos part="similar" id={t.id} title={data?.title || t.title} logs={logs} ai={ready ? data : null} onPick={(id, title) => switchTo(id, title)} onShorts={(items, i, games) => {
+                    <SimilarVideos part="similar" id={t.id} title={data?.title || t.title} logs={logs} ai={ready ? data : null} onPick={(id, title, el) => openInner(id, title, undefined, el)} onShorts={(items, i, games) => {
                       // 쇼츠 보기: 연결된 쇼츠를 다 보고 나면 추천 쇼츠로 이어서 (영상은 멈춤)
                       try { frame.current?.contentWindow?.postMessage(JSON.stringify({ event: 'command', func: 'pauseVideo', args: [] }), '*'); } catch { /* */ }
                       setShortsView({ items: [...items, ...recommendShorts(logs, games, items.map((x) => x.url))], i });
@@ -563,10 +606,10 @@ export function AiCardExpandHost({ logs }: { logs?: Record<string, any> } = {}) 
         </motion.div>
       )}
     </AnimatePresence>
-    {commentsEnabled() && t && <CommentsSheet videoId={t.id} open={commentsOpen} onClose={() => setCommentsOpen(false)} zIndex={360} onSeek={(x) => { setCommentsOpen(false); seek(x); }} />}
-    {shortsView && <ShortsPlayer items={shortsView.items} startIndex={shortsView.i} onClose={() => setShortsView(null)} allLogs={logs} autoNext zIndex={340} />}
+    {commentsEnabled() && t && <CommentsSheet videoId={t.id} open={commentsOpen} onClose={() => setCommentsOpen(false)} zIndex={Z + 40} focusId={commentsFocus} onSeek={(x) => { setCommentsOpen(false); seek(x); }} />}
+    {shortsView && <ShortsPlayer items={shortsView.items} startIndex={shortsView.i} onClose={() => setShortsView(null)} allLogs={logs} autoNext zIndex={Z + 20} />}
     {play && cur && (
-      <div ref={layerRef} className="fixed left-0 top-0 overflow-hidden bg-black" style={{ zIndex: t ? 321 : 40, willChange: 'transform' }} data-testid="ai-card-player">
+      <div ref={layerRef} className="fixed left-0 top-0 overflow-hidden bg-black" style={{ zIndex: t ? Z + 1 : 40, willChange: 'transform' }} data-testid="ai-card-player">
         <iframe
           ref={(el) => { frame.current = el; trackYoutubeFrame(el); }}
           src={cur.embed && !play.id ? cur.embed : embedSrc(play.id || cur.id, play.t ? { start: Math.floor(play.t) } : {})}
