@@ -106,8 +106,10 @@ export function CompilationDetail({ video, allLogs, onClose, onNavigateToCalenda
       r.shorts.forEach((x: any) => { if (!m.shorts.some((y: any) => y.url === x.url)) m.shorts.push(x); });
       m.log = { ...m.log, vods: [...(m.log?.vods || []), ...(r.log?.vods || [])], shorts: [...(m.log?.shorts || []), ...(r.log?.shorts || [])] };
     });
-    return out;
-  }, [dates, logsList, video, isCompilation]);
+    // 같은 영상(또는 같은 날짜 기록)이 두 번 나오지 않게 + 카드 자기 자신은 목록에서 뺌
+    const seenK = new Set<string>();
+    return out.filter((r) => { const k = r.videoId || r.liveUrl || r.date; if (seenK.has(k) || (onPick && r.videoId && r.videoId === ytId)) return false; seenK.add(k); return true; });
+  }, [dates, logsList, video, isCompilation, onPick, ytId]);
 
   const totalPages = Math.max(1, Math.ceil(rows.length / PER_PAGE));
   const pageRows = rows.slice((page - 1) * PER_PAGE, page * PER_PAGE);
@@ -140,7 +142,8 @@ export function CompilationDetail({ video, allLogs, onClose, onNavigateToCalenda
               placeholder={r.date.replace(/-/g, '.')}
               title={r.title}
               href={r.href}
-              badge={`${dayLabel(r.date)} 방송${r.games.length ? ` · ${isCompilation ? r.games[0] : `${r.games.slice(0, 3).join(', ')}${r.games.length > 3 ? ` 외 ${r.games.length - 3}개` : ''}`}` : ''}`}
+              // 카드 안에서는 밖의 영상 목록과 똑같이 (제목 · 업로드일) — 게임 이름 등 덧붙임 없음
+              badge={onPick ? undefined : `${dayLabel(r.date)} 방송${r.games.length ? ` · ${isCompilation ? r.games[0] : `${r.games.slice(0, 3).join(', ')}${r.games.length > 3 ? ` 외 ${r.games.length - 3}개` : ''}`}` : ''}`}
               liveUrl={r.liveUrl || undefined}
               shorts={r.shorts}
             />
