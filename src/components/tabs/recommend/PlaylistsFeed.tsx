@@ -119,7 +119,7 @@ function PlaylistDetail({ playlist, channelTitle, channelThumbnail, matchedIds, 
   const [page, setPage] = useState(1);
   const [savedStyle, setViewStyle] = useViewStyle('playlist');
   // 펼친 카드 안: 몰아보기 안과 같은 통합 영상 카드 (재생·생방송·쇼츠가 한 카드에)
-  const viewStyle = listOnly ? 'card' : savedStyle;
+  const viewStyle = listOnly ? 'list' : savedStyle;
   const basePerPage = usePrefs().collectionPageSize; // 설정에서 조절
   const ITEMS_PER_PAGE = viewStyle === 'list' ? basePerPage * 2 : basePerPage; // 목록 보기는 카드의 2배
   const total = playlist.items.length;
