@@ -1,0 +1,33 @@
+name: tmp-read
+on: workflow_dispatch
+jobs:
+  r:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: npm i firebase-admin@12 --no-save >/dev/null 2>&1
+      - env:
+          SA: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_UZUHAMA }}
+        run: |
+          cat > r.cjs <<'JS'
+          const admin=require('firebase-admin');
+          admin.initializeApp({credential:admin.credential.cert(JSON.parse(process.env.SA))});
+          (async()=>{
+            const db=admin.firestore();
+            const snaps=await db.collection('logs_by_month').get();
+            let n=0;
+            for(const d of snaps.docs){
+              const data=d.data(); const logs=data.logs||data;
+              for(const [k,l] of Object.entries(logs)){
+                if(!l||typeof l!=='object') continue;
+                for(const e of (l.edited||[])){
+                  if(String(e.title||'').includes('버튼 누르면 끝')){
+                    n++; console.log('RES',d.id,k,l.date,'url',e.url,'comp',!!e.isCompilation,!!e.compilationId,'dates',JSON.stringify(e.allBroadcastDates||null).replace(/[{}]/g,''),'games',(e.games||[]).length,'vods',(l.vods||[]).length,'edited',(l.edited||[]).length);
+                  }
+                }
+              }
+            }
+            console.log('RES total',n);
+          })().catch(e=>console.log('RES err',String(e).slice(0,200)));
+          JS
+          node r.cjs
