@@ -10,6 +10,7 @@ import type { BroadcastLog } from '../types';
 import { buildRecap, liveIdsOf, recapYearNow, yearsWithData, type YearRecap } from '../utils/yearRecap';
 import { useVideoMetaMany } from '../hooks/useVideoDuration';
 import { EventArt } from './common/EventArt';
+import { PlaylistRow } from './common/PlaylistRow';
 import { fmtHM } from '../utils/fmtHM';
 import type { RecapVideo } from '../utils/yearRecap';
 import { publicOrigin } from '../utils/channel';
@@ -299,23 +300,11 @@ function AutoPlaylist({ name, videos, onPick }: { name: string; videos: RecapVid
     <div className="px-3">
       <p className="text-[length:calc(13px*var(--fs,1))] font-black text-zinc-900 dark:text-white">자동으로 만든 재생목록</p>
       <p className="mt-0.5 mb-2.5 text-[length:calc(11.5px*var(--fs,1))] text-zinc-500">{name} · 영상 {videos.length}개 · 방송한 순서</p>
-      <ol className="space-y-1.5">
-        {videos.map((v, i) => (
-          <li key={v.id}>
-            <button type="button" onClick={() => onPick(v)} className="w-full flex items-center gap-3 p-1.5 -mx-1.5 rounded-xl text-left hover:bg-zinc-100 dark:hover:bg-zinc-800 cursor-pointer">
-              <span className="w-5 text-center text-[length:calc(12px*var(--fs,1))] font-bold text-zinc-400 tabular-nums">{i + 1}</span>
-              <span className="relative w-24 aspect-video rounded-lg overflow-hidden bg-zinc-200 dark:bg-zinc-800 shrink-0">
-                <img src={`https://i.ytimg.com/vi/${v.id}/mqdefault.jpg`} alt="" loading="lazy" className="w-full h-full object-cover" />
-                {v.live && <span className="absolute left-1 top-1 px-1 rounded bg-black/60 text-[9px] font-bold text-white">생방송</span>}
-              </span>
-              <span className="min-w-0 flex-1">
-                <span className="block text-[length:calc(13px*var(--fs,1))] font-bold text-zinc-900 dark:text-white line-clamp-2 break-keep">{v.title}</span>
-                <span className="block text-[length:calc(11px*var(--fs,1))] text-zinc-500 tabular-nums">{v.date}</span>
-              </span>
-            </button>
-          </li>
+      <ul className="space-y-0.5 -mx-1.5">
+        {videos.map((v) => (
+          <PlaylistRow key={v.id} id={v.id} title={v.title} sub={`${v.live ? '생방송 · ' : ''}${v.date}`} onPick={() => onPick(v)} />
         ))}
-      </ol>
+      </ul>
     </div>
   );
 }

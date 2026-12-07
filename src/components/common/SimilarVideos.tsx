@@ -1,3 +1,4 @@
+import { PlaylistRow } from './PlaylistRow';
 import React, { useMemo, useRef } from 'react';
 import { liveTitle } from '../../utils/liveTitle';
 import { VideoCardInfo } from './VideoCardInfo';
@@ -243,21 +244,22 @@ export function CompLives({ id, logs, ranges, onPick, onSeek }: { id: string; lo
     <section className="mt-6" aria-label="들어 있는 생방송">
       <h3 className="px-1 mb-1 text-[length:calc(13px*var(--fs,1))] font-black text-white">들어 있는 생방송 {lives.length}개</h3>
       <p className="px-1 mb-2.5 text-[length:calc(11px*var(--fs,1))] text-zinc-400 break-keep">{(ranges || []).length ? '시간을 누르면 위 영상에서 그 방송 장면부터 재생돼요. AI가 맞춘 거라 틀릴 수 있어요.' : '생방송 AI 요약이 끝나면 이 영상의 어디에 나오는지도 보여 드려요.'}</p>
-      <div className="space-y-3">
+      <ul className="-mx-1">
         {lives.map((c) => {
           const rs = (ranges || []).filter((r) => r.id === c.id);
           return (
-            <Card key={c.id} c={c} onPick={onPick} logs={logs} below={rs.length > 0 && (
-              <div className="mb-2.5 flex flex-wrap items-center gap-1.5">
-                <span className="text-[length:calc(11px*var(--fs,1))] font-bold text-zinc-500">이 영상에서</span>
-                {rs.map((r, i) => (
-                  <button key={i} type="button" onClick={() => onSeek(r.from)} className="px-2 py-0.5 rounded-md bg-purple-600/15 text-purple-300 text-[length:calc(11px*var(--fs,1))] font-black tabular-nums cursor-pointer active:scale-95">{fmt(r.from)}~{fmt(r.to)}</button>
-                ))}
-              </div>
-            )} />
+            <PlaylistRow key={c.id} id={c.id} title={liveTitle(c.title, c.date)} sub={`${c.date} 생방송`} badge="생방송" onPick={onPick}>
+              {rs.length > 0 && (
+                <div className="mb-1.5 ml-[calc(40%+0.875rem)] flex flex-wrap items-center gap-1.5">
+                  {rs.map((r, i) => (
+                    <button key={i} type="button" onClick={() => onSeek(r.from)} className="px-2 py-0.5 rounded-md bg-purple-600/15 text-purple-300 text-[length:calc(11px*var(--fs,1))] font-black tabular-nums cursor-pointer active:scale-95">{fmt(r.from)}~{fmt(r.to)}</button>
+                  ))}
+                </div>
+              )}
+            </PlaylistRow>
           );
         })}
-      </div>
+      </ul>
     </section>
   );
 }

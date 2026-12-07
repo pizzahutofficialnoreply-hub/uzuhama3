@@ -229,7 +229,7 @@ function MyListDetail({ list, isDefault, onClose, logs, logIndex, onNavigateToCa
           {list.items.map((x, i) => (
             <div key={x.id} className="flex items-center gap-1">
               <div className="flex-1 min-w-0">
-                <VideoListRow dense index={i + 1} videoId={x.id} title={x.title} href={urlOf(x.kind, x.id)} saveKind={x.kind} subline={x.kind === 'short' ? '쇼츠' : x.kind === 'live' ? '생방송' : undefined} />
+                <VideoListRow dense videoId={x.id} title={x.title} href={urlOf(x.kind, x.id)} saveKind={x.kind} subline={x.kind === 'short' ? '쇼츠' : x.kind === 'live' ? '생방송' : undefined} />
               </div>
               <div className="flex flex-col shrink-0">
                 <button type="button" disabled={i === 0} onClick={() => moveItem(list.id, x.id, -1)} className="p-1 text-zinc-400 hover:text-zinc-700 disabled:opacity-30 cursor-pointer" aria-label="위로"><ArrowUp className="w-3.5 h-3.5" /></button>

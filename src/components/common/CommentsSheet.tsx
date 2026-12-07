@@ -139,7 +139,9 @@ function Tree({ head, stem, top, pad, nodes }: { head: ReactNode; stem: number; 
 }
 
 type N = C & { kids?: N[]; up?: N; depth: number; at_?: string };
-const handle = (s: string) => s.trim().replace(/^@+/, '').toLowerCase();
+// 대소문자 무시, 글꼴에서 똑같이 보이는 I·l·1·| 는 같은 글자로 (@이름 일치용)
+const norm = (s: string) => s.toLowerCase().replace(/[i1|]/g, 'l');
+const handle = (s: string) => norm(s.trim().replace(/^@+/, ''));
 const MENTION = new RegExp(`^${INVIS}*(@+)([^\\s@\\u200b]+)`);
 const MAX_DEPTH = 3; // 답글 → 재답글 → 재재답글까지 가지로
 /**
@@ -156,7 +158,7 @@ export function nestReplies(_parentAuthor: string, list: C[], order: 'relevance'
     const m = r.text.match(MENTION);
     let to: N | undefined; let at = '';
     if (m) {
-      const tok = m[2].toLowerCase();
+      const tok = norm(m[2]);
       let best = '';
       for (const k of last.keys()) {
         if (!tok.startsWith(k) || k.length <= best.length) continue;
@@ -354,18 +356,13 @@ export function CommentsPreview({ videoId, onOpen, className = '' }: { videoId: 
       <div className="flex items-center gap-2">
         <span className="text-[length:calc(13px*var(--fs,1))] font-bold text-zinc-900 dark:text-white">댓글</span>
         {total != null && <span className="text-[length:calc(12px*var(--fs,1))] text-zinc-500 tabular-nums">{total.toLocaleString()}</span>}
-        {n > 1 && (
-          <span className="ml-auto flex items-center gap-1" aria-hidden>
-            {list!.map((_, k) => <span key={k} className={`h-1.5 rounded-full transition-all duration-300 ${k === i ? 'w-3.5 bg-zinc-700 dark:bg-zinc-200' : 'w-1.5 bg-zinc-300 dark:bg-zinc-600'}`} />)}
-          </span>
-        )}
       </div>
       <div className="mt-2 h-[2.6em] overflow-hidden relative">
         {!c ? (
           <p className="text-[length:calc(12.5px*var(--fs,1))] text-zinc-400">댓글 불러오는 중…</p>
         ) : (
           <AnimatePresence initial={false} mode="popLayout">
-            <motion.div key={c.id} className="flex items-start gap-2.5" initial={{ y: 16, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: -16, opacity: 0 }} transition={{ duration: 0.35, ease: [0.2, 0.9, 0.3, 1] }}>
+            <motion.div key={c.id} className="flex items-start gap-2.5" initial={{ y: '110%', opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: '-110%', opacity: 0 }} transition={{ duration: 0.45, ease: [0.3, 0.8, 0.3, 1] }}>
               {c.avatar ? <img src={c.avatar} alt="" referrerPolicy="no-referrer" className="w-6 h-6 rounded-full shrink-0 bg-zinc-200 dark:bg-zinc-700" /> : <span className="w-6 h-6 rounded-full shrink-0 bg-zinc-300 dark:bg-zinc-600" />}
               <p className="font-pro min-w-0 text-[length:calc(12.5px*var(--fs,1))] leading-[1.3] text-zinc-800 dark:text-zinc-100 line-clamp-2 break-words">{c.text.replace(/\s+/g, ' ').trim()}</p>
             </motion.div>

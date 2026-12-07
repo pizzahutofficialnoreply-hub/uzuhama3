@@ -157,7 +157,6 @@ function PlaylistDetail({ playlist, channelTitle, channelThumbnail, matchedIds, 
                   <VideoListRow
                     key={`${it.videoId}-${i}`}
                     dense
-                    index={(page - 1) * ITEMS_PER_PAGE + i + 1}
                     videoId={it.videoId}
                     title={it.title}
                     href={`https://www.youtube.com/watch?v=${it.videoId}&list=${playlist.id}`}

@@ -482,36 +482,36 @@ export function ShortsPlayer({ items, startIndex, onClose, allLogs, autoNext = f
           {(() => {
             const vid = idOf(index);
             const btn = 'pointer-events-auto flex flex-col items-center gap-1 cursor-pointer active:opacity-70';
-            const ic = 'w-11 h-11 rounded-full bg-black/35 backdrop-blur-md flex items-center justify-center';
-            const lb = 'text-[11px] font-semibold drop-shadow-[0_1px_2px_rgba(0,0,0,0.8)]';
+            const ic = 'w-9 h-9 rounded-full bg-black/35 backdrop-blur-md flex items-center justify-center';
+            const lb = 'text-[9.5px] leading-none font-semibold drop-shadow-[0_1px_2px_rgba(0,0,0,0.8)]';
             return (
-              <div className="absolute right-2 bottom-[calc(max(1rem,env(safe-area-inset-bottom))+24px)] flex flex-col items-center gap-3.5 pointer-events-none">
+              <div className="absolute right-2 bottom-[calc(max(1rem,env(safe-area-inset-bottom))+24px)] flex flex-col items-center gap-2.5 pointer-events-none">
                 {cur.liveUrl && (
                   <button type="button" data-lp={extractYoutubeId(cur.liveUrl) || undefined} data-lp-title={`${cur.caption || ''} 생방송`.trim()} onClick={() => openVideo(cur.liveUrl!, `${cur.caption || ''} 생방송`.trim(), '생방송')} className={btn} aria-label="생방송 보기">
-                    <span className={ic}><PlaySquare className="w-6 h-6" /></span><span className={lb}>생방송</span>
+                    <span className={ic}><PlaySquare className="w-5 h-5" /></span><span className={lb}>생방송</span>
                   </button>
                 )}
                 {cur.editUrl && (
                   <button type="button" data-lp={extractYoutubeId(cur.editUrl) || undefined} data-lp-title={editTitleOf(cur.editUrl) || '편집본'} onClick={() => openVideo(cur.editUrl!, editTitleOf(cur.editUrl) || '편집본', '편집본')} className={btn} aria-label="편집본 보기">
-                    <span className={ic}><Film className="w-6 h-6" /></span><span className={lb}>편집본</span>
+                    <span className={ic}><Film className="w-5 h-5" /></span><span className={lb}>편집본</span>
                   </button>
                 )}
                 <a href={tm.cur >= 2 ? `https://youtu.be/${vid}?t=${Math.floor(tm.cur)}` : `https://www.youtube.com/shorts/${vid}`} onClick={() => { command('pauseVideo'); setPaused(true); }} target="_blank" rel="noreferrer" className={btn} aria-label="유튜브에서 보기">
-                  <span className={ic}><YoutubeLogo className="w-6 h-6" /></span><span className={lb}>유튜브</span>
+                  <span className={ic}><YoutubeLogo className="w-5 h-5" /></span><span className={lb}>유튜브</span>
                 </a>
                 {commentsEnabled() && (
                   <button type="button" onClick={() => setCommentsOpen(true)} className={btn} aria-label="댓글">
-                    <span className={ic}><MessageSquare className="w-6 h-6" /></span><span className={lb}>댓글</span>
+                    <span className={ic}><MessageSquare className="w-5 h-5" /></span><span className={lb}>댓글</span>
                   </button>
                 )}
                 <button type="button" onClick={() => requestSave({ id: vid, kind: 'short', title: cur.title || '' })} className={btn} aria-label="저장">
-                  <span className={ic}><Bookmark className="w-6 h-6" /></span><span className={lb}>저장</span>
+                  <span className={ic}><Bookmark className="w-5 h-5" /></span><span className={lb}>저장</span>
                 </button>
                 <button type="button" onClick={() => { shareTextOrClipboard(shortsShare(vid), '쇼츠 공유').catch(() => {}); }} className={btn} aria-label="공유">
-                  <span className={ic}><ShareBoxArrowIcon className="w-6 h-6" /></span><span className={lb}>공유</span>
+                  <span className={ic}><ShareBoxArrowIcon className="w-5 h-5" /></span><span className={lb}>공유</span>
                 </button>
                 <button type="button" onClick={() => requestReport({ id: vid, kind: 'short', title: cur.title || '', search: { query: '', concepts: [], understood: '' } })} className={btn} aria-label="신고">
-                  <span className={ic}><Flag className="w-6 h-6" /></span><span className={lb}>신고</span>
+                  <span className={ic}><Flag className="w-5 h-5" /></span><span className={lb}>신고</span>
                 </button>
               </div>
             );

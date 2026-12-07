@@ -37,7 +37,7 @@ export function CompilationDetail({ video, allLogs, onClose, onNavigateToCalenda
   const [savedStyle, setViewStyle] = useViewStyle('compilation');
   // 펼친 카드 안(웃참 제외 몰아보기): 밖(검색 탭)과 같은 영상 카드 — 편집본·생방송·쇼츠가 한 카드에
   // 썸네일을 누르면 위 카드가 그 영상의 통합 카드(영상·쇼츠·게임·AI 요약)로
-  const viewStyle = listOnly ? 'card' : savedStyle;
+  const viewStyle = listOnly ? 'list' : savedStyle;
   const [page, setPage] = useState(1);
   // 설정에서 조절, 목록 보기는 한 줄이 작아서 카드의 2배
   const basePerPage = usePrefs().collectionPageSize;
@@ -136,7 +136,6 @@ export function CompilationDetail({ video, allLogs, onClose, onNavigateToCalenda
               dense
               actions={!onPick}
               onPick={onPick}
-              index={(page - 1) * PER_PAGE + i + 1}
               videoId={r.videoId || (onPick ? extractYoutubeId(r.liveUrl || '') || undefined : undefined)}
               placeholder={r.date.replace(/-/g, '.')}
               title={r.title}
