@@ -15,18 +15,16 @@ jobs:
           (async()=>{
             const db=admin.firestore();
             const snaps=await db.collection('logs_by_month').get();
-            let n=0;
-            for(const d of snaps.docs){
-              const data=d.data(); const logs=data.logs||data;
-              for(const [k,l] of Object.entries(logs)){
-                if(!l||typeof l!=='object') continue;
-                for(const e of (l.edited||[])){
-                  if(String(e.title||'').includes('버튼 누르면 끝')){
-                    n++; console.log('RES',d.id,k,l.date,'url',e.url,'comp',!!e.isCompilation,!!e.compilationId,'dates',JSON.stringify(e.allBroadcastDates||null).replace(/[{}]/g,''),'games',(e.games||[]).length,'vods',(l.vods||[]).length,'edited',(l.edited||[]).length);
-                  }
-                }
+            let n=0; let shown=0;
+            const walk=(o,path,depth)=>{
+              if(!o||typeof o!=='object'||depth>5) return;
+              if(Array.isArray(o.edited)||Array.isArray(o.vods)){
+                for(const e of (o.edited||[])){ if(String(e.title||'').includes('버튼 누르면 끝')){ n++; console.log('RES',path,o.date,'url',e.url,'comp',!!e.isCompilation,!!e.compilationId,'dates',String(JSON.stringify(e.allBroadcastDates||null)).replace(/[{}]/g,''),'games',(e.games||[]).length,'edited',(o.edited||[]).length); } }
+                return;
               }
-            }
+              for(const [k,v] of Object.entries(o)) walk(v,path+'/'+k,depth+1);
+            };
+            for(const d of snaps.docs){ if(shown<2){shown++; console.log('RES doc',d.id,Object.keys(d.data()).slice(0,5).join(','));} walk(d.data(),d.id,0); }
             console.log('RES total',n);
           })().catch(e=>console.log('RES err',String(e).slice(0,200)));
           JS
