@@ -95,6 +95,34 @@ async function yt(path: string) {
   if (!r.ok) throw new Error(j?.error?.message || `YouTube HTTP ${r.status}`);
   return j;
 }
+/**
+ * 시청자 댓글 속 '타임라인' (예: "03:10 보스전 시작 / 12:40 사망") — 인기 댓글 중 시간+내용 줄이 3개 이상인 것만, 좋아요 순으로 2개까지.
+ * AI 요약이 놓치기 쉬운 장면 이름·구성을 맞추는 참고용 (화면·말과 다르면 화면을 믿게 함). 영상당 한 번만 가져옴(할당량 1), 없으면 빈칸.
+ */
+const TS_RE = /(?:^|[\s(\[])((?:\d{1,2}:)?\d{1,2}:\d{2})(?=$|[\s)\]\-–~:.,])/;
+async function commentTimeline(id: string): Promise<string> {
+  try {
+    const j = await yt(`commentThreads?part=snippet&videoId=${id}&order=relevance&maxResults=50&textFormat=plainText`);
+    const cands: { likes: number; lines: string[] }[] = [];
+    for (const it of j?.items || []) {
+      const sn = it?.snippet?.topLevelComment?.snippet;
+      const text = String(sn?.textDisplay || '').replace(/\u200b/g, '');
+      const lines = text.split(/\n+/).map((l) => l.replace(/\s+/g, ' ').trim()).filter((l) => TS_RE.test(l) && l.replace(TS_RE, '').trim().length >= 2);
+      if (lines.length >= 3) cands.push({ likes: Number(sn?.likeCount || 0), lines });
+    }
+    cands.sort((a, b) => b.likes - a.likes);
+    return cands.slice(0, 2).map((c) => c.lines.map((l) => l.slice(0, 80)).join('\n')).join('\n').slice(0, 1600);
+  } catch { return ''; }
+}
+/** 타임라인 줄 중 이 구간(start~end초)에 걸리는 것만 */
+function tlInRange(tl: string, start: number, end: number, whole: boolean): string {
+  if (!tl) return '';
+  if (whole) return tl;
+  return tl.split('\n').filter((l) => {
+    const m = l.match(TS_RE); if (!m) return false;
+    const t = toSec(m[1]); return t >= start - 10 && t <= end + 10;
+  }).join('\n');
+}
 const parseDur = (iso: string) => {
   const m = /^P(?:(\d+)D)?T?(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?$/.exec(iso || '');
   return m ? (+m[1] || 0) * 86400 + (+m[2] || 0) * 3600 + (+m[3] || 0) * 60 + (+m[4] || 0) : 0;
@@ -506,12 +534,12 @@ export function squeezed(lines: { t: number }[], from: number, len: number): boo
   return last < len * 0.45;
 }
 
-async function analyzeSegment(item: QItem, start: number, end: number, desc: string) {
+async function analyzeSegment(item: QItem, start: number, end: number, desc: string, tl = '') {
   const whole = item.kind === 'short' || !item.duration || item.duration <= end - start + 30;
   const prompt = `너는 스트리머 "우주하마"의 영상을 검색용으로 꼼꼼히 정리하는 사람이야. (시청자·함께한 사람들은 우주하마를 좜마·우좜마·우잠마·우자마·하마·좜마형·하마형 등으로 부르기도 해. 그렇게 들리면 우주하마를 말하는 거야. 본인이 직접 이렇게 말하는 일은 드물어.) 시청자가 나중에 "귀신 점프스케어 나오는 장면", "노래 부르는 부분", "엔딩 보고 우는 장면"처럼 찾을 수 있게 정리해.
 영상 제목: ${item.title}
 종류: ${item.kind === 'short' ? '쇼츠' : item.kind === 'live' ? '생방송 다시보기' : '편집 영상'}${item.duration ? ` / 전체 길이 ${fmt(item.duration)}` : ''}
-${item.logDate ? `방송 날짜: ${item.logDate}\n` : ''}${item.games?.length ? `방송 기록에 적힌 게임: ${item.games.join(', ')}\n` : ''}${desc ? `설명: ${desc.slice(0, 600)}\n` : ''}${whole ? '' : `지금 보는 건 원본 영상의 ${fmt(start)} ~ ${fmt(end)} 구간이야.\n`}
+${item.logDate ? `방송 날짜: ${item.logDate}\n` : ''}${item.games?.length ? `방송 기록에 적힌 게임: ${item.games.join(', ')}\n` : ''}${desc ? `설명: ${desc.slice(0, 600)}\n` : ''}${tlInRange(tl, start, end, whole) ? `시청자 댓글의 타임라인 (시청자가 적은 시각별 내용이야. 장면 이름·구성을 맞추는 참고로만 쓰고, 화면·말소리와 다르면 화면을 믿어. 거기 없는 건 지어내지 마):\n${tlInRange(tl, start, end, whole)}\n` : ''}${whole ? '' : `지금 보는 건 원본 영상의 ${fmt(start)} ~ ${fmt(end)} 구간이야.\n`}
 화면·자막·말소리를 모두 보고 아래 JSON 으로만 답해. 모르는 건 지어내지 마. 말투: 설명 문장은 모두 '~해요/~했어요' 체로 끝내 (~한다·~합니다·~함 섞지 말 것).
 {
  "summary": "이 ${whole ? '영상' : '구간'}에서 일어난 일 2~3문장 (한국어)",
@@ -688,7 +716,7 @@ ${nogariRaw ? `\n[노가리]\n${nogariRaw}\n` : ''}
 
 [장면 기록]
 ${scenes}
-${talk ? `\n[대사] (시각 · 들린 말, 이름 없는 줄은 우주하마)\n${talk}\n` : ''}`;
+${talk ? `\n[대사] (시각 · 들린 말, 이름 없는 줄은 우주하마)\n${talk}\n` : ''}${cur?.tl ? `\n[시청자 댓글의 타임라인] (시청자가 적은 시각별 내용: 챕터 나누기·이름 붙이기 참고용. 위 기록과 다르면 기록을 믿고, 여기에만 있는 내용을 지어내 덧붙이지 마)\n${cur.tl}\n` : ''}`;
   const { text } = await gen([{ text: prompt }], true, 40000, TEXT_MODELS);
   const j = parseJson(text) || {};
   const num = (v: any) => Math.max(0, Math.round(Number(v) || 0));
@@ -898,9 +926,11 @@ async function runAiVideoStepInner(db: any, opts: { kind?: string } = {}): Promi
       if (desc === undefined) {
         try { desc = String((await yt(`videos?part=snippet&id=${item.id}`))?.items?.[0]?.snippet?.description || '').replace(/https?:\/\/\S+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 800); } catch { desc = ''; }
       }
+      let tl = cur?.tl;
+      if (tl === undefined) tl = await commentTimeline(item.id);
       let r;
       try {
-        r = await analyzeSegment(item, start, end, desc);
+        r = await analyzeSegment(item, start, end, desc, tl);
       } catch (e: any) {
         const msg = String(e?.message || e).slice(0, 1500);
         if ((isRate(msg) || isBusy(msg)) && !(isRate(msg) && await videoOnlyQuota())) {
@@ -918,7 +948,7 @@ async function runAiVideoStepInner(db: any, opts: { kind?: string } = {}): Promi
         const vq = lastVideoQuota; lastVideoQuota = false;
         const timeout = isTimeout(msg) || vq; // 이 구간만 막힘 → 시간 초과처럼 더 잘게 나누다가 그래도 안 되면 그 구간을 건너뜀
         const tries = Number(cur?.tries || 0) + 1;
-        const base = { id: item.id, title: item.title, kind: item.kind, publishedAt: item.publishedAt, duration: dur, desc, error: msg, updatedAt: new Date().toISOString() };
+        const base = { id: item.id, title: item.title, kind: item.kind, publishedAt: item.publishedAt, duration: dur, desc, tl, error: msg, updatedAt: new Date().toISOString() };
         if (timeout && !whole) {
           // 오래 걸림: 본 데까지는 그대로 두고, 다음부터 더 잘게. 가장 작은 구간도 두 번 넘으면 그 구간은 건너뜀
           const smaller = segSec > MIN_SEG_SEC;
@@ -934,7 +964,7 @@ async function runAiVideoStepInner(db: any, opts: { kind?: string } = {}): Promi
       const games = [...(cur?.games || [])];
       [...(item.games || []).map((n) => ({ name: n, ko: n })), ...r.games].forEach((g: any) => { if (!games.some((x: any) => slug(x.name) === slug(g.name) || slug(x.ko || '') === slug(g.name))) games.push(g); });
       const next = {
-        id: item.id, title: item.title, kind: item.kind, publishedAt: item.publishedAt, duration: dur, desc,
+        id: item.id, title: item.title, kind: item.kind, publishedAt: item.publishedAt, duration: dur, desc, tl,
         segSec, pos: whole ? dur : end, seg: (cur?.parts?.length || 0) + 1, segTotal: (cur?.parts?.length || 0) + 1 + (whole ? 0 : Math.ceil(Math.max(0, dur - end) / segSec)),
         parts: [...(cur?.parts || []), { from: start, to: end, summary: r.summary, ...(r.nogari ? { nogari: r.nogari } : {}), ...(r.opanmu ? { opanmu: r.opanmu } : {}) }].slice(0, 200),
         scenes, games,

@@ -606,7 +606,7 @@ function CardLayer({ logs, level }: { logs?: Record<string, any>; level: number 
         </motion.div>
       )}
     </AnimatePresence>
-    {commentsEnabled() && t && <CommentsSheet videoId={t.id} open={commentsOpen} onClose={() => setCommentsOpen(false)} zIndex={Z + 40} focusId={commentsFocus} onSeek={(x) => { setCommentsOpen(false); seek(x); }} />}
+    {commentsEnabled() && t && <CommentsSheet videoId={t.id} open={commentsOpen} onClose={() => setCommentsOpen(false)} zIndex={Z + 40} focusId={commentsFocus} onSeek={(x) => seek(x)} />}
     {shortsView && <ShortsPlayer items={shortsView.items} startIndex={shortsView.i} onClose={() => setShortsView(null)} allLogs={logs} autoNext zIndex={Z + 20} />}
     {play && cur && (
       <div ref={layerRef} className="fixed left-0 top-0 overflow-hidden bg-black" style={{ zIndex: t ? Z + 1 : 40, willChange: 'transform' }} data-testid="ai-card-player">
