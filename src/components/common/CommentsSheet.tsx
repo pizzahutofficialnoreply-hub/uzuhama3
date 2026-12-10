@@ -9,14 +9,13 @@ import { createPortal } from 'react-dom';
 import { motion, AnimatePresence } from 'motion/react';
 import { X, ThumbsUp, ChevronDown, ChevronUp, Loader2, MessageSquare, MoreHorizontal } from 'lucide-react';
 import { useBackToClose } from '../../hooks/useBackToClose';
-import { isBetaSite } from '../../utils/channel';
 
 const API_BASE = (import.meta.env.VITE_VERCEL_API_URL ||
   (typeof window !== 'undefined' && window.location.hostname.endsWith('vercel.app') ? '' : 'https://uzuhama.vercel.app')
 ).replace(/\/+$/, '');
 
-/** 댓글 기능을 보여 줄지 (지금은 베타에서만) */
-export const commentsEnabled = () => isBetaSite();
+/** 댓글 기능을 보여 줄지 (베타·메인 모두) */
+export const commentsEnabled = () => true;
 
 type C = { id: string; author: string; avatar: string; channel: string; text: string; likes: number; at: string; edited?: boolean; replyCount?: number; first?: C | null };
 type Page = { items: C[]; next: string; total?: number; disabled?: boolean; error?: string };
