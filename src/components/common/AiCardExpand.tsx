@@ -511,7 +511,7 @@ function CardLayer({ logs, level }: { logs?: Record<string, any>; level: number 
                 </>) : <VideoCardInfo key={t.id} id={t.id} title={data?.title || t.title} sub={t.sub} logs={logs} hideGames={!t.compilation && !t.embed} />}
                 {/* 유튜브 댓글 (베타): 인기 댓글이 돌아가며 보임 · 누르면 아래에서 댓글 창이 올라오고 그 댓글이 맨 위로 · 영상은 위에서 계속 · 댓글 속 시간을 누르면 그 시간으로 */}
                 {bodyReady && commentsEnabled() && !t.embed && (
-                  <CommentsPreview key={`cm-${t.id}`} videoId={t.id} className="mt-3" onOpen={(fid) => { setCommentsFocus(fid); setCommentsOpen(true); }} />
+                  <CommentsPreview key={`cm-${t.id}`} videoId={t.id} time={now} playing={isPlaying} className="mt-3" onOpen={(fid) => { setCommentsFocus(fid); setCommentsOpen(true); }} />
                 )}
                 {bodyReady && <>
 
@@ -606,7 +606,7 @@ function CardLayer({ logs, level }: { logs?: Record<string, any>; level: number 
         </motion.div>
       )}
     </AnimatePresence>
-    {commentsEnabled() && t && <CommentsSheet videoId={t.id} open={commentsOpen} onClose={() => setCommentsOpen(false)} zIndex={Z + 40} focusId={commentsFocus} onSeek={(x) => seek(x)} />}
+    {commentsEnabled() && t && <CommentsSheet videoId={t.id} open={commentsOpen} onClose={() => setCommentsOpen(false)} zIndex={Z + 40} focusId={commentsFocus} time={now} onSeek={(x) => seek(x)} />}
     {shortsView && <ShortsPlayer items={shortsView.items} startIndex={shortsView.i} onClose={() => setShortsView(null)} allLogs={logs} autoNext zIndex={Z + 20} />}
     {play && cur && (
       <div ref={layerRef} className="fixed left-0 top-0 overflow-hidden bg-black" style={{ zIndex: t ? Z + 1 : 40, willChange: 'transform' }} data-testid="ai-card-player">

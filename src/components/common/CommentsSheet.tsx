@@ -4,11 +4,20 @@
  *  - 댓글 속 시간(12:34)을 누르면 위 영상이 그 시간으로 (onSeek 이 있을 때)
  *  - 서버(api/videos/meta?comments)가 유튜브에서 받아 30분 캐시 · DB 는 안 씀 · 공개 댓글 원문 그대로
  */
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { motion, AnimatePresence } from 'motion/react';
 import { X, ThumbsUp, ChevronDown, ChevronUp, Loader2, MessageSquare, MoreHorizontal } from 'lucide-react';
 import { useBackToClose } from '../../hooks/useBackToClose';
+import { isOffensive } from '../../utils/commentFilter';
+
+/** 댓글 안의 첫 시간표시(1:23 · 1:02:03) → 초, 없으면 -1 */
+export function tagTime(text: string): number {
+  const m = /(?:^|[^\d:])(?:(\d{1,2}):)?(\d{1,2}):(\d{2})(?![\d:])/.exec(text);
+  if (!m) return -1;
+  const sec = (m[1] ? +m[1] * 3600 : 0) + +m[2] * 60 + +m[3];
+  return +m[3] < 60 && (m[1] || +m[2] < 60) ? sec : -1;
+}
 
 const API_BASE = (import.meta.env.VITE_VERCEL_API_URL ||
   (typeof window !== 'undefined' && window.location.hostname.endsWith('vercel.app') ? '' : 'https://uzuhama.vercel.app')
@@ -185,7 +194,7 @@ export function nestReplies(_parentAuthor: string, list: C[], order: 'relevance'
 }
 
 /** 원댓 + 답글 */
-function Thread({ c, vid, order, onSeek }: { c: C & { first?: C | null }; vid: string; order: 'relevance' | 'time'; onSeek?: (t: number) => void }) {
+function Thread({ c, vid, order, clean, onSeek }: { c: C & { first?: C | null }; vid: string; order: 'relevance' | 'time'; /** 비속어 댓글 숨김 (인기순·시간순) */ clean?: boolean; onSeek?: (t: number) => void }) {
   const [more, setMore] = useState<C[] | null>(null);
   const [next, setNext] = useState('');
   const [busy, setBusy] = useState(false);
@@ -199,10 +208,11 @@ function Thread({ c, vid, order, onSeek }: { c: C & { first?: C | null }; vid: s
   };
   const count = c.replyCount || 0;
   // 보이는 답글: 펼치기 전엔 미리보기 답글 하나(답글이 하나뿐이면 미리보기 없이 '답글 1개') · 펼치면 전부(미리보기 답글이 맨 위)
-  const pin = count > 1 && c.first ? c.first : null;
-  const all: C[] = more ? (pin ? [pin, ...more.filter((x) => x.id !== pin.id)] : more) : [];
+  const pin = count > 1 && c.first && !(clean && isOffensive(c.first.text)) ? c.first : null;
+  const okR = (x: C) => !(clean && isOffensive(x.text));
+  const all: C[] = more ? (pin ? [pin, ...more.filter((x) => x.id !== pin.id && okR(x))] : more.filter(okR)) : [];
   const raw: C[] = more && open ? all : pin ? [pin] : [];
-  const left = Math.max(0, count - raw.length);
+  const left = Math.max(0, count - raw.length - (more ? more.length - more.filter(okR).length : 0));
   const tail = (more && open) ? (next ? 'more' : 'hide') : left > 0 ? 'more' : more ? 'hide' : null;
   const tree = nestReplies(c.author, raw, order, pin?.id);
   const btn = 'w-full py-0.5 flex items-center gap-1 text-left text-[length:calc(12.5px*var(--fs,1))] font-bold text-zinc-900 dark:text-white cursor-pointer';
@@ -224,9 +234,10 @@ function Thread({ c, vid, order, onSeek }: { c: C & { first?: C | null }; vid: s
   return <Tree head={<Row c={c} vid={vid} onSeek={onSeek} />} stem={17} top={40} pad={48} nodes={nodes} />;
 }
 
-export function CommentsSheet({ videoId, open, onClose, onSeek, zIndex = 420, focusId = '' }: { videoId: string; open: boolean; onClose: () => void; onSeek?: (t: number) => void; zIndex?: number; /** 미리보기에서 누른 댓글: 맨 위로 올려 보여줌 */ focusId?: string }) {
+export function CommentsSheet({ videoId, open, onClose, onSeek, zIndex = 420, focusId = '', time = -1 }: { videoId: string; open: boolean; onClose: () => void; onSeek?: (t: number) => void; zIndex?: number; /** 미리보기에서 누른 댓글: 맨 위로 올려 보여줌 */ focusId?: string; /** 지금 재생 위치(초): 시간순에서 따라가며 강조 */ time?: number }) {
   useBackToClose(open, onClose);
-  const [order, setOrder] = useState<'relevance' | 'time'>('relevance');
+  const [order, setOrder] = useState<'relevance' | 'time' | 'tag'>('relevance');
+  const srv = order === 'time' ? 'time' : 'relevance'; // 서버에는 인기순/최신순 두 가지만
   useEffect(() => { if (open && focusId) setOrder('relevance'); }, [open, focusId]);
   const [items, setItems] = useState<C[]>([]);
   const [next, setNext] = useState('');
@@ -261,16 +272,39 @@ export function CommentsSheet({ videoId, open, onClose, onSeek, zIndex = 420, fo
     if (!open) return;
     setItems([]); setNext('');
     scroller.current?.scrollTo({ top: 0 });
-    void fetchPage('', order, true);
-  }, [open, order, videoId, fetchPage]);
+    void fetchPage('', srv, true);
+  }, [open, srv, videoId, fetchPage]);
 
   const onScroll = () => {
     const el = scroller.current;
     if (!el || !next || busy.current) return;
-    if (el.scrollTop + el.clientHeight > el.scrollHeight - 400) void fetchPage(next, order, false);
+    if (el.scrollTop + el.clientHeight > el.scrollHeight - 400) void fetchPage(next, srv, false);
   };
   // 불러온 뒤에도 이미 바닥 근처면 바로 다음 쪽
   useEffect(() => { if (state === 'ok') onScroll(); }, [items, next, state]); // eslint-disable-line react-hooks/exhaustive-deps
+  // 보여 줄 목록: 인기순·시간순은 비속어 숨김 · 시간순은 시간표시 있는 댓글만 시간 오름차순
+  const shown = useMemo(() => {
+    if (order === 'time') return items;
+    const ok = items.filter((c) => !isOffensive(c.text));
+    if (order === 'relevance') return ok;
+    return ok.filter((c) => tagTime(c.text) >= 0).sort((a, b) => tagTime(a.text) - tagTime(b.text) || b.likes - a.likes);
+  }, [items, order]);
+  // 시간순: 시간표시 댓글이 모일 때까지 몇 쪽 더 받아 옴 (최대 400개)
+  useEffect(() => {
+    if (order === 'tag' && state === 'ok' && next && !busy.current && shown.length < 12 && items.length < 400) void fetchPage(next, srv, false);
+  }, [order, state, next, shown.length, items.length, srv, fetchPage]);
+  // 시간순: 재생 위치에 맞는 댓글 강조 + 따라가기 (사용자가 만지는 중엔 멈춤)
+  const activeId = useMemo(() => {
+    if (order !== 'tag' || time < 0) return '';
+    let id = '';
+    for (const c of shown) { if (tagTime(c.text) <= time + 1) id = c.id; else break; }
+    return id;
+  }, [order, time, shown]);
+  const touched = useRef(0);
+  useEffect(() => {
+    if (!activeId || Date.now() - touched.current < 4000) return;
+    scroller.current?.querySelector(`[data-cid="${CSS.escape(activeId)}"]`)?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  }, [activeId]);
 
   return createPortal(
     <AnimatePresence>
@@ -288,19 +322,21 @@ export function CommentsSheet({ videoId, open, onClose, onSeek, zIndex = 420, fo
             <button type="button" onClick={onClose} aria-label="닫기" className="ml-auto p-1.5 rounded-full hover:bg-zinc-100 dark:hover:bg-zinc-800 cursor-pointer"><X className="w-5 h-5 text-zinc-700 dark:text-zinc-200" /></button>
           </div>
           <div className="px-4 pt-2 pb-2.5 flex gap-2 border-b border-zinc-100 dark:border-zinc-800">
-            {([['relevance', '인기순'], ['time', '최신순']] as const).map(([k, l]) => (
+            {([['relevance', '인기순'], ['tag', '시간순'], ['time', '최신순']] as const).map(([k, l]) => (
               <button key={k} type="button" onClick={() => setOrder(k)} aria-pressed={order === k}
                 className={`px-3.5 py-1.5 rounded-lg text-sm font-bold cursor-pointer ${order === k ? 'bg-zinc-900 text-white dark:bg-white dark:text-zinc-900' : 'bg-zinc-100 text-zinc-800 dark:bg-zinc-800 dark:text-zinc-200'}`}>{l}</button>
             ))}
           </div>
-          <div ref={scroller} onScroll={onScroll} className="flex-1 overflow-y-auto overscroll-contain px-4 py-4 space-y-6" onPointerDownCapture={(e) => e.stopPropagation()}>
+          <div ref={scroller} onScroll={onScroll} className="flex-1 overflow-y-auto overscroll-contain px-4 py-4 space-y-6" onPointerDownCapture={(e) => e.stopPropagation()} onTouchMove={() => { touched.current = Date.now(); }} onWheel={() => { touched.current = Date.now(); }}>
             {state === 'loading' && <div className="py-10 flex justify-center"><Loader2 className="w-6 h-6 animate-spin text-zinc-400" /></div>}
             {state === 'disabled' && <p className="py-10 text-center text-sm text-zinc-500">이 영상은 댓글을 막아 두었어요.</p>}
             {state === 'error' && <p className="py-10 text-center text-sm text-zinc-500">댓글을 불러오지 못했어요. 잠시 뒤 다시 열어 주세요.</p>}
-            {state === 'ok' && !items.length && <p className="py-10 text-center text-sm text-zinc-500">아직 댓글이 없어요.</p>}
-            {items.map((c) => (c.id === focusId
-              ? <motion.div key={c.id} initial={{ backgroundColor: 'rgba(96,165,250,0.22)' }} animate={{ backgroundColor: 'rgba(96,165,250,0)' }} transition={{ duration: 2.2 }} className="-mx-2 px-2 py-2 rounded-2xl"><Thread c={c} vid={videoId} order={order} onSeek={onSeek} /></motion.div>
-              : <Thread key={c.id} c={c} vid={videoId} order={order} onSeek={onSeek} />))}
+            {state === 'ok' && !shown.length && !(order === 'tag' && next) && <p className="py-10 text-center text-sm text-zinc-500">{order === 'tag' ? '시간이 적힌 댓글이 아직 없어요.' : '아직 댓글이 없어요.'}</p>}
+            {shown.map((c) => {
+              const th = <Thread c={c} vid={videoId} order={order === 'time' ? 'time' : 'relevance'} clean={order !== 'time'} onSeek={onSeek} />;
+              if (c.id === focusId) return <motion.div key={c.id} data-cid={c.id} initial={{ backgroundColor: 'rgba(96,165,250,0.22)' }} animate={{ backgroundColor: 'rgba(96,165,250,0)' }} transition={{ duration: 2.2 }} className="-mx-2 px-2 py-2 rounded-2xl">{th}</motion.div>;
+              return <div key={c.id} data-cid={c.id} className={c.id === activeId ? '-mx-2 px-2 py-2 rounded-2xl bg-sky-100/80 dark:bg-sky-500/15 transition-colors' : ''}>{th}</div>;
+            })}
             {next && state === 'ok' && <div className="py-3 flex justify-center"><Loader2 className="w-5 h-5 animate-spin text-zinc-300" /></div>}
             <p className="pt-2 pb-4 text-center text-[11px] text-zinc-400">YouTube 댓글 · ⋯ 을 누르면 YouTube에서 답글·좋아요</p>
           </div>
@@ -325,31 +361,53 @@ export function CommentsButton({ onClick, className = '', label = '댓글' }: { 
  * 카드의 댓글 칸 (유튜브 접힌 댓글처럼): 인기 댓글을 몇 초마다 한 개씩 바꿔 보여 줌 · 누르면 댓글 창이 열리며 그 댓글이 맨 위로
  *  - 댓글 창이 처음 받는 인기순 첫 묶음을 같이 써서 따로 더 받지 않음
  */
-export function CommentsPreview({ videoId, onOpen, className = '' }: { videoId: string; onOpen: (focusId: string) => void; className?: string }) {
+type TL = { c: C; t: number; text: string };
+export function CommentsPreview({ videoId, onOpen, className = '', time = -1, playing = false }: { videoId: string; onOpen: (focusId: string) => void; className?: string; /** 재생 위치(초) · 재생 중 여부: 시간 적힌 댓글이 3개 이상이면 재생에 맞춰 넘겨 보여 줌 */ time?: number; playing?: boolean }) {
   const [list, setList] = useState<C[] | null>(null);
+  const [tl, setTl] = useState<TL[]>([]);
   const [total, setTotal] = useState<number | undefined>();
   const [i, setI] = useState(0);
   const [off, setOff] = useState(false);
   useEffect(() => {
     let alive = true;
-    setList(null); setI(0); setOff(false);
+    setList(null); setTl([]); setI(0); setOff(false);
     load(`comments=${videoId}&order=relevance`).then((p) => {
       if (!alive) return;
       if (p.disabled) { setOff(true); return; }
-      const top = [...p.items].sort((a, b) => b.likes - a.likes).filter((c) => c.text.trim()).slice(0, 5);
+      const clean = [...p.items].sort((a, b) => b.likes - a.likes).filter((c) => c.text.trim() && !isOffensive(c.text));
+      const top = clean.slice(0, 5);
+      // 시간 적힌 줄만 뽑아 시간순으로 (같은 시각은 좋아요 많은 쪽)
+      const seen = new Set<number>(); const tls: TL[] = [];
+      for (const c of clean) {
+        for (const line of c.text.split(/\n+/)) {
+          const t = tagTime(line); if (t < 0 || seen.has(t)) continue;
+          const text = line.replace(/(?:\d{1,2}:)?\d{1,2}:\d{2}/g, '').replace(/^[\s~\-–—:·.)\]]+/, '').trim();
+          if (text.length < 2) continue;
+          seen.add(t); tls.push({ c, t, text });
+        }
+      }
+      tls.sort((a, b) => a.t - b.t);
+      setTl(tls.length >= 3 ? tls : []);
       setList(top); setTotal(p.total);
       if (p.error && !top.length) setOff(true);
     }).catch(() => { if (alive) setOff(true); });
     return () => { alive = false; };
   }, [videoId]);
-  const n = list?.length || 0;
+  const useTl = tl.length >= 3;
+  const n = useTl ? tl.length : list?.length || 0;
+  const follow = useTl && playing && time >= 0;
   useEffect(() => {
-    if (n < 2) return;
+    if (n < 2 || follow) return;
     const h = window.setInterval(() => setI((x) => (x + 1) % n), 4200);
     return () => window.clearInterval(h);
-  }, [n]);
+  }, [n, follow]);
   if (off) return null;
-  const c = list?.[i];
+  let idx = i;
+  if (follow) { idx = 0; for (let k = 0; k < tl.length; k++) { if (tl[k].t <= time + 1) idx = k; else break; } }
+  const cur = useTl ? tl[idx % n] : null;
+  const c = cur ? cur.c : list?.[i];
+  const body = cur ? cur.text : c?.text || '';
+  const mm = cur ? `${Math.floor(cur.t / 60)}:${String(cur.t % 60).padStart(2, '0')}` : '';
   return (
     <button type="button" onClick={() => onOpen(c?.id || '')} className={`w-full text-left rounded-2xl bg-zinc-100 dark:bg-zinc-800/70 px-3.5 py-3 cursor-pointer active:opacity-80 ${className}`} aria-label="댓글 보기">
       <div className="flex items-center gap-2">
@@ -361,9 +419,9 @@ export function CommentsPreview({ videoId, onOpen, className = '' }: { videoId: 
           <p className="text-[length:calc(12.5px*var(--fs,1))] text-zinc-400">댓글 불러오는 중…</p>
         ) : (
           <AnimatePresence initial={false} mode="popLayout">
-            <motion.div key={c.id} className="flex items-start gap-2.5" initial={{ y: '110%', opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: '-110%', opacity: 0 }} transition={{ duration: 0.45, ease: [0.3, 0.8, 0.3, 1] }}>
+            <motion.div key={cur ? `t${cur.t}` : c.id} className="flex items-start gap-2.5" initial={{ y: '110%', opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: '-110%', opacity: 0 }} transition={{ duration: 0.45, ease: [0.3, 0.8, 0.3, 1] }}>
               {c.avatar ? <img src={c.avatar} alt="" referrerPolicy="no-referrer" className="w-6 h-6 rounded-full shrink-0 bg-zinc-200 dark:bg-zinc-700" /> : <span className="w-6 h-6 rounded-full shrink-0 bg-zinc-300 dark:bg-zinc-600" />}
-              <p className="font-pro min-w-0 text-[length:calc(12.5px*var(--fs,1))] leading-[1.3] text-zinc-800 dark:text-zinc-100 line-clamp-2 break-words">{c.text.replace(/\s+/g, ' ').trim()}</p>
+              <p className="font-pro min-w-0 text-[length:calc(12.5px*var(--fs,1))] leading-[1.3] text-zinc-800 dark:text-zinc-100 line-clamp-2 break-words">{mm && <span className="mr-1.5 text-sky-600 dark:text-sky-400 font-bold tabular-nums">{mm}</span>}{body.replace(/\s+/g, ' ').trim()}</p>
             </motion.div>
           </AnimatePresence>
         )}
