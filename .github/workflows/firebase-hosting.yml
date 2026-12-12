@@ -66,6 +66,8 @@ jobs:
           if [ "$TARGET" != "main" ]; then SITE_CHANNEL=beta node scripts/beta-head.mjs; fi
           # 구글 심사·검색용: 홈 소개와 개인정보처리방침·이용약관을 자바스크립트 없이도 읽히게
           node scripts/static-legal.mjs
+          # 관리자 단독 앱: /admin/ 첫 HTML 에 관리자용 manifest·이름
+          node scripts/admin-head.mjs
           # 영상 공유 링크용 미리보기 쪽 (/v/영상ID · 제목·썸네일 카드)
           if [ "$TARGET" != "main" ]; then SITE_CHANNEL=beta node scripts/share-pages.mjs; else SITE_CHANNEL=main node scripts/share-pages.mjs; fi
           # 지금 올라가 있는 버전의 코드 파일도 같이 → 배포 직후 옛 화면이 멈추지 않음

@@ -1,10 +1,10 @@
 {
-  "id": "/admin",
+  "id": "/admin/",
   "name": "우주하마 관리자",
   "short_name": "우주하마 관리자",
   "description": "우주하마 방송 예측 관리자 (관리자 계정 + 2단계 인증 필요)",
-  "start_url": "/admin",
-  "scope": "/",
+  "start_url": "/admin/",
+  "scope": "/admin/",
   "display": "standalone",
   "orientation": "portrait-primary",
   "background_color": "#000000",
