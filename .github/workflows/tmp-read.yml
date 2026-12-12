@@ -15,21 +15,10 @@ jobs:
           const ID='1qmU_hVazME';
           (async()=>{
             const db=admin.firestore();
-            const col=await db.listCollections();
-            console.log('RES cols',col.map(c=>c.id).join(','));
-            const m=await db.collection('logs_by_month').get();
-            console.log('RES months',m.size);
-            m.docs.forEach(d=>{
-              const t=JSON.stringify(d.data());
-              if(t.includes(ID)){
-                const items=d.data().items||d.data();
-                Object.values(items).forEach(l=>{ if(l&&JSON.stringify(l).includes(ID)) console.log('RES FOUND in',d.id,JSON.stringify(l).slice(0,1800)); });
-              }
-            });
-            const m2=m.docs.find(d=>d.id==='2025-10');
-            if(m2){const it=m2.data().items||m2.data();Object.values(it).filter(l=>l&&l.date&&l.date>='2025-10-14'&&l.date<='2025-10-20').forEach(l=>console.log('RES oct',JSON.stringify(l).slice(0,900)));}
-            const ov=await db.collection('link_overrides').get().catch(()=>null);
-            if(ov) ov.docs.forEach(d=>{const t=JSON.stringify(d.data()); if(t.includes(ID)) console.log('RES override',d.id,t.slice(0,500));});
+            for(const c of ['youtube_shorts_items','youtube_uploads_items','video_meta','youtube_cache','ai_video','video_search','youtube_playlist_items']){
+              const g=await db.collection(c).get().catch(e=>null); if(!g) continue;
+              g.docs.forEach(d=>{const t=JSON.stringify(d.data()); if(d.id===ID||t.includes(ID)){ const x=d.data(); const arr=x.items||x.videos||null; if(arr&&Array.isArray(arr)){const f=arr.find(v=>JSON.stringify(v).includes(ID)); console.log('RES',c,d.id,JSON.stringify(f).slice(0,700));} else console.log('RES',c,d.id,t.slice(0,700)); }});
+            }
           })().catch(e=>console.log('RES err',String(e).slice(0,300)));
           JS
           node r.cjs
