@@ -33,11 +33,12 @@ import {
   Zap,
   Gamepad2,
   AlertCircle,
-  Flag
+  Flag,
+  Copy
 } from 'lucide-react';
 import { format } from 'date-fns';
 import { AppData, BroadcastLog } from '../../../types';
-import { confirmSheet } from '../../../utils/ui';
+import { confirmSheet, toast } from '../../../utils/ui';
 
 export interface FeedbackItem {
   id: string;
@@ -65,8 +66,23 @@ export interface FeedbackItem {
   uid?: string;
   email?: string;
   createdAt: any;
-  status?: 'pending' | 'approved' | 'rejected';
+  status?: 'pending' | 'approved' | 'rejected' | 'asking';
   adminComment?: string;
+}
+
+/** 접수된 제보를 통째로 복사 (Claude 등에 붙여 넣어 물어볼 때) */
+function copyFeedback(item: any, date: string) {
+  const t = [
+    `[${item.type === 'search_report' ? '신고' : item.type}] ${item.title || ''}`,
+    date,
+    item.reason ? `이유: ${item.reason}${item.route ? ` (분류: ${item.route})` : ''}` : '',
+    item.videoId ? `영상: https://youtu.be/${item.videoId}${item.kind ? ` (${item.kind})` : ''}` : '',
+    item.suggest ? `맞는 내용: ${item.suggest}` : '',
+    item.content ? `내용:\n${item.content}` : '',
+    item.adminComment ? `관리자 답변(${item.status || ''}): ${item.adminComment}` : '',
+    `제보 번호: ${item.id}`,
+  ].filter(Boolean).join('\n');
+  navigator.clipboard?.writeText(t).then(() => toast('복사했어요', 'success')).catch(() => window.prompt('복사', t));
 }
 
 export function AdminSuggestionsTab({ 
@@ -119,7 +135,7 @@ export function AdminSuggestionsTab({
     }
   };
 
-  const handleUpdateStatus = async (status: 'approved' | 'rejected', comment: string) => {
+  const handleUpdateStatus = async (status: 'approved' | 'rejected' | 'asking', comment: string) => {
     if (!actionTarget) return;
     const { id, uid, title } = actionTarget;
     
@@ -191,7 +207,7 @@ export function AdminSuggestionsTab({
           </div>
           
           {feedbacks.map(item => {
-            const date = item.createdAt?.toDate ? format(item.createdAt.toDate(), 'yyyy-MM-dd HH:mm') : '날짜 없음';
+            const date = item.createdAt?.toDate ? `접수 ${format(item.createdAt.toDate(), 'yyyy-MM-dd HH:mm:ss')}` : '접수 시간 없음';
             return (
               <div key={item.id} className="flex gap-3 sm:gap-4 p-3.5 sm:p-4 border border-zinc-100 dark:border-zinc-800 rounded-xl bg-zinc-50 dark:bg-zinc-950">
                 <input 
@@ -216,6 +232,11 @@ export function AdminSuggestionsTab({
                       <span className="px-2 py-0.5 rounded text-xs font-bold flex items-center gap-1 bg-orange-100 dark:bg-orange-950/60 text-orange-700 dark:text-orange-300">
                         <Flag className="w-3 h-3" />
                         {(item as any).reason === 'wrong_ai_summary' ? 'AI 요약 신고' : '신고'}
+                      </span>
+                    ) : (item.type as string) === 'feedback_reply' ? (
+                      <span className="px-2 py-0.5 rounded text-xs font-bold flex items-center gap-1 bg-sky-100 dark:bg-sky-950/60 text-sky-700 dark:text-sky-300">
+                        <MessageSquare className="w-3 h-3" />
+                        재답변
                       </span>
                     ) : (item.type as string) === 'search_add' ? (
                       <span className="px-2 py-0.5 rounded text-xs font-bold flex items-center gap-1 bg-sky-100 dark:bg-sky-950/60 text-sky-700 dark:text-sky-300">
@@ -251,11 +272,12 @@ export function AdminSuggestionsTab({
                     
                     <div className="sm:ml-auto flex items-center gap-2 w-full sm:w-auto justify-end mt-1 sm:mt-0">
                       {(item.type as string) === 'search_report' && <HoldButton videoId={(item as any).videoId} reason={(item as any).reason} />}
-                      {(!item.status || item.status === 'pending') && (
+                      {(!item.status || item.status === 'pending' || item.status === 'asking') && (
                         <button onClick={() => setActionTarget({ id: item.id, type: 'feedback', uid: item.uid, title: item.title })} className="px-2.5 py-1 bg-zinc-200 hover:bg-zinc-300 dark:bg-zinc-800 dark:hover:bg-zinc-700 text-zinc-700 dark:text-zinc-300 rounded text-xs font-bold flex items-center gap-1 transition-colors cursor-pointer">
                           심사/답변
                         </button>
                       )}
+                      {item.status === 'asking' && <span className="px-2 py-1 bg-sky-100 dark:bg-sky-950/60 text-sky-700 dark:text-sky-300 rounded text-xs font-bold">재질문함</span>}
                       {item.status === 'approved' && <span className="px-2 py-1 bg-green-100 dark:bg-green-950/60 text-green-700 dark:text-green-300 rounded text-xs font-bold flex items-center gap-1"><Check className="w-3 h-3" /> 반영완료</span>}
                       {item.status === 'rejected' && <span className="px-2 py-1 bg-red-100 dark:bg-red-950/60 text-red-700 dark:text-red-300 rounded text-xs font-bold flex items-center gap-1"><XCircle className="w-3 h-3" /> 보류됨</span>}
                     </div>
@@ -389,9 +411,12 @@ export function AdminSuggestionsTab({
                     <User className="w-3 h-3" /> {item.email || '익명 사용자'}
                   </div>
                 </div>
-                <button onClick={() => handleDeleteFeedback(item.id)} className="self-start p-2 text-zinc-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-lg transition-colors cursor-pointer" title="삭제">
+                <div className="self-start flex flex-col gap-1">
+                <button onClick={() => copyFeedback(item, date)} className="p-2 text-zinc-400 hover:text-purple-600 hover:bg-purple-50 dark:hover:bg-purple-900/20 rounded-lg transition-colors cursor-pointer" title="내용 복사"><Copy className="w-4 h-4" /></button>
+                <button onClick={() => handleDeleteFeedback(item.id)} className="p-2 text-zinc-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-lg transition-colors cursor-pointer" title="삭제">
                   <Trash2 className="w-4 h-4" />
                 </button>
+                </div>
               </div>
             );
           })}

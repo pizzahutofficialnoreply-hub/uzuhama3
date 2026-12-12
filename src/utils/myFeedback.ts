@@ -31,7 +31,7 @@ export const unseenAnswers = () => myFeedbacks().filter((x) => x.answeredAt && !
 /** 서버에 답변 확인 (force 가 아니면 6시간에 한 번) → 새로 생긴 답변 수 */
 export async function refreshAnswers(force = false): Promise<number> {
   const list = myFeedbacks();
-  const open = list.filter((x) => !x.answeredAt && Date.now() - x.at < 180 * 86400000);
+  const open = list.filter((x) => (!x.answeredAt || x.status === 'asking') && Date.now() - x.at < 180 * 86400000); // 되물음(asking)은 나중 처리 결과도 계속 확인
   if (!open.length) return 0;
   try { if (!force && Date.now() - Number(localStorage.getItem(CHECK_KEY) || 0) < 6 * 3600000) return 0; localStorage.setItem(CHECK_KEY, String(Date.now())); } catch { /* */ }
   try {
@@ -43,14 +43,15 @@ export async function refreshAnswers(force = false): Promise<number> {
     save(myFeedbacks().map((x) => {
       const g = got[x.id];
       if (!g || !g.status || g.status === 'pending') return x;
-      if (!x.answeredAt) n++;
-      return { ...x, status: g.status, answer: g.answer || '', answeredAt: g.at || new Date().toISOString() };
+      if (x.answeredAt && x.status === g.status && (x.answer || '') === (g.answer || '')) return x;
+      n++;
+      return { ...x, status: g.status, answer: g.answer || '', answeredAt: g.at || new Date().toISOString(), seen: false };
     }));
     return n;
   } catch { return 0; }
 }
 
-export const STATUS_LABEL: Record<string, string> = { pending: '확인 중', approved: '반영 완료', rejected: '보류' };
+export const STATUS_LABEL: Record<string, string> = { pending: '확인 중', approved: '반영 완료', rejected: '보류', asking: '추가 정보 요청' };
 /** 답글이 비어 있으면 기본 안내 */
 export const answerText = (x: MyFeedback) => x.answer?.trim()
-  || (x.status === 'approved' ? '보내 주신 내용이 이번 패치로 반영·해결됐어요. 확인해 보시고, 그래도 똑같으면 다시 알려 주세요.' : x.status === 'rejected' ? '검토했지만 이번에는 반영하지 않기로 했어요. 더 알려 주실 내용이 있으면 다시 보내 주세요.' : '');
+  || (x.status === 'approved' ? '보내 주신 내용이 이번 패치로 반영·해결됐어요. 확인해 보시고, 그래도 똑같으면 다시 알려 주세요.' : x.status === 'asking' ? '확인하다가 궁금한 점이 생겼어요. 아래에 답해 주세요.' : x.status === 'rejected' ? '검토했지만 이번에는 반영하지 않기로 했어요. 더 알려 주실 내용이 있으면 다시 보내 주세요.' : '');

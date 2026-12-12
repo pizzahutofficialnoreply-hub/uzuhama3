@@ -37,12 +37,24 @@ const REASONS = (t: ReportTarget, hasAi: boolean) => t.widget ? [
 ] : [
   ...(hasAi ? [{ key: 'wrong_ai_summary', label: 'AI 영상 요약이 틀려요' }] : []),
   ...(t.search.concepts.length ? [{ key: 'not_match', label: `'${t.search.concepts.join(' · ')}'에 안 맞아요` }] : t.search.query ? [{ key: 'not_match', label: `'${t.search.query}' 검색 결과에 안 맞아요` }] : []),
-  { key: 'wrong_link', label: '연결된 생방송·쇼츠·편집본이 틀려요' },
+  { key: 'wrong_link_live', label: '연결된 생방송이 틀려요' },
+  { key: 'wrong_link_short', label: '연결된 쇼츠가 틀려요' },
+  { key: 'wrong_link_edit', label: '연결된 편집본이 틀려요' },
   { key: 'wrong_game_name', label: '게임 이름이 달라요' },
   { key: 'wrong_game_link', label: '게임 링크가 달라요' },
   { key: 'wrong_date', label: '방송 날짜가 달라요' },
   { key: 'other', label: '기타' },
 ];
+
+/** 맞는 내용을 적는 칸(선택): 이유별 안내 */
+const FIX_HINT: Record<string, string> = {
+  wrong_link_live: '맞는 생방송 링크 또는 제목 (선택)',
+  wrong_link_short: '맞는 쇼츠 링크 또는 제목 (선택)',
+  wrong_link_edit: '맞는 편집본 링크 또는 제목 (선택)',
+  wrong_game_name: '맞는 게임 이름 (선택)',
+  wrong_game_link: '맞는 게임 링크 (선택)',
+  wrong_date: '맞는 방송 날짜 (선택)',
+};
 
 /** ⋮ > 신고: 이유 고르기 + 한 줄 의견 → 제보함(feedbacks)에. 하루 한 번 검색 조정에 쓰임 */
 function ReportSheet({ target, onClose }: { target: ReportTarget; onClose: () => void }) {
@@ -58,6 +70,7 @@ function ReportSheet({ target, onClose }: { target: ReportTarget; onClose: () =>
   const reasons = REASONS(target, hasAi);
   const [reason, setReason] = useState(target.reason && reasons.some((r) => r.key === target.reason) ? target.reason : reasons[0].key);
   const [note, setNote] = useState('');
+  const [fix, setFix] = useState(''); // 맞는 링크·이름 (선택)
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState(false);
   const send = async () => {
@@ -79,8 +92,9 @@ function ReportSheet({ target, onClose }: { target: ReportTarget; onClose: () =>
         concepts: target.search.concepts,
         understood: target.search.understood || null,
         note: note.trim() || null,
+        suggest: FIX_HINT[reason] && fix.trim() ? fix.trim().slice(0, 300) : null,
         title: target.widget ? `[분석 신고] ${target.widget} · ${label}`.slice(0, 120) : target.recap ? `[결산 신고] ${target.recap} · ${label}`.slice(0, 120) : reason === 'wrong_ai_summary' ? `[AI 요약 신고] ${target.title}`.slice(0, 120) : `[검색 신고] ${label}`,
-        content: [target.widget ? `분석: ${target.widget}` : target.recap ? `결산: ${target.recap}` : `영상: ${target.title}`, target.recap || target.widget ? '' : `https://youtu.be/${target.id}`, target.search.query ? `검색어: ${target.search.query}` : '', target.search.understood ? `해석: ${target.search.understood}` : '', note.trim() ? `의견: ${note.trim()}` : ''].filter(Boolean).join('\n'),
+        content: [target.widget ? `분석: ${target.widget}` : target.recap ? `결산: ${target.recap}` : `영상: ${target.title}`, target.recap || target.widget ? '' : `https://youtu.be/${target.id}`, target.search.query ? `검색어: ${target.search.query}` : '', target.search.understood ? `해석: ${target.search.understood}` : '', FIX_HINT[reason] && fix.trim() ? `맞는 내용: ${fix.trim().slice(0, 300)}` : '', note.trim() ? `의견: ${note.trim()}` : ''].filter(Boolean).join('\n'),
         createdAt: serverTimestamp(),
       });
       noteSubmit('report', guardKey);
@@ -117,9 +131,10 @@ function ReportSheet({ target, onClose }: { target: ReportTarget; onClose: () =>
                 </button>
               ))}
             </div>
-            <textarea value={note} onChange={(e) => setNote(e.target.value)} rows={2} maxLength={300} placeholder="더 알려 주실 게 있으면 (선택)" className="mt-3 w-full px-3 py-2 text-sm rounded-xl bg-zinc-50 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 outline-none focus:ring-2 focus:ring-purple-500" />
+            {FIX_HINT[reason] && <input value={fix} onChange={(e) => setFix(e.target.value)} maxLength={300} placeholder={FIX_HINT[reason]} className="mt-3 w-full px-3 py-2 text-sm rounded-xl bg-zinc-50 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 outline-none focus:ring-2 focus:ring-purple-500" />}
+            <textarea value={note} onChange={(e) => setNote(e.target.value)} rows={2} maxLength={300} placeholder="더 알려 주실 게 있으면 (선택)" className={`${FIX_HINT[reason] ? 'mt-2' : 'mt-3'} w-full px-3 py-2 text-sm rounded-xl bg-zinc-50 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 outline-none focus:ring-2 focus:ring-purple-500`} />
             {reason === 'not_match' && <p className="mt-1.5 text-[length:calc(11px*var(--fs,1))] text-zinc-500">모인 신고는 하루 한 번 검색에 반영돼요. 이 검색어에서는 이 영상이 빠지게 돼요.</p>}
-            {reason.startsWith('wrong_') && <p className="mt-1.5 text-[length:calc(11px*var(--fs,1))] text-zinc-500">확인하고 고칠게요. 맞는 링크나 이름을 알면 위에 적어 주세요.</p>}
+            {reason.startsWith('wrong_') && <p className="mt-1.5 text-[length:calc(11px*var(--fs,1))] text-zinc-500">확인하고 고칠게요. 맞는 내용을 알면 적어 주세요 (안 적어도 돼요).</p>}
             <button type="button" disabled={busy} onClick={send} className="mt-3 w-full h-11 rounded-2xl bg-zinc-900 dark:bg-white text-white dark:text-zinc-900 text-sm font-bold cursor-pointer disabled:opacity-60">보내기</button>
           </>
         )}

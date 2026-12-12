@@ -13,7 +13,7 @@ import { Pagination } from '../../common/Pagination';
 import { cn, formatTo12Hour } from '../../../utils';
 import { applyShortsOverrides, setIgnored, setShortsLink, useLinkOverrides } from '../../../utils/linkOverrides';
 import { cleanShortsTitle } from '../../../utils/videoSearch';
-import { confirmSheet } from '../../../utils/ui';
+import { confirmSheet, toast } from '../../../utils/ui';
 import { readXlsx, compareSheet, SHEET_DIFF_LABEL, type SheetDiff } from '../../../utils/sheetCompare';
 
 /**
@@ -319,8 +319,22 @@ export function AdminUnlinkedTab({ data, onUpdateLog }: { data: AppData; onUpdat
  * '이 영상 찾기'로 아래 목록에서 바로 고치고, 다 고치면 '처리 완료'
  */
 const REASON_LABEL: Record<string, string> = {
-  wrong_link: '연결이 틀림', wrong_game_name: '게임 이름', wrong_game_link: '게임 링크', wrong_date: '날짜', other: '기타',
+  wrong_link: '연결이 틀림', wrong_link_live: '생방송 연결', wrong_link_short: '쇼츠 연결', wrong_link_edit: '편집본 연결', wrong_game_name: '게임 이름', wrong_game_link: '게임 링크', wrong_date: '날짜', other: '기타',
 };
+const p2 = (n: number) => String(n).padStart(2, '0');
+const fmtAt = (ts: any) => { const d: Date | null = ts?.toDate ? ts.toDate() : null; return d ? `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())} ${p2(d.getHours())}:${p2(d.getMinutes())}:${p2(d.getSeconds())}` : '시간 없음'; };
+/** 신고 내용 통째로 복사 */
+function copyReport(x: any) {
+  const t = [
+    `[신고] ${String(x.title || '').replace('[검색 신고] ', '')}`,
+    `접수: ${fmtAt(x.createdAt)}`,
+    x.reason ? `이유: ${REASON_LABEL[x.reason] || x.reason}` : '',
+    x.videoId ? `영상: https://youtu.be/${x.videoId}${x.kind ? ` (${x.kind})` : ''}` : '',
+    x.content ? `내용:\n${x.content}` : '',
+    `제보 번호: ${x.id}`,
+  ].filter(Boolean).join('\n');
+  navigator.clipboard?.writeText(t).then(() => toast('신고 내용을 복사했어요', 'success')).catch(() => window.prompt('복사', t));
+}
 function ReportedIssues({ onFind }: { onFind: (videoId: string, kind?: string) => void }) {
   const [items, setItems] = useState<any[] | null>(null);
   const load = () => getDocs(query(collection(db, 'feedbacks'), where('route', 'in', ['link', 'game']), limit(150)))
@@ -344,9 +358,11 @@ function ReportedIssues({ onFind }: { onFind: (videoId: string, kind?: string) =
                   {String(x.title || '').replace('[검색 신고] ', '')}
                 </p>
                 <p className="mt-0.5 text-zinc-500 whitespace-pre-line line-clamp-4">{x.content}</p>
+                <p className="mt-0.5 text-[length:calc(10.5px*var(--fs,1))] text-zinc-400 tabular-nums">접수 {fmtAt(x.createdAt)}</p>
               </div>
               <div className="flex flex-col gap-1 shrink-0">
                 {x.videoId && <button type="button" onClick={() => onFind(x.videoId, x.kind)} className="px-2 py-1 rounded-lg bg-purple-600 text-white font-bold cursor-pointer">이 영상 찾기</button>}
+                <button type="button" onClick={() => copyReport(x)} className="px-2 py-1 rounded-lg bg-zinc-100 dark:bg-zinc-800 font-bold cursor-pointer">복사</button>
                 <button type="button" onClick={() => resolve(x.id)} className="px-2 py-1 rounded-lg bg-zinc-100 dark:bg-zinc-800 font-bold cursor-pointer">처리 완료</button>
               </div>
             </div>
