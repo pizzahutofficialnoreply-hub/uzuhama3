@@ -22,6 +22,15 @@ function save(list: MyFeedback[]) {
 export function rememberFeedback(id: string, kind: string, title: string, text: string) {
   if (!id) return;
   save([{ id, kind, title: String(title || '').slice(0, 120), text: String(text || '').slice(0, 1500), at: Date.now() }, ...myFeedbacks().filter((x) => x.id !== id)]);
+  try { window.dispatchEvent(new Event('uzuhama-feedback-changed')); } catch { /* */ }
+}
+/** 아직 답을 못 받은(또는 되물음 받은) 내 의견 번호들: 답변 푸시 알림을 받을 대상 (최대 20개) */
+export function openFeedbackIds(): string[] {
+  return myFeedbacks().filter((x) => (!x.answeredAt || x.status === 'asking') && Date.now() - x.at < 180 * 86400000).slice(0, 20).map((x) => x.id);
+}
+/** 설정 › 알림 › '내 의견 답변 알림' (기본 켜짐) */
+export function answerNotifyOn(): boolean {
+  try { return JSON.parse(localStorage.getItem('uzuhama_push_settings') || '{}').notifyAnswers !== false; } catch { return true; }
 }
 export function markAnswersSeen() {
   save(myFeedbacks().map((x) => (x.answeredAt ? { ...x, seen: true } : x)));

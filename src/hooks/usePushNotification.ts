@@ -5,6 +5,7 @@ const getToken: typeof import('firebase/messaging').getToken = (...args) => impo
 const deleteToken: typeof import('firebase/messaging').deleteToken = (...args) => import('firebase/messaging').then((m) => m.deleteToken(...args));
 import { useAuth } from './useAuth';
 import { openSetupGuide } from '../utils/setupStatus';
+import { openFeedbackIds } from '../utils/myFeedback';
 
 export interface PushSettings {
   notifyLive: boolean;
@@ -16,6 +17,8 @@ export interface PushSettings {
   liveKeywords?: string[];
   /** 새 편집 영상 알림 */
   notifyNewVideo?: boolean;
+  /** 내가 보낸 의견에 답변이 오면 알림 (기본 켜짐) */
+  notifyAnswers?: boolean;
   /** 종류별 잠깐 끄기: 다시 켜질 시각(ms) */
   mute?: Record<string, number>;
 }
@@ -34,6 +37,7 @@ const DEFAULT_SETTINGS: PushSettings = {
   leadTimeMinutes: 30,
   notifyReports: true,
   notifyNewVideo: true,
+  notifyAnswers: true,
 };
 
 function loadStoredSettings(): PushSettings {
@@ -247,6 +251,7 @@ export function usePushNotification() {
         notifyReports: initialSettings?.notifyReports ?? settings.notifyReports ?? true,
         liveKeywords: initialSettings?.liveKeywords ?? settings.liveKeywords ?? [],
         notifyNewVideo: initialSettings?.notifyNewVideo ?? settings.notifyNewVideo ?? true,
+        notifyAnswers: initialSettings?.notifyAnswers ?? settings.notifyAnswers ?? true,
         mute: initialSettings?.mute ?? settings.mute ?? {},
       };
 
@@ -263,7 +268,7 @@ export function usePushNotification() {
         headers,
         body: JSON.stringify({
           token,
-          settings: newSettings
+          settings: { ...newSettings, feedbackIds: openFeedbackIds() }
         })
       });
 
@@ -356,11 +361,23 @@ export function usePushNotification() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           token: currentTokenRef.current,
-          settings: updated
+          settings: { ...updated, feedbackIds: openFeedbackIds() }
         })
       }).catch(() => {});
     }
   };
+
+  // 새 의견을 보내면 서버에 '이 기기는 이 의견의 답변을 기다려요'를 알림 (답변 푸시용)
+  const settingsRef = useRef(settings);
+  settingsRef.current = settings;
+  useEffect(() => {
+    const f = () => {
+      if (!currentTokenRef.current) return;
+      fetch(SUBSCRIBE_URL, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token: currentTokenRef.current, settings: { ...settingsRef.current, feedbackIds: openFeedbackIds() } }) }).catch(() => {});
+    };
+    window.addEventListener('uzuhama-feedback-changed', f);
+    return () => window.removeEventListener('uzuhama-feedback-changed', f);
+  }, []);
 
   const triggerLocalNotification = async (title: string, body: string, url: string = '/') => {
     if (typeof window === 'undefined') return;

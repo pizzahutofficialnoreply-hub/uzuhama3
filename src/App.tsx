@@ -410,6 +410,8 @@ function MainApp() {
       // 공유 링크 /v/영상ID · /s/쇼츠ID (빌드 뒤 새로 올라와 미리보기 쪽이 아직 없는 영상은 여기로 옴)
       const pm = window.location.pathname.match(/^\/(v|s)\/([\w-]{11})\/?$/);
       if (pm) { params.set('v', pm[2]); if (pm[1] === 's') params.set('kind', 'short'); window.history.replaceState(window.history.state, '', '/'); }
+      // 답변 알림을 눌러 들어옴: 내 의견 내역 열기
+      if (params.get('feedback') === 'history') { try { sessionStorage.setItem('uzuhama_feedback_tab', 'history'); } catch { /* */ } window.history.replaceState(window.history.state, '', '/'); window.setTimeout(() => openFeedback(), 600); }
       const v = params.get('v');
       const q = params.get('q');
       // ?pl=... : 다른 기기·친구가 보낸 내 재생목록 가져오기
@@ -895,8 +897,9 @@ function MainApp() {
   useEffect(() => {
     if (loading) return;
     const t = window.setTimeout(async () => {
-      const { refreshAnswers, unseenAnswers } = await import('./utils/myFeedback');
+      const { refreshAnswers, unseenAnswers, answerNotifyOn } = await import('./utils/myFeedback');
       await refreshAnswers();
+      if (!answerNotifyOn()) return;
       const n = unseenAnswers().length;
       if (!n) return;
       uiToast(`보내 주신 의견에 새 답변이 ${n > 1 ? `${n}개 ` : ''}있어요`, 'info', { action: { label: '보기', onClick: () => { try { sessionStorage.setItem('uzuhama_feedback_tab', 'history'); } catch { /* */ } openFeedback(); } } });

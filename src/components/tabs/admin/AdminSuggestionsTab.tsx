@@ -13,7 +13,7 @@ import {
   addDoc,
   serverTimestamp
 } from 'firebase/firestore';
-import { db } from '../../../lib/firebase';
+import { db, auth } from '../../../lib/firebase';
 import { ActionModal } from './ActionModal';
 import { 
   MessageSquare, 
@@ -146,6 +146,18 @@ export function AdminSuggestionsTab({
     });
 
     setFeedbacks(prev => prev.map(f => f.id === id ? { ...f, status, adminComment: comment } : f));
+
+    // 보낸 사람 기기에 푸시 (설정 › 알림 › '내 의견 답변 알림'이 켜져 있고 이 의견을 기다리는 기기만)
+    try {
+      const t = await auth.currentUser?.getIdToken();
+      const base = /vercel\.app$|localhost/.test(window.location.hostname) ? '' : 'https://uzuhama.vercel.app';
+      if (t) {
+        void fetch(`${base}/api/notifications/send`, {
+          method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${t}` },
+          body: JSON.stringify({ feedbackId: id, title: status === 'asking' ? '보내 주신 의견에 질문이 왔어요' : '보내 주신 의견에 답변이 왔어요', body: String(comment || '').slice(0, 120) }),
+        }).catch(() => {});
+      }
+    } catch { /* 푸시 실패는 무시 (앱을 열면 답변 알림이 뜸) */ }
 
     if (uid) {
       await addDoc(collection(db, 'notifications'), {

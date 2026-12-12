@@ -189,7 +189,7 @@ export function SettingsView({
   const isOn = (key: keyof PushSettings) => Boolean(isSubscribed && (settings[key] ?? true) && !muteLeft(key as string));
   const [betaJoin, setBetaJoin] = useState(false);
   const [remute, setRemute] = useState<{ key: keyof PushSettings; label: string } | null>(null);
-  const PUSH_LABEL: Record<string, string> = { notifyLive: '생방송 시작 알림', notifyAbsence: '휴방 사유 알림', notifyPeakProb: '최고 확률 시간 알림', notifyReports: '신고 처리 알림', notifyNewVideo: '새 영상 알림' };
+  const PUSH_LABEL: Record<string, string> = { notifyLive: '생방송 시작 알림', notifyAbsence: '휴방 사유 알림', notifyPeakProb: '최고 확률 시간 알림', notifyReports: '신고 처리 알림', notifyNewVideo: '새 영상 알림', notifyAnswers: '내 의견 답변 알림' };
   const handleTogglePush = async (key: keyof PushSettings) => {
     if (!isSupported) {
       alert('현재 브라우저는 웹 푸시 알림을 지원하지 않아요.');
@@ -587,6 +587,17 @@ export function SettingsView({
                       <button type="button" role="switch" aria-checked={isOn('notifyNewVideo')} disabled={pushLoading} onClick={() => handleTogglePush('notifyNewVideo')}
                         className={cn("w-10 h-6 flex items-center rounded-full p-0.5 transition-colors shrink-0", isOn('notifyNewVideo') ? "bg-purple-600" : "bg-zinc-300 dark:bg-zinc-700")}>
                         <div className={cn("bg-white w-5 h-5 rounded-full shadow-sm transform transition-transform duration-200", isOn('notifyNewVideo') ? "translate-x-4" : "translate-x-0")} />
+                      </button>
+                    </div>
+
+                    <div className="flex items-center justify-between py-1">
+                      <div>
+                        <p className="text-sm font-medium text-zinc-800 dark:text-zinc-200 font-hanna font-pro">내 의견 답변 알림</p>
+                        <p className="text-xs text-zinc-500 dark:text-zinc-400">보낸 의견·신고에 답변이 오면 알림 · 누르면 내 의견 내역으로</p>
+                      </div>
+                      <button type="button" role="switch" aria-checked={isOn('notifyAnswers')} disabled={pushLoading} onClick={() => handleTogglePush('notifyAnswers')}
+                        className={cn("w-10 h-6 flex items-center rounded-full p-0.5 transition-colors shrink-0", isOn('notifyAnswers') ? "bg-purple-600" : "bg-zinc-300 dark:bg-zinc-700")}>
+                        <div className={cn("bg-white w-5 h-5 rounded-full shadow-sm transform transition-transform duration-200", isOn('notifyAnswers') ? "translate-x-4" : "translate-x-0")} />
                       </button>
                     </div>
 
