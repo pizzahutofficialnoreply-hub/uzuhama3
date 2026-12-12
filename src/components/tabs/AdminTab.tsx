@@ -18,6 +18,7 @@ import { AdminPatchesTab } from './admin/AdminPatchesTab';
 import { AdminUnlinkedTab } from './admin/AdminUnlinkedTab';
 import { AdminAuditTab } from './admin/AdminAuditTab';
 import { AdminHealthBanner } from './admin/AdminHealthBanner';
+import { AdminPushCard } from './admin/AdminPushCard';
 import { cn } from '../../utils';
 
 interface AdminTabProps {
@@ -51,6 +52,7 @@ export function AdminTab({ data, onAddLog, onUpdateLog, onDeleteLog, onDeleteAll
   return (
     <div className="space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-500">
       <AdminHealthBanner onGo={(m) => setViewMode(m as AdminViewMode)} />
+      <AdminPushCard />
       
       {/* 상단: 지금 보는 곳 + (데스크톱) 탭 */}
       <header className="space-y-3">
