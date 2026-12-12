@@ -1,0 +1,25 @@
+name: tmp-read
+on: workflow_dispatch
+jobs:
+  r:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: npm i firebase-admin@12 --no-save >/dev/null 2>&1
+      - env:
+          SA: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_UZUHAMA }}
+        run: |
+          cat > r.cjs <<'JS'
+          const admin=require('firebase-admin');
+          admin.initializeApp({credential:admin.credential.cert(JSON.parse(process.env.SA))});
+          (async()=>{
+            const db=admin.firestore();
+            const s=await db.collection('feedbacks').where('type','==','search_report').limit(300).get();
+            const rows=s.docs.map(d=>{const x=d.data();return {id:d.id,at:x.createdAt&&x.createdAt.toDate?x.createdAt.toDate().toISOString():'',status:x.status||'pending',reason:x.reason,vid:x.videoId,kind:x.kind,q:x.query||'',note:x.note||'',c:x.adminComment||''}}).sort((a,b)=>a.at<b.at?1:-1);
+            console.log('RES total',rows.length);
+            const by={};rows.forEach(r=>{const k=r.status+'/'+r.reason;by[k]=(by[k]||0)+1});
+            console.log('RES by',JSON.stringify(by));
+            rows.filter(r=>r.status==='pending').slice(0,40).forEach(r=>console.log('RES',r.at.slice(0,16),r.reason,r.vid,r.kind,'q='+r.q,'note='+r.note));
+          })().catch(e=>console.log('RES err',String(e).slice(0,200)));
+          JS
+          node r.cjs
