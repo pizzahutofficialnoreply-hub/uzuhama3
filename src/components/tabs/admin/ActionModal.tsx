@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { STATUS_LABEL } from '../../../utils/myFeedback';
 import { ACTIONS, OPENINGS, composeReply, emptyForm, type ReplyForm, type ReplyKind } from '../../../utils/replyTemplate';
 import { X } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
@@ -115,6 +116,26 @@ export function ActionModal({ isOpen, onClose, onSubmit, title = '상태 변경'
               placeholder={status === 'asking' ? '예: 어느 영상인지, 맞는 링크가 무엇인지 알려 주세요.' : '제안자에게 보낼 피드백 코멘트를 작성해주세요.'}
               className="w-full p-3 rounded-xl bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 focus:outline-none focus:ring-2 focus:ring-purple-500 resize-none h-24 text-sm text-zinc-900 dark:text-zinc-100"
             />
+          </div>
+
+          {/* 미리보기: 받는 사람의 '내 의견 내역'과 푸시 알림에 보이는 모습 */}
+          <div className="rounded-xl border border-zinc-200 dark:border-zinc-800 p-3 space-y-2.5 bg-zinc-50/60 dark:bg-zinc-950/40">
+            <p className="text-xs font-bold text-zinc-500">미리보기 · 받는 사람에게 이렇게 보여요</p>
+            <div className="flex items-start gap-2 rounded-lg bg-zinc-900 text-white p-2.5">
+              <span className="w-7 h-7 rounded-lg bg-purple-600 shrink-0 flex items-center justify-center text-[11px] font-black">우</span>
+              <div className="min-w-0">
+                <p className="text-xs font-bold">{status === 'asking' ? '보내 주신 의견에 질문이 왔어요' : '보내 주신 의견에 답변이 왔어요'}</p>
+                <p className="text-xs text-zinc-300 line-clamp-2 whitespace-pre-line">{comment.trim().slice(0, 120) || '(내용 없음)'}</p>
+              </div>
+            </div>
+            <div className="rounded-lg bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 p-3">
+              <div className="flex items-center gap-1.5 mb-1.5">
+                <span className={`px-1.5 py-0.5 rounded text-[11px] font-bold ${status === 'approved' ? 'bg-green-500/10 text-green-600' : status === 'rejected' ? 'bg-zinc-500/10 text-zinc-500' : 'bg-sky-500/10 text-sky-600'}`}>{STATUS_LABEL[status]}</span>
+                <span className="text-[11px] text-zinc-400 truncate">{title}</span>
+              </div>
+              <p className="text-sm text-zinc-800 dark:text-zinc-100 whitespace-pre-line break-words">{comment.trim() || '(내용 없음)'}</p>
+              {status === 'asking' && <p className="mt-2 text-xs font-bold text-purple-600">↳ 답변 입력칸이 함께 열려요</p>}
+            </div>
           </div>
           
           <button
