@@ -13,7 +13,7 @@ import { cn } from '../../utils';
  *  - 토스트: 안내만 하는 알림 (예전 alert 창 대신). 화면 아래에 잠깐 떴다 사라짐, 눌러서 닫기
  *  - 확인 시트: 고르거나 지우는 것처럼 선택이 필요한 확인 (예전 confirm 창 대신). 밑에서 올라옴
  */
-type ToastItem = { id: number; text: string; kind: 'info' | 'success' | 'error'; out?: boolean; undo?: () => unknown; action?: { label: string; onClick: () => void } };
+type ToastItem = { id: number; text: string; kind: 'info' | 'success' | 'error'; out?: boolean; undo?: () => unknown; action?: { label: string; onClick: () => void }; sticky?: boolean };
 
 /** 관리자 화면에서 뜬 알림은 관리자 › 이력에 남김 (서버가 이력에 적음) */
 async function noteAdmin(text: string) {
@@ -51,9 +51,10 @@ export function UiHost() {
       const id = ++seq;
       const undo = typeof d === 'object' && typeof d?.undo === 'function' ? d.undo : undefined;
       const action = typeof d === 'object' && d?.action && typeof d.action.onClick === 'function' ? d.action as { label: string; onClick: () => void } : undefined;
-      setToasts((list) => [...list.filter((x) => x.text !== text), { id, text, kind, undo, action }].slice(-3));
+      const sticky = typeof d === 'object' && d?.sticky === true;
+      setToasts((list) => [...list.filter((x) => x.text !== text), { id, text, kind, undo, action, sticky }].slice(-3));
       // 되돌리기·이동 버튼이 있으면 누를 시간을 넉넉히
-      window.setTimeout(() => dismissToast(id), undo || action ? 9000 : Math.min(7000, 2400 + text.length * 55));
+      if (!sticky) window.setTimeout(() => dismissToast(id), undo || action ? 9000 : Math.min(7000, 2400 + text.length * 55));
       void noteAdmin(text);
     };
     window.addEventListener(TOAST_EVENT, on);
@@ -100,7 +101,7 @@ export function UiHost() {
             <div
               key={t.id}
               role="status"
-              onClick={() => dismissToast(t.id)}
+              onClick={() => { if (!t.sticky) dismissToast(t.id); }}
               className={cn('ui-toast pointer-events-auto w-max max-w-[min(94vw,520px)] flex items-center gap-2.5 pl-3.5 pr-2 py-2 rounded-2xl bg-zinc-900 dark:bg-zinc-800 text-white text-sm text-left cursor-pointer', !t.undo && !t.action && 'pr-4 py-2.5', t.out && 'ui-toast-out')}
             >
               <I className={cn('w-4 h-4 shrink-0', t.kind === 'error' ? 'text-red-400' : t.kind === 'success' ? 'text-emerald-400' : 'text-purple-300')} />
@@ -124,6 +125,9 @@ export function UiHost() {
                 <button type="button" onClick={(e) => { e.stopPropagation(); dismissToast(t.id); t.action!.onClick(); }} className="ml-1 shrink-0 px-2.5 py-1 rounded-xl bg-white/15 hover:bg-white/25 text-[length:calc(12.5px*var(--fs,1))] font-black text-purple-200 cursor-pointer">
                   {t.action.label}
                 </button>
+              )}
+              {t.sticky && (
+                <button type="button" aria-label="닫기" onClick={(e) => { e.stopPropagation(); dismissToast(t.id); }} className="shrink-0 w-7 h-7 flex items-center justify-center rounded-full hover:bg-white/15 text-zinc-300 text-base leading-none cursor-pointer">✕</button>
               )}
             </div>
           );

@@ -9,8 +9,8 @@ import { TOAST_EVENT } from '../components/common/ItemMenu';
 export const CONFIRM_EVENT = 'uzuhama-confirm';
 export type ConfirmOpts = { title?: string; message?: string; confirmText?: string; cancelText?: string; danger?: boolean };
 
-export const toast = (text: string, kind?: 'info' | 'success' | 'error', opts: { undo?: () => unknown; action?: { label: string; onClick: () => void } } = {}) =>
-  window.dispatchEvent(new CustomEvent(TOAST_EVENT, { detail: kind || opts.undo || opts.action ? { text, kind, ...opts } : text }));
+export const toast = (text: string, kind?: 'info' | 'success' | 'error', opts: { undo?: () => unknown; action?: { label: string; onClick: () => void }; /** 자동으로 안 사라짐: X 를 눌러야 닫힘 */ sticky?: boolean } = {}) =>
+  window.dispatchEvent(new CustomEvent(TOAST_EVENT, { detail: kind || opts.undo || opts.action || opts.sticky ? { text, kind, ...opts } : text }));
 /** 실행한 일 알림 + 옆에 '되돌리기' (누르면 undo 실행) */
 export const undoToast = (text: string, undo: () => unknown) => toast(text, 'success', { undo });
 

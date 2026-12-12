@@ -22,16 +22,11 @@ function save(list: MyFeedback[]) {
 export function rememberFeedback(id: string, kind: string, title: string, text: string) {
   if (!id) return;
   save([{ id, kind, title: String(title || '').slice(0, 120), text: String(text || '').slice(0, 1500), at: Date.now() }, ...myFeedbacks().filter((x) => x.id !== id)]);
-  try { window.dispatchEvent(new Event('uzuhama-feedback-changed')); } catch { /* */ }
 }
-/** 아직 답을 못 받은(또는 되물음 받은) 내 의견 번호들: 답변 푸시 알림을 받을 대상 (최대 20개) */
-export function openFeedbackIds(): string[] {
-  return myFeedbacks().filter((x) => (!x.answeredAt || x.status === 'asking') && Date.now() - x.at < 180 * 86400000).slice(0, 20).map((x) => x.id);
-}
-/** 설정 › 알림 › '내 의견 답변 알림' (기본 켜짐) */
-export function answerNotifyOn(): boolean {
-  try { return JSON.parse(localStorage.getItem('uzuhama_push_settings') || '{}').notifyAnswers !== false; } catch { return true; }
-}
+/** 설정 › 알림 › '내 의견 답변 알림' (기본 켜짐): 앱을 열 때 '새 답변이 있어요' 안내 */
+const ANS_KEY = 'uzuhama_answer_toast';
+export const answerNotifyOn = (): boolean => { try { return localStorage.getItem(ANS_KEY) !== '0'; } catch { return true; } };
+export const setAnswerNotify = (on: boolean) => { try { localStorage.setItem(ANS_KEY, on ? '1' : '0'); } catch { /* */ } };
 export function markAnswersSeen() {
   save(myFeedbacks().map((x) => (x.answeredAt ? { ...x, seen: true } : x)));
 }
@@ -42,7 +37,7 @@ export async function refreshAnswers(force = false): Promise<number> {
   const list = myFeedbacks();
   const open = list.filter((x) => (!x.answeredAt || x.status === 'asking') && Date.now() - x.at < 180 * 86400000); // 되물음(asking)은 나중 처리 결과도 계속 확인
   if (!open.length) return 0;
-  try { if (!force && Date.now() - Number(localStorage.getItem(CHECK_KEY) || 0) < 6 * 3600000) return 0; localStorage.setItem(CHECK_KEY, String(Date.now())); } catch { /* */ }
+  try { if (!force && Date.now() - Number(localStorage.getItem(CHECK_KEY) || 0) < 3600000) return 0; localStorage.setItem(CHECK_KEY, String(Date.now())); } catch { /* */ }
   try {
     const r = await fetch(`${API}/api/health?fb=${open.slice(0, 30).map((x) => x.id).join(',')}&v=${encodeURIComponent(visitorId())}`);
     if (!r.ok) return 0;

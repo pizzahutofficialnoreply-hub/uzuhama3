@@ -68,9 +68,6 @@ export default async function handler(req: any, res: any) {
       leadTimeMinutes: Number.isFinite(leadTime) ? Math.max(0, Math.min(1440, Math.round(leadTime))) : 30,
       notifyReports: settings?.notifyReports !== undefined ? Boolean(settings.notifyReports) : true,
       notifyNewVideo: settings?.notifyNewVideo !== undefined ? Boolean(settings.notifyNewVideo) : true,
-      // 내 의견에 답변이 오면 알림 + 답을 기다리는 의견 번호들 (관리자가 답하면 이 기기에만 푸시)
-      notifyAnswers: settings?.notifyAnswers !== undefined ? Boolean(settings.notifyAnswers) : true,
-      feedbackIds: Array.isArray(settings?.feedbackIds) ? [...new Set(settings.feedbackIds.map((k: any) => String(k || '').slice(0, 40)).filter((k: string) => /^[A-Za-z0-9_-]{6,40}$/.test(k)))].slice(0, 20) : [],
       // 종류별 잠깐 끄기: { notifyLive: 다시 켜질 시각(ms) } (최대 72시간)
       mute: Object.fromEntries(Object.entries(settings?.mute && typeof settings.mute === 'object' ? settings.mute : {})
         .filter(([k, v]) => /^notify[A-Za-z]{2,20}$/.test(k) && Number(v) > Date.now())

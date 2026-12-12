@@ -66,7 +66,7 @@ export default async function handler(req: any, res: any) {
         reqPayload = JSON.parse(reqPayload);
       } catch {}
     }
-    const { title, body, url, feedbackId } = reqPayload || {};
+    const { title, body, url } = reqPayload || {};
 
     if ((title !== undefined && typeof title !== 'string') || (body !== undefined && typeof body !== 'string')) {
       return res.status(400).json({ error: 'title and body must be strings' });
@@ -80,22 +80,6 @@ export default async function handler(req: any, res: any) {
     const targetUrl = typeof url === 'string' && url.startsWith('/') && !url.startsWith('//')
       ? url.slice(0, 2048)
       : '/';
-
-    // 2-1. 내 의견에 답변이 달렸을 때: 그 의견을 기다리는 기기에만 (설정에서 끈 기기·잠깐 꺼 둔 기기 제외)
-    if (typeof feedbackId === 'string' && /^[A-Za-z0-9_-]{6,40}$/.test(feedbackId)) {
-      const { sendPush } = await import('../_push.js');
-      const snap = await db.collection('push_subscriptions').where('feedbackIds', 'array-contains', feedbackId).limit(20).get();
-      const subs: any[] = [];
-      snap.docs.forEach((d: any) => {
-        const x = d.data() || {};
-        const token = x.token || x.fcmToken;
-        if (!token || x.notifyAnswers === false || Number(x.muteUntil || 0) > Date.now() || Number(x.mute?.notifyAnswers || 0) > Date.now()) return;
-        subs.push({ token: String(token).trim(), docId: d.id, notifyLive: false, notifyPeakProb: false, notifyNewVideo: false, leadTimeMinutes: 0, liveKeywords: [] });
-      });
-      if (!subs.length) return res.status(200).json({ success: false, totalCount: 0, message: '이 의견을 기다리는 알림 기기가 없어요.' });
-      const r = await sendPush(db, messaging, subs, { title: String(title || '보내 주신 의견에 답변이 왔어요').slice(0, 100), body: String(body || '').slice(0, 200), url: '/?feedback=history' });
-      return res.status(200).json({ success: r.successCount > 0, ...r });
-    }
 
     // 3. 구독 기기 조회 후 공통 모듈로 발송 (클릭 링크는 HTTPS 절대 주소로 변환, 해지된 토큰만 정리)
     const { sendPush, loadSubscriptions } = await import('../_push.js');
