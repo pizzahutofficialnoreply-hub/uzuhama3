@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
+import { ACTIONS, OPENINGS, composeReply, emptyForm, type ReplyForm, type ReplyKind } from '../../../utils/replyTemplate';
 import { X } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { useBodyScrollLock } from '../../../utils';
@@ -8,9 +9,58 @@ interface ActionModalProps {
   onClose: () => void;
   onSubmit: (status: 'approved' | 'rejected' | 'asking', comment: string) => void;
   title?: string;
+  /** 제보 종류(영상·게임·버그·제안): 답변 자동 작성 칸이 이에 맞게 바뀜 */
+  kind?: ReplyKind;
 }
 
-export function ActionModal({ isOpen, onClose, onSubmit, title = '상태 변경' }: ActionModalProps) {
+const chip = (on: boolean) => `px-2.5 py-1.5 rounded-lg text-xs font-bold border cursor-pointer transition-colors ${on ? 'bg-purple-600 text-white border-purple-600' : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-300 border-transparent hover:bg-zinc-200 dark:hover:bg-zinc-700'}`;
+const inp = 'w-full px-3 py-2 text-sm rounded-lg bg-zinc-50 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 outline-none focus:ring-2 focus:ring-purple-500';
+
+/** 버튼만 눌러 답변 채우기: 시작 인사 · 확인 내용 · 처리 · 마무리(필수) */
+function ReplyBuilder({ kind, onFill }: { kind: ReplyKind; onFill: (text: string, status: 'approved' | 'rejected' | 'asking' | null) => void }) {
+  const [f, setF] = useState<ReplyForm>(() => emptyForm(kind));
+  const set = (p: Partial<ReplyForm>) => setF((x) => ({ ...x, ...p }));
+  const acts = ACTIONS[kind];
+  const cur = composeReply(kind, f);
+  // 처리를 고르면 그 상황의 첫 마무리 멘트를 자동 선택 (마무리는 항상 하나 들어감)
+  const closing = cur.closings.includes(f.closing) ? f.closing : cur.closings[0];
+  const out = useMemo(() => composeReply(kind, { ...f, closing }), [kind, f, closing]);
+  useEffect(() => { onFill(out.text, out.status); }, [out.text, out.status]); // eslint-disable-line react-hooks/exhaustive-deps
+  const verdict = kind === 'video' || kind === 'game';
+  return (
+    <div className="rounded-xl border border-purple-200 dark:border-purple-900/50 bg-purple-50/40 dark:bg-purple-950/20 p-3 space-y-2.5">
+      <p className="text-xs font-bold text-purple-700 dark:text-purple-300">답변 자동 작성 · 누르면 아래 칸이 채워져요 (칸을 고치면 다음에 누를 때 다시 채워져요)</p>
+      <div className="flex flex-wrap gap-1.5">{OPENINGS[kind].map((o) => <button key={o} type="button" className={chip(f.opening === o)} onClick={() => set({ opening: o })}>{o.replace(/!$/, '')}</button>)}</div>
+      {verdict && (
+        <>
+          {kind === 'video' ? (
+            <div className="grid grid-cols-2 gap-1.5">
+              <input className={inp} value={f.date} onChange={(e) => set({ date: e.target.value })} placeholder="방송 날짜 (2025년 10월 17일)" />
+              <input className={inp} value={f.part} onChange={(e) => set({ part: e.target.value })} placeholder="어느 부분 (노가리 일부)" />
+            </div>
+          ) : (
+            <div className="grid grid-cols-2 gap-1.5">
+              <input className={inp} value={f.game} onChange={(e) => set({ game: e.target.value })} placeholder="게임 이름" />
+              <input className={inp} value={f.part} onChange={(e) => set({ part: e.target.value })} placeholder="플레이 어느 부분 (중반부)" />
+            </div>
+          )}
+          {kind === 'video' && <div className="flex flex-wrap gap-1.5">{['생방송', '쇼츠', '편집본', '노가리 일부'].map((p) => <button key={p} type="button" className={chip(f.part === p)} onClick={() => set({ part: p })}>{p}</button>)}</div>}
+          <div className="flex gap-1.5"><button type="button" className={chip(f.verdict === 'ok')} onClick={() => set({ verdict: 'ok' })}>맞아요</button><button type="button" className={chip(f.verdict === 'wrong')} onClick={() => set({ verdict: 'wrong' })}>틀렸어요</button></div>
+        </>
+      )}
+      {!verdict && <input className={inp} value={f.detail} onChange={(e) => set({ detail: e.target.value })} placeholder={kind === 'bug' ? '문제 내용 (선택, 예: 댓글 창 닫힘)' : '내용 (선택)'} />}
+      <div className="flex flex-wrap gap-1.5">{Object.entries(acts).map(([k, a]) => <button key={k} type="button" className={chip(f.action === k)} onClick={() => set({ action: k, closing: '' })}>{a.label}</button>)}</div>
+      <input className={inp} value={f.note} onChange={(e) => set({ note: e.target.value })} placeholder="덧붙일 말 (선택)" />
+      <div>
+        <p className="text-[11px] font-bold text-zinc-500 mb-1">마무리 멘트 (필수 · 상황에 맞게 바뀌어요)</p>
+        <div className="flex flex-col gap-1">{cur.closings.map((c) => <button key={c} type="button" className={`${chip(closing === c)} text-left font-medium`} onClick={() => set({ closing: c })}>{c}</button>)}</div>
+      </div>
+      <label className="flex items-center gap-2 text-xs text-zinc-600 dark:text-zinc-300 cursor-pointer"><input type="checkbox" checked={f.late} onChange={(e) => set({ late: e.target.checked })} />답변이 늦어 죄송하다는 말 넣기 (선택)</label>
+    </div>
+  );
+}
+
+export function ActionModal({ isOpen, onClose, onSubmit, title = '상태 변경', kind = 'other' }: ActionModalProps) {
   const [status, setStatus] = useState<'approved' | 'rejected' | 'asking'>('approved');
   const [comment, setComment] = useState('');
 
@@ -24,7 +74,7 @@ export function ActionModal({ isOpen, onClose, onSubmit, title = '상태 변경'
         initial={{ opacity: 0, scale: 0.95 }}
         animate={{ opacity: 1, scale: 1 }}
         exit={{ opacity: 0, scale: 0.95 }}
-        className="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-[24px] p-6 max-w-md w-full shadow-2xl relative"
+        className="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-[24px] p-6 max-w-md w-full max-h-[90vh] overflow-y-auto shadow-2xl relative"
       >
         <button onClick={onClose} className="absolute top-4 right-4 text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-200">
           <X className="w-5 h-5" />
@@ -56,6 +106,7 @@ export function ActionModal({ isOpen, onClose, onSubmit, title = '상태 변경'
             </div>
           </div>
           
+          <ReplyBuilder key={title + kind} kind={kind} onFill={(t, s) => { setComment(t); if (s) setStatus(s); }} />
           <div>
             <label className="block text-sm font-bold text-zinc-700 dark:text-zinc-300 mb-2">{status === 'asking' ? '되물을 내용 (보낸 사람이 답할 수 있어요)' : '코멘트 / 사유'}</label>
             <textarea

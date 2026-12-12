@@ -39,6 +39,7 @@ import {
 import { format } from 'date-fns';
 import { AppData, BroadcastLog } from '../../../types';
 import { confirmSheet, toast } from '../../../utils/ui';
+import { kindOfFeedback, type ReplyKind } from '../../../utils/replyTemplate';
 
 export interface FeedbackItem {
   id: string;
@@ -96,7 +97,7 @@ export function AdminSuggestionsTab({
 }) {
   const [feedbacks, setFeedbacks] = useState<FeedbackItem[]>([]);
   const [loading, setLoading] = useState(true);
-  const [actionTarget, setActionTarget] = useState<{ id: string; type: 'feedback'; uid?: string; title?: string } | null>(null);
+  const [actionTarget, setActionTarget] = useState<{ id: string; type: 'feedback'; uid?: string; title?: string; kind?: ReplyKind } | null>(null);
   const [selectedFeedbacks, setSelectedFeedbacks] = useState<Set<string>>(new Set());
 
   useEffect(() => {
@@ -285,7 +286,7 @@ export function AdminSuggestionsTab({
                     <div className="sm:ml-auto flex items-center gap-2 w-full sm:w-auto justify-end mt-1 sm:mt-0">
                       {(item.type as string) === 'search_report' && <HoldButton videoId={(item as any).videoId} reason={(item as any).reason} />}
                       {(!item.status || item.status === 'pending' || item.status === 'asking') && (
-                        <button onClick={() => setActionTarget({ id: item.id, type: 'feedback', uid: item.uid, title: item.title })} className="px-2.5 py-1 bg-zinc-200 hover:bg-zinc-300 dark:bg-zinc-800 dark:hover:bg-zinc-700 text-zinc-700 dark:text-zinc-300 rounded text-xs font-bold flex items-center gap-1 transition-colors cursor-pointer">
+                        <button onClick={() => setActionTarget({ id: item.id, type: 'feedback', uid: item.uid, title: item.title, kind: kindOfFeedback(item as any) })} className="px-2.5 py-1 bg-zinc-200 hover:bg-zinc-300 dark:bg-zinc-800 dark:hover:bg-zinc-700 text-zinc-700 dark:text-zinc-300 rounded text-xs font-bold flex items-center gap-1 transition-colors cursor-pointer">
                           심사/답변
                         </button>
                       )}
@@ -444,6 +445,7 @@ export function AdminSuggestionsTab({
         onClose={() => setActionTarget(null)} 
         onSubmit={handleUpdateStatus} 
         title="피드백 검토 및 답변"
+        kind={actionTarget?.kind}
       />
     </div>
   );
