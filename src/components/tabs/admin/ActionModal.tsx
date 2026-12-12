@@ -64,8 +64,13 @@ function ReplyBuilder({ kind, onFill }: { kind: ReplyKind; onFill: (text: string
 export function ActionModal({ isOpen, onClose, onSubmit, title = '상태 변경', kind = 'other' }: ActionModalProps) {
   const [status, setStatus] = useState<'approved' | 'rejected' | 'asking'>('approved');
   const [comment, setComment] = useState('');
+  const [manual, setManual] = useState(false); // 직접 쓰기: 자동 작성 칸을 접음
+  const [touched, setTouched] = useState(false); // 칸을 직접 고쳤으면 자동 작성이 덮어쓰지 않음
+  const [bk, setBk] = useState(0);
 
   useBodyScrollLock(isOpen);
+  // 열 때마다 처음 상태로 (자동 작성 켜짐 · 이전 글 지움)
+  useEffect(() => { if (isOpen) { setManual(false); setTouched(false); setComment(''); setBk((k) => k + 1); } }, [isOpen, title]);
 
   if (!isOpen) return null;
 
@@ -107,14 +112,23 @@ export function ActionModal({ isOpen, onClose, onSubmit, title = '상태 변경'
             </div>
           </div>
           
-          <ReplyBuilder key={title + kind} kind={kind} onFill={(t, s) => { setComment(t); if (s) setStatus(s); }} />
+          <div className="flex gap-1.5">
+            <button type="button" onClick={() => setManual(false)} className={chip(!manual)}>자동 작성</button>
+            <button type="button" onClick={() => setManual(true)} className={chip(manual)}>직접 쓰기</button>
+          </div>
+          {!manual && (
+            <>
+              {touched && <button type="button" onClick={() => { setTouched(false); setBk((k) => k + 1); }} className="text-xs font-bold text-purple-600 underline cursor-pointer">직접 고친 내용이 있어요 · 자동 작성으로 다시 채우기</button>}
+              <ReplyBuilder key={`${title}${kind}${bk}`} kind={kind} onFill={(t, s) => { if (touched) return; setComment(t); if (s) setStatus(s); }} />
+            </>
+          )}
           <div>
             <label className="block text-sm font-bold text-zinc-700 dark:text-zinc-300 mb-2">{status === 'asking' ? '되물을 내용 (보낸 사람이 답할 수 있어요)' : '코멘트 / 사유'}</label>
             <textarea
               value={comment}
-              onChange={(e) => setComment(e.target.value)}
+              onChange={(e) => { setComment(e.target.value); setTouched(true); }}
               placeholder={status === 'asking' ? '예: 어느 영상인지, 맞는 링크가 무엇인지 알려 주세요.' : '제안자에게 보낼 피드백 코멘트를 작성해주세요.'}
-              className="w-full p-3 rounded-xl bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 focus:outline-none focus:ring-2 focus:ring-purple-500 resize-none h-24 text-sm text-zinc-900 dark:text-zinc-100"
+              className="w-full p-3 rounded-xl bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 focus:outline-none focus:ring-2 focus:ring-purple-500 resize-none h-28 text-sm text-zinc-900 dark:text-zinc-100"
             />
           </div>
 
