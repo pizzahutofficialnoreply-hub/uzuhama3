@@ -81,7 +81,7 @@ export async function sendPush(db: any, messaging: any, targets: PushTarget[], p
 /** push_subscriptions 전체를 읽어 설정과 함께 반환 */
 export async function loadSubscriptions(db: any) {
   const snap = await db.collection('push_subscriptions').get();
-  const subs: { token: string; docId: string; notifyLive: boolean; notifyPeakProb: boolean; notifyNewVideo: boolean; leadTimeMinutes: number; liveKeywords: string[] }[] = [];
+  const subs: { token: string; docId: string; notifyLive: boolean; notifyPeakProb: boolean; notifyNewVideo: boolean; notifyReports: boolean; isAdmin: boolean; leadTimeMinutes: number; liveKeywords: string[] }[] = [];
   snap.docs.forEach((d: any) => {
     const data = d.data() || {};
     let token = data.token || data.fcmToken;
@@ -99,6 +99,9 @@ export async function loadSubscriptions(db: any) {
       notifyLive: data.notifyLive !== false && !(Number(data.mute?.notifyLive || 0) > Date.now()),
       notifyPeakProb: data.notifyPeakProb !== false && !(Number(data.mute?.notifyPeakProb || 0) > Date.now()),
       notifyNewVideo: data.notifyNewVideo !== false && !(Number(data.mute?.notifyNewVideo || 0) > Date.now()),
+      // 관리자 기기만(subscribe 가 관리자 로그인으로 확인해 표시) 새 제보 알림
+      isAdmin: data.isAdmin === true,
+      notifyReports: data.isAdmin === true && data.notifyReports !== false && !(Number(data.mute?.notifyReports || 0) > Date.now()),
       leadTimeMinutes: Number.isFinite(lead) ? Math.max(0, Math.min(180, Math.round(lead))) : 30,
       liveKeywords: Array.isArray(data.liveKeywords) ? data.liveKeywords.map(String) : [],
     });

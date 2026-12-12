@@ -411,6 +411,28 @@ export default async function handler(req: any, res: any) {
       lastBySource: { [src]: now.getTime() }, // merge 라서 다른 출처 기록은 유지
     }, { merge: true }).catch(() => {});
 
+    // ── 새 제보(의견·신고·재답변)가 들어오면 관리자 기기에 푸시: 5분마다 새 글이 있는지만 봄 (없으면 읽기 1번)
+    try {
+      if (now.getTime() - Number(state.lastFbCheck || 0) >= 270000) {
+        const since = Number(state.lastFbAt || 0) || now.getTime();
+        const snap = await db.collection('feedbacks').where('createdAt', '>', new Date(since)).orderBy('createdAt', 'asc').limit(10).get();
+        const newest = snap.docs.reduce((m: number, d: any) => Math.max(m, d.data()?.createdAt?.toMillis?.() || 0), since);
+        await stateRef.set({ lastFbCheck: now.getTime(), lastFbAt: newest }, { merge: true }).catch(() => {});
+        if (!snap.empty) {
+          const subs = (await loadSubscriptions(db)).filter((s) => s.notifyReports);
+          if (subs.length) {
+            const first: any = snap.docs[0].data();
+            const label = first.type === 'search_report' ? '신고' : first.type === 'feedback_reply' ? '재답변' : first.type === 'bug' ? '버그' : first.type === 'suggestion' ? '제안' : '제보';
+            result.feedbackPush = await sendPush(db, messaging, subs, {
+              title: snap.size > 1 ? `새 제보가 ${snap.size}건 들어왔어요` : `새 ${label}가 들어왔어요`,
+              body: String(first.title || first.content || '').replace(/^\[검색 신고\]\s*/, '').slice(0, 100),
+              url: '/',
+            });
+          }
+        }
+      }
+    } catch (e: any) { result.feedbackPushError = String(e?.message || e).slice(0, 120); }
+
     // ── 새 영상 찾기 → 방송 기록에 자동 연결 + 새 영상 알림 (새 영상이 없으면 DB 읽기 1번, 나머지는 유튜브 할당량만)
     //    롱폼이 보통 올라오는 오전·오후 11:30~11:40(한국)에는 5분마다, 그 밖에는 30분마다 (쇼츠는 아무 때나 올라와서)
     {

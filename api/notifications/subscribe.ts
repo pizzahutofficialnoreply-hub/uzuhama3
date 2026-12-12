@@ -57,6 +57,11 @@ export default async function handler(req: any, res: any) {
 
     const userAgent = req.headers['user-agent'] || 'unknown';
 
+    // 관리자가 로그인한 채로 등록한 기기만 '새 제보 알림'을 받음 (일반 방문자에겐 안 보냄)
+    let isAdmin = false;
+    if (String(req.headers['authorization'] || '').startsWith('Bearer ')) {
+      try { const { verifyAdmin } = await import('../_firebase.js'); isAdmin = Boolean(await verifyAdmin(req)); } catch { /* 일반 기기 */ }
+    }
     const leadTime = Number(settings?.leadTimeMinutes);
     await docRef.set({
       token: effectiveToken,
@@ -66,6 +71,7 @@ export default async function handler(req: any, res: any) {
       notifyAbsence: settings?.notifyAbsence !== undefined ? Boolean(settings.notifyAbsence) : true,
       notifyPeakProb: settings?.notifyPeakProb !== undefined ? Boolean(settings.notifyPeakProb) : true,
       leadTimeMinutes: Number.isFinite(leadTime) ? Math.max(0, Math.min(1440, Math.round(leadTime))) : 30,
+      isAdmin,
       notifyReports: settings?.notifyReports !== undefined ? Boolean(settings.notifyReports) : true,
       notifyNewVideo: settings?.notifyNewVideo !== undefined ? Boolean(settings.notifyNewVideo) : true,
       // 종류별 잠깐 끄기: { notifyLive: 다시 켜질 시각(ms) } (최대 72시간)
