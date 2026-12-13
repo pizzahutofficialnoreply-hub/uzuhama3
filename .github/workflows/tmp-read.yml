@@ -1,0 +1,27 @@
+name: tmp-read
+on: workflow_dispatch
+jobs:
+  r:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: npm i firebase-admin@12 --no-save >/dev/null 2>&1
+      - env:
+          SA: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_UZUHAMA }}
+        run: |
+          cat > r.cjs <<'JS'
+          const admin=require('firebase-admin');
+          admin.initializeApp({credential:admin.credential.cert(JSON.parse(process.env.SA))});
+          (async()=>{
+            const db=admin.firestore();
+            const st=(await db.collection('notification_state').doc('main').get()).data()||{};
+            const k=t=>t?new Date(t).toISOString():null;
+            console.log('RES state lastFbCheck',k(st.lastFbCheck),'lastFbAt',k(st.lastFbAt),'lastRunAt',k(st.lastRunAt),'src',JSON.stringify(st.lastBySource));
+            const f=await db.collection('feedbacks').orderBy('createdAt','desc').limit(6).get();
+            f.docs.forEach(d=>{const x=d.data();console.log('RES fb',x.createdAt&&x.createdAt.toDate().toISOString(),x.type,String(x.title||'').slice(0,40))});
+            const s=await db.collection('push_subscriptions').get();
+            console.log('RES subs',s.size);
+            s.docs.forEach(d=>{const x=d.data();if(x.isAdmin||x.notifyReports===false) console.log('RES sub',d.id.slice(0,6),'isAdmin',x.isAdmin,'notifyReports',x.notifyReports,'updated',x.updatedAt,'ua',String(x.userAgent||'').slice(0,60))});
+          })().catch(e=>console.log('RES err',String(e).slice(0,300)));
+          JS
+          node r.cjs
