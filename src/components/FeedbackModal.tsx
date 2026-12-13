@@ -590,9 +590,6 @@ export function FeedbackModal({ onClose, system, data }: FeedbackModalProps) {
       rememberFeedback(fbRef.id, '데이터 요청', title.trim() || '방송 기록 추가', finalContent.trim());
 
       setIsSubmitted(true);
-      setTimeout(() => {
-        handleSafeClose();
-      }, 1400);
     } catch (e: any) {
       console.error(e);
       alert('전송 중 오류가 발생했어요. 잠시 후 다시 시도해주세요.');
@@ -673,6 +670,7 @@ export function FeedbackModal({ onClose, system, data }: FeedbackModalProps) {
                 <p className="pt-2 text-xs text-zinc-500 dark:text-zinc-400 max-w-xs mx-auto">
                   보내 주신 의견은 꼼꼼히 확인해서 답변드릴게요. 답변이 오면 앱에서 알려 드려요. 감사해요.
                 </p>
+                <button type="button" onClick={handleSafeClose} className="mt-6 px-8 py-3 rounded-2xl bg-purple-600 text-white text-sm font-bold cursor-pointer active:scale-95 transition-transform">확인</button>
               </motion.div>
             </div>
           ) : (
@@ -700,7 +698,7 @@ export function FeedbackModal({ onClose, system, data }: FeedbackModalProps) {
               ) : top === 'history' ? (
                 <FeedbackHistory onWriteAgain={() => setTop('feedback')} />
               ) : top === 'feedback' ? (
-                <FeedbackCompose areas={tabOptions} selftest={checkText || undefined} onOpenCheck={() => setTop('check')} onDone={() => { setIsSubmitted(true); setTimeout(() => handleSafeClose(), 1400); }} />
+                <FeedbackCompose areas={tabOptions} selftest={checkText || undefined} onOpenCheck={() => setTop('check')} onDone={() => setIsSubmitted(true)} />
               ) : top === 'check' ? (
                 <UserSelfCheck onResult={setCheckText} onAttach={() => setTop('feedback')} />
               ) : (<>

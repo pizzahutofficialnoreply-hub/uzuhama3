@@ -1733,7 +1733,7 @@ export function RecommendTab({
   };
 
   // 추천 탭은 항상 추천순 (검색 중에는 정확도순 유지)
-  const effectiveSortOrder = subTab === 'recommend' && sortOrder !== 'accuracy' && sortOrder !== 'popular' ? 'recommend' : sortOrder;
+  const effectiveSortOrder = subTab === 'recommend' && sortOrder !== 'accuracy' && sortOrder !== 'popular' ? 'recommend' : (subTab === 'live' && sortOrder === 'upload' ? 'desc' : sortOrder);
   // 유튜브 인기순: 고를 때만 조회수를 받아 옴 (화면에 숫자로는 안 보여 줌)
   // 홈(검색어·카테고리 없음): 유튜브 채널 홈처럼 칸별로 (추천 · 동영상 · Shorts · 인기 동영상 · 라이브 · 재생목록)
   const homeFeed = subTab === 'home' && !searchTerm.trim() && selectedCategories.includes('전체');
@@ -2679,7 +2679,7 @@ export function RecommendTab({
             {/* 정렬 옵션 (추천 탭은 추천순 고정이라 숨김) */}
             <div className={cn("relative min-w-[105px]", subTab === 'recommend' && "hidden")}>
               <select
-                value={sortOrder}
+                value={subTab === 'live' && sortOrder === 'upload' ? 'desc' : sortOrder}
                 onChange={(e) => {
                   const newOrder = e.target.value;
                   setSortOrder(newOrder);
@@ -2697,8 +2697,8 @@ export function RecommendTab({
                 className="w-full pl-3 pr-7 py-2 bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-xl focus:outline-none focus:ring-1.5 focus:ring-zinc-400 dark:focus:ring-zinc-600 text-xs appearance-none dark:text-zinc-200 font-medium cursor-pointer"
               >
                 {Boolean(searchTerm.trim()) && <option value="accuracy">정확도순</option>}
-                <option value="upload">업로드 최신순</option>
-                <option value="desc">{isDateQuery ? '날짜 최신순' : '방송일 최신순'}</option>
+                {subTab !== 'live' && <option value="upload">업로드 최신순</option>}
+                <option value="desc">{subTab === 'live' ? '최신순' : isDateQuery ? '날짜 최신순' : '방송일 최신순'}</option>
                 <option value="asc">{isDateQuery ? '날짜 과거순' : '과거순 (첫 기록부터)'}</option>
                 <option value="popular">유튜브 인기순</option>
               </select>
