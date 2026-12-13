@@ -1,18 +1,18 @@
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { AnimatePresence, motion } from 'motion/react';
-import { Music2, Check } from 'lucide-react';
-import { bgmNeedsAsk, answerBgm } from '../../utils/bgm';
+import { Music2 } from 'lucide-react';
+import { bgmNeedsAsk, answerBgm, setBgm } from '../../utils/bgm';
+import { toast } from '../../utils/ui';
 
 /**
  * 앱을 켜면 바로 브금을 틀지 않고: 인트로·처음 안내가 끝난 뒤 'BGM 틀까요?'
  *  - 틀기를 누른 그 순간 재생 (아이폰도 소리 허락이 됨)
- *  - '다음에도 틀기'(기본 체크): 다음부터는 묻지 않고 처음 누를 때 바로 틀어요
+ *  - 어느 쪽을 골라도 다음부터는 묻지 않음 (틀기 → 다음엔 바로 틀어요 · 안 틀기 → 꺼 두고 설정에서 다시 켜기)
  *  - 설정 > 배경음을 꺼 두면 묻지 않음
  */
 export function BgmAsk() {
   const [open, setOpen] = useState(false);
-  const [remember, setRemember] = useState(true);
   useEffect(() => {
     if (!bgmNeedsAsk()) return;
     let n = 0; let calm = 0;
@@ -26,7 +26,13 @@ export function BgmAsk() {
     }, 500);
     return () => window.clearInterval(id);
   }, []);
-  const answer = (yes: boolean) => { answerBgm(yes, remember); setOpen(false); };
+  const answer = (yes: boolean) => {
+    setOpen(false);
+    if (yes) { answerBgm(true, true); return; }
+    answerBgm(false, false);
+    setBgm({ on: false });
+    toast('BGM은 설정 › 배경음에서 다시 켤 수 있어요');
+  };
   return createPortal(
     <AnimatePresence>
       {open && (
@@ -40,10 +46,6 @@ export function BgmAsk() {
               <p className="text-[length:calc(12.5px*var(--fs,1))] text-zinc-500 dark:text-zinc-400 break-keep">우주하마 라이브 브금이에요</p>
             </div>
           </div>
-          <button type="button" role="checkbox" aria-checked={remember} onClick={() => setRemember(!remember)} className="mt-3 inline-flex items-center gap-2 cursor-pointer">
-            <span className={`w-[18px] h-[18px] rounded-[6px] flex items-center justify-center transition-colors ${remember ? 'bg-purple-600 text-white' : 'border-2 border-zinc-300 dark:border-zinc-600'}`}>{remember && <Check className="w-3 h-3" strokeWidth={3.5} />}</span>
-            <span className="text-[length:calc(13px*var(--fs,1))] font-semibold text-zinc-700 dark:text-zinc-300">다음에도 틀기</span>
-          </button>
           <div className="mt-3 grid grid-cols-2 gap-2">
             <button type="button" onClick={() => answer(false)} className="py-2.5 rounded-2xl bg-zinc-100 dark:bg-zinc-800 text-[length:calc(14px*var(--fs,1))] font-bold text-zinc-700 dark:text-zinc-200 cursor-pointer">안 틀기</button>
             <button type="button" onClick={() => answer(true)} className="py-2.5 rounded-2xl bg-purple-600 text-white text-[length:calc(14px*var(--fs,1))] font-bold cursor-pointer">틀기</button>
