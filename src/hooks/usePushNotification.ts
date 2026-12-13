@@ -337,6 +337,19 @@ export function usePushNotification() {
     }
   };
 
+  /** 관리자 기기로 등록하고 결과를 돌려줌: 'ok' 또는 실패 이유 (관리자 화면의 '새 제보 알림' 카드용) */
+  const registerAdmin = async (): Promise<string> => {
+    const token = currentTokenRef.current;
+    if (!token) return '이 기기의 알림 등록 정보를 못 찾았어요. 알림을 껐다 다시 켜 주세요.';
+    try {
+      const idToken = user?.uid ? await firebaseAuth.currentUser?.getIdToken() : null;
+      if (!idToken) return '관리자 로그인이 확인되지 않아요. 다시 로그인해 주세요.';
+      const r = await fetch(SUBSCRIBE_URL, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${idToken}` }, body: JSON.stringify({ token, settings: { ...settings, notifyReports: settings.notifyReports !== false } }) });
+      const j = await r.json().catch(() => ({}));
+      return j?.isAdmin ? 'ok' : (j?.adminError || `관리자 확인에 실패했어요 (${r.status})`);
+    } catch (e: any) { return `연결하지 못했어요: ${String(e?.message || e).slice(0, 60)}`; }
+  };
+
   const updateSettings = async (newSettings: Partial<PushSettings>) => {
     const updated: PushSettings = {
       ...settings,
@@ -351,9 +364,11 @@ export function usePushNotification() {
     }
 
     if (currentTokenRef.current) {
+      // 로그인돼 있으면 같이 보냄 (관리자 기기 표시가 지워지지 않게)
+      const idToken = user?.uid ? await firebaseAuth.currentUser?.getIdToken().catch(() => null) : null;
       fetch(SUBSCRIBE_URL, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', ...(idToken ? { Authorization: `Bearer ${idToken}` } : {}) },
         body: JSON.stringify({
           token: currentTokenRef.current,
           settings: updated
@@ -405,6 +420,7 @@ export function usePushNotification() {
     subscribe,
     unsubscribe,
     updateSettings,
+    registerAdmin,
     checkSubscription,
     triggerLocalNotification
   };

@@ -59,8 +59,9 @@ export default async function handler(req: any, res: any) {
 
     // 관리자가 로그인한 채로 등록한 기기만 '새 제보 알림'을 받음 (일반 방문자에겐 안 보냄)
     let isAdmin = false;
+    let adminError = '';
     if (String(req.headers['authorization'] || '').startsWith('Bearer ')) {
-      try { const { verifyAdmin } = await import('../_firebase.js'); isAdmin = Boolean(await verifyAdmin(req)); } catch { /* 일반 기기 */ }
+      try { const { verifyAdmin } = await import('../_firebase.js'); isAdmin = Boolean(await verifyAdmin(req)); } catch (e: any) { adminError = e?.code === 'mfa_required' ? '관리자 2단계 인증이 필요해요. 로그아웃 후 다시 로그인해 주세요.' : e?.status === 403 ? '관리자 계정이 아니에요.' : '로그인 확인이 만료됐어요. 다시 로그인해 주세요.'; }
     }
     const leadTime = Number(settings?.leadTimeMinutes);
     await docRef.set({
@@ -93,7 +94,9 @@ export default async function handler(req: any, res: any) {
     return res.status(200).json({ 
       success: true, 
       subscribed: true,
-      hasToken: true
+      hasToken: true,
+      isAdmin,
+      adminError,
     });
   } catch (error: any) {
     console.error('푸시 구독 처리 오류:', error);
