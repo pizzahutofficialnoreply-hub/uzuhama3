@@ -243,7 +243,7 @@ export function CompLives({ id, logs, ranges, onPick, onSeek }: { id: string; lo
   return (
     <section className="mt-6" aria-label="들어 있는 생방송">
       <h3 className="px-1 mb-1 text-[length:calc(13px*var(--fs,1))] font-black text-white">들어 있는 생방송 {lives.length}개</h3>
-      <p className="px-1 mb-2.5 text-[length:calc(11px*var(--fs,1))] text-zinc-400 break-keep">{(ranges || []).length ? '시간을 누르면 위 영상에서 그 방송 장면부터 재생돼요. AI가 맞춘 거라 틀릴 수 있어요.' : '생방송 AI 요약이 끝나면 이 영상의 어디에 나오는지도 보여 드려요.'}</p>
+      <p className="px-1 mb-2.5 text-[length:calc(11px*var(--fs,1))] text-zinc-400 break-keep">{(ranges || []).length ? 'AI가 맞춘 거라 틀릴 수 있어요.' : '생방송 AI 요약이 끝나면 이 영상의 어디에 나오는지도 보여 드려요.'}</p>
       <ul className="-mx-1">
         {lives.map((c) => {
           const rs = (ranges || []).filter((r) => r.id === c.id);

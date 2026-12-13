@@ -151,8 +151,8 @@ async function comments(req: any, res: any) {
     const j: any = await r.json().catch(() => ({}));
     if (!r.ok) {
       const reason = j?.error?.errors?.[0]?.reason || '';
-      res.setHeader('Cache-Control', 'public, s-maxage=600');
-      if (reason === 'commentsDisabled') return res.status(200).json({ disabled: true, items: [] });
+      if (reason === 'commentsDisabled') { res.setHeader('Cache-Control', 'public, s-maxage=600'); return res.status(200).json({ disabled: true, items: [] }); }
+      res.setHeader('Cache-Control', 'no-store'); // 할당량 초과 같은 오류는 저장하지 않음 (풀리면 바로 다시 나오게)
       return res.status(200).json({ error: reason || `HTTP ${r.status}`, items: [] });
     }
     // 첫 쪽엔 전체 댓글 수도 (영상 정보 할당량 1)

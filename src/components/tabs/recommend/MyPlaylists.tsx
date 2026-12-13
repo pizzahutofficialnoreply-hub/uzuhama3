@@ -211,7 +211,7 @@ function MyListDetail({ list, isDefault, onClose, logs, logIndex, onNavigateToCa
         <button type="button" onClick={async () => { if (await confirmSheet(`'${list.name}' 재생목록을 지울까요?`)) { deleteList(list.id); onClose(); } }} className="ml-auto px-3 py-1.5 rounded-xl text-red-600 text-xs font-bold flex items-center gap-1 hover:bg-red-50 dark:hover:bg-red-950/30 cursor-pointer"><Trash2 className="w-3.5 h-3.5" /> 목록 지우기</button>
       </div>
       {ytMsg && <p className="px-1 -mt-1 mb-2 text-xs font-bold text-red-600">{ytMsg}</p>}
-      {ids.length > 0 && <p className="px-1 -mt-1 mb-3 text-[length:calc(11px*var(--fs,1))] text-zinc-500">유튜브에서 이어 보기를 누르면 유튜브가 임시 재생목록으로 열어 줘요. 거기서 '저장'을 누르면 내 유튜브 재생목록이 돼요 (쇼츠 제외, 50개까지).</p>}
+      {ids.length > 0 && <p className="px-1 -mt-1 mb-3 text-[length:calc(11px*var(--fs,1))] text-zinc-500">쇼츠 제외, 50개까지 이어 볼 수 있어요.</p>}
 
       {list.items.length === 0 ? (
         <p className="py-8 text-center text-sm text-zinc-500">아직 담은 게 없어요. 카드의 저장 버튼을 눌러 보세요.</p>

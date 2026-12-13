@@ -37,7 +37,7 @@ export function BgmAsk() {
             <span className="w-11 h-11 rounded-2xl bg-purple-100 dark:bg-purple-900/40 text-purple-600 dark:text-purple-300 flex items-center justify-center shrink-0"><Music2 className="w-5 h-5" /></span>
             <div className="min-w-0">
               <p className="text-[length:calc(16px*var(--fs,1))] font-black text-zinc-900 dark:text-white">BGM 틀까요?</p>
-              <p className="text-[length:calc(12.5px*var(--fs,1))] text-zinc-500 dark:text-zinc-400 break-keep">우주하마 라이브 브금을 작게 틀어 둘게요 · 영상을 보면 저절로 멈춰요</p>
+              <p className="text-[length:calc(12.5px*var(--fs,1))] text-zinc-500 dark:text-zinc-400 break-keep">우주하마 라이브 브금이에요</p>
             </div>
           </div>
           <button type="button" role="checkbox" aria-checked={remember} onClick={() => setRemember(!remember)} className="mt-3 inline-flex items-center gap-2 cursor-pointer">

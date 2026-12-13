@@ -582,7 +582,7 @@ function CardLayer({ logs, level }: { logs?: Record<string, any>; level: number 
                           ) : compHas ? (
                             <CompilationSummary data={data} spoil={spoil} onSeek={(s, id) => seek(s, id)} onSearch={(q) => { closeAllCards(); goSearch(q); }} />
                           ) : null}
-                          {tab === 'sum' && showSummary && <p className="mt-4 text-[length:calc(10.5px*var(--fs,1))] text-zinc-400 break-keep">AI가 영상을 보고 정리한 내용이라 틀릴 수 있어요. 시간을 누르면 위에서 그 장면부터 재생돼요.</p>}
+                          {tab === 'sum' && showSummary && <p className="mt-4 text-[length:calc(10.5px*var(--fs,1))] text-zinc-400 break-keep">AI가 영상을 보고 정리한 내용이라 틀릴 수 있어요.</p>}
                         </div>
                       </motion.div>
                     )}

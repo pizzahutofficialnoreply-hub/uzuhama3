@@ -73,7 +73,7 @@ function ExtraCard({ c }: { c: Card }) {
             </p>
           ))}
           <div className="flex items-center justify-between gap-2">
-            <p className="text-[length:calc(10px*var(--fs,1))] text-zinc-400">시간을 누르면 10초 전부터 재생돼요{c.partial ? ' · 아직 영상 앞부분만 분석했어요' : ''}</p>
+            <p className="text-[length:calc(10px*var(--fs,1))] text-zinc-400">{c.partial ? '아직 영상 앞부분만 분석했어요' : ''}</p>
             {c.from === 'ai' && c.hasSummary && getPrefs().labAiSummary && (
               <button type="button" onClick={() => openAiSummary({ id: c.id, title: c.title, kind: c.kind, t: first ? Math.max(0, first.t - 10) : undefined })} className="shrink-0 inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-purple-50 dark:bg-purple-950/40 text-purple-700 dark:text-purple-300 text-[length:calc(11px*var(--fs,1))] font-bold cursor-pointer">
                 <BookOpen className="w-3 h-3" /> AI 요약 보기

@@ -20,7 +20,7 @@ export function BgmControl({ compact = false }: { compact?: boolean }) {
           <div className="min-w-0">
             <p className="text-sm font-medium text-zinc-800 dark:text-zinc-200 font-hanna font-pro">배경음</p>
             <p className="text-xs text-zinc-500 dark:text-zinc-400 break-keep">
-              {compact ? '지금 나오는 노래는 우주하마 생방송에서 나오는 브금이에요 · 여기서나 설정에서 끌 수 있어요' : '우주하마 생방송 브금을 작게 반복 재생 · 영상을 볼 땐 멈춰요'}
+              {compact ? '우주하마 생방송 브금이에요' : '우주하마 생방송 브금'}
             </p>
           </div>
         </div>
@@ -32,7 +32,7 @@ export function BgmControl({ compact = false }: { compact?: boolean }) {
             <button type="button" onClick={() => skip(-1)} aria-label="이전 곡" className="p-1 rounded-lg text-zinc-500 hover:text-zinc-800 dark:hover:text-white cursor-pointer"><SkipBack className="w-4 h-4" /></button>
             <div className="flex-1 min-w-0 text-center">
               <p className="text-[length:calc(12.5px*var(--fs,1))] font-bold text-zinc-800 dark:text-zinc-100 truncate">{s.track.index + 1}. {s.track.title}</p>
-              <p className="text-[length:calc(11px*var(--fs,1))] text-zinc-500 dark:text-zinc-400 truncate">{s.track.artist}{s.playing ? '' : ' · 화면을 누르면 재생돼요'}</p>
+              <p className="text-[length:calc(11px*var(--fs,1))] text-zinc-500 dark:text-zinc-400 truncate">{s.track.artist}{s.playing ? '' : ''}</p>
             </div>
             <button type="button" onClick={() => skip(1)} aria-label="다음 곡" className="p-1 rounded-lg text-zinc-500 hover:text-zinc-800 dark:hover:text-white cursor-pointer"><SkipForward className="w-4 h-4" /></button>
           </div>
