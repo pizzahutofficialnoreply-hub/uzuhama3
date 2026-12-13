@@ -37,7 +37,7 @@ export async function refreshAnswers(force = false): Promise<number> {
   const list = myFeedbacks();
   const open = list.filter((x) => (!x.answeredAt || x.status === 'asking') && Date.now() - x.at < 180 * 86400000); // 되물음(asking)은 나중 처리 결과도 계속 확인
   if (!open.length) return 0;
-  try { if (!force && Date.now() - Number(localStorage.getItem(CHECK_KEY) || 0) < 3600000) return 0; localStorage.setItem(CHECK_KEY, String(Date.now())); } catch { /* */ }
+  try { if (!force && Date.now() - Number(localStorage.getItem(CHECK_KEY) || 0) < 120000) return 0; localStorage.setItem(CHECK_KEY, String(Date.now())); } catch { /* */ }
   try {
     const r = await fetch(`${API}/api/health?fb=${open.slice(0, 30).map((x) => x.id).join(',')}&v=${encodeURIComponent(visitorId())}`);
     if (!r.ok) return 0;

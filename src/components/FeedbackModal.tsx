@@ -652,12 +652,12 @@ export function FeedbackModal({ onClose, system, data }: FeedbackModalProps) {
         <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-6">
           {isSubmitted ? (
             <div className="h-full flex flex-col items-center justify-center text-center p-6 space-y-3">
-              <div className="w-16 h-16 rounded-full bg-emerald-100 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 flex items-center justify-center animate-bounce">
+              <div className="w-16 h-16 rounded-full bg-emerald-100 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
                 <CheckCircle2 className="w-8 h-8" />
               </div>
               <h3 className="text-xl font-bold text-zinc-900 dark:text-white">소중한 의견이 접수되었어요!</h3>
               <p className="text-xs text-zinc-500 dark:text-zinc-400 max-w-xs">
-                보내주신 피드백을 신속히 검토하여 더 쾌적한 트래커를 만들 거예요. 감사해요.
+                보내 주신 의견은 꼼꼼히 확인해서 답변드릴게요. 답변이 오면 앱에서 알려 드려요. 감사해요.
               </p>
             </div>
           ) : (

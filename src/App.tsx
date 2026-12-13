@@ -891,18 +891,26 @@ function MainApp() {
     return false;
   }, [navigate, openFeedback]);
 
-  // 보낸 의견에 새 답변이 오면: 앱을 열 때 아래에 '새 답변이 있어요 · 보기' (6시간에 한 번 확인)
+  // 보낸 의견에 새 답변이 오면 '새 답변이 있어요 · 보기' (앱을 열 때 + 다른 앱에 갔다가 돌아올 때, 답을 기다리는 의견이 있으면 2분에 한 번까지 확인)
   useEffect(() => {
     if (loading) return;
-    const t = window.setTimeout(async () => {
+    let shown = '';
+    const check = async () => {
       const { refreshAnswers, unseenAnswers, answerNotifyOn } = await import('./utils/myFeedback');
       await refreshAnswers();
       if (!answerNotifyOn()) return;
-      const n = unseenAnswers().length;
-      if (!n) return;
+      const un = unseenAnswers();
+      if (!un.length) return;
+      const sig = un.map((x) => x.id + (x.status || '')).join(',');
+      if (sig === shown) return; // 같은 답변은 한 번만 안내
+      shown = sig;
+      const n = un.length;
       uiToast(`보내 주신 의견에 새 답변이 ${n > 1 ? `${n}개 ` : ''}있어요`, 'info', { action: { label: '보기', onClick: () => { try { sessionStorage.setItem('uzuhama_feedback_tab', 'history'); } catch { /* */ } openFeedback(); } }, sticky: true });
-    }, 3500);
-    return () => window.clearTimeout(t);
+    };
+    const t = window.setTimeout(check, 3500);
+    const vis = () => { if (document.visibilityState === 'visible') void check(); };
+    document.addEventListener('visibilitychange', vis);
+    return () => { window.clearTimeout(t); document.removeEventListener('visibilitychange', vis); };
   }, [loading]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // 공지 글 속 사이트 안 링크([의견 보내기로 이동하기](app://의견) 등): 새 창 대신 사이트 안에서 열기
