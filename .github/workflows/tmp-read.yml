@@ -1,0 +1,12 @@
+name: tmp-read
+on: workflow_dispatch
+jobs:
+  r:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          for p in "videos/meta?comments=1qmU_hVazME&order=relevance&cb=$RANDOM" "videos/meta?comments=dQw4w9WgXcQ&order=time&cb=$RANDOM" "health?cb=$RANDOM"; do
+            curl -s -m 40 -D h.txt "https://uzuhama.web.app/api/$p" -o b.txt -w "RES %{http_code} %{size_download}B $p\n"
+            grep -iE "^(x-vercel-error|x-vercel-cache|cache-control|content-type)" h.txt | sed 's/^/RES  /' | head -4
+            head -c 400 b.txt | sed 's/^/RES  body: /'; echo
+          done
