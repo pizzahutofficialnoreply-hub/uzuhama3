@@ -910,7 +910,8 @@ function MainApp() {
     const t = window.setTimeout(check, 3500);
     const vis = () => { if (document.visibilityState === 'visible') void check(); };
     document.addEventListener('visibilitychange', vis);
-    return () => { window.clearTimeout(t); document.removeEventListener('visibilitychange', vis); };
+    const iv = window.setInterval(() => { if (document.visibilityState === 'visible') void check(); }, 150000); // 앱을 켜 둔 채로도 (기다리는 의견이 없으면 서버를 안 부름)
+    return () => { window.clearTimeout(t); window.clearInterval(iv); document.removeEventListener('visibilitychange', vis); };
   }, [loading]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // 공지 글 속 사이트 안 링크([의견 보내기로 이동하기](app://의견) 등): 새 창 대신 사이트 안에서 열기
