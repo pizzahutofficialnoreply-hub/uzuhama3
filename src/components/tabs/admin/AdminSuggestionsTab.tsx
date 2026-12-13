@@ -74,12 +74,17 @@ export interface FeedbackItem {
 /** 접수된 제보를 통째로 복사 (Claude 등에 붙여 넣어 물어볼 때) */
 function copyFeedback(item: any, date: string) {
   const t = [
-    `[${item.type === 'search_report' ? '신고' : item.type}] ${item.title || ''}`,
+    `[${item.type === 'search_report' ? '신고' : (item.feedbackKind || item.type)}] ${item.title || ''}`,
     date,
+    item.problemArea ? `문제 위치: ${item.problemArea}` : '',
+    item.os ? `기기: ${item.os}` : '',
     item.reason ? `이유: ${item.reason}${item.route ? ` (분류: ${item.route})` : ''}` : '',
     item.videoId ? `영상: https://youtu.be/${item.videoId}${item.kind ? ` (${item.kind})` : ''}` : '',
     item.suggest ? `맞는 내용: ${item.suggest}` : '',
     item.content ? `내용:\n${item.content}` : '',
+    item.attachments?.diagnose ? `앱 진단:\n${item.attachments.diagnose}` : '',
+    item.attachments?.selftest ? `앱 점검 결과:\n${item.attachments.selftest}` : '',
+    item.attachments?.images?.length ? `첨부 사진:\n${item.attachments.images.join('\n')}` : '',
     item.adminComment ? `관리자 답변(${item.status || ''}): ${item.adminComment}` : '',
     `제보 번호: ${item.id}`,
   ].filter(Boolean).join('\n');

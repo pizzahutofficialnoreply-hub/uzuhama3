@@ -3,6 +3,14 @@ import react from '@vitejs/plugin-react';
 import path from 'path';
 import fs from 'fs';
 import {defineConfig} from 'vite';
+import {execSync} from 'child_process';
+
+// 빌드 번호 = 커밋 앞 7자리 (GitHub·Vercel 이 알려 주는 값 → 없으면 git 에서) · 진단 기록의 '빌드' 칸에 들어감
+if (!process.env.VITE_BUILD_ID) {
+  let id = String(process.env.GITHUB_SHA || process.env.VERCEL_GIT_COMMIT_SHA || '');
+  if (!id) { try { id = execSync('git rev-parse HEAD', { stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim(); } catch { /* */ } }
+  if (id) process.env.VITE_BUILD_ID = id.slice(0, 7);
+}
 
 function calendarFeedPlugin() {
   return {
