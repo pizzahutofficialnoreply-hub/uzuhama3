@@ -138,7 +138,7 @@ function MainApp() {
   useEffect(() => { setGameCategories(logsList); }, [logsList]);
   useEffect(() => { initBgm(); initKeyboardFill(); }, []);
   // 홈 화면 앱에서 당겨서 새로고침: 바뀐 기록만 받아 옴
-  const refreshData = useCallback(() => fetchLatestLogs(true), [fetchLatestLogs]);
+  const refreshData = useCallback(() => { try { sessionStorage.removeItem('rec_shuffleSeed'); window.dispatchEvent(new Event('uzu-refresh')); } catch { /* */ } return fetchLatestLogs(true); }, [fetchLatestLogs]);
   useRealtimeNotification(logsList, data?.system); // 실시간 제보 심사 결과 및 최고 확률 안내 알림 수신 브릿지 활성화
   const [activeTab, setActiveTab] = useState<Tab>(() => {
     const saved = (localStorage.getItem('uzuhama_active_tab') as Tab) || 'summary';

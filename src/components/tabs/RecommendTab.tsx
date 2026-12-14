@@ -796,7 +796,10 @@ export function RecommendTab({
     }
   }, [pinnedVideoId]);
   const [shuffleSeed, setShuffleSeed] = useState(() => {
-    const saved = sessionStorage.getItem('rec_shuffleSeed');
+    // 새로고침(페이지 다시 불러오기)이면 새로 섞음
+    let reload = false;
+    try { reload = (performance.getEntriesByType('navigation')[0] as any)?.type === 'reload' && !sessionStorage.getItem('rec_seen'); sessionStorage.setItem('rec_seen', '1'); } catch { /* */ }
+    const saved = reload ? null : sessionStorage.getItem('rec_shuffleSeed');
     return saved ? parseInt(saved, 10) : Date.now();
   });
   const [currentPage, setCurrentPage] = useState(() => {
@@ -2350,6 +2353,10 @@ export function RecommendTab({
     setShuffleSeed(Date.now());
     setCurrentPage(1);
   };
+
+  // 당겨서 새로고침하면 추천도 새로 섞음
+  const refreshRef = useRef(handleRefresh); refreshRef.current = handleRefresh;
+  useEffect(() => { const f = () => refreshRef.current(); window.addEventListener('uzu-refresh', f); return () => window.removeEventListener('uzu-refresh', f); }, []);
 
   // 선택된 다중 생방/몰아보기 상세 모달
   const [selectedBroadcastModalVideo, setSelectedBroadcastModalVideo] = useState<any | null>(null);
