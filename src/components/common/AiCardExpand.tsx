@@ -56,8 +56,9 @@ export function openAiCard(id: string, title: string, el: Element | null, sub?: 
 const SPOIL_KEY = 'uzuhama_ai_card_spoil';
 // 튀지 않게 (넘침 거의 없음)
 // 시간 고정 곡선: 끝에서 질질 끌지 않고 딱 멈춤 (스프링은 끝이 길어 닫힌 뒤 잠깐 멈춰 보였음)
-const OPEN_T = { duration: 0.44, ease: [0.2, 0.9, 0.1, 1] } as const;
-const CLOSE_T = { duration: 0.34, ease: [0.4, 0, 0.2, 1] } as const;
+// 앞쪽이 너무 급하면(예전 곡선) 처음 몇 프레임에 거의 다 가 버려 뚝 끊겨 보임 → iOS 같은 완만한 곡선, 열 때 길게·닫을 때 조금 짧게
+const OPEN_T = { duration: 0.52, ease: [0.32, 0.72, 0, 1] } as const;
+const CLOSE_T = { duration: 0.42, ease: [0.32, 0.72, 0, 1] } as const;
 
 /** 상태 표시줄·홈 표시줄 높이 (아이폰 노치 등) */
 function safeInsets(): { top: number; bottom: number } {
@@ -615,6 +616,9 @@ function CardLayer({ logs, level }: { logs?: Record<string, any>; level: number 
           src={cur.embed && !play.id ? cur.embed : embedSrc(play.id || cur.id, play.t ? { start: Math.floor(play.t) } : {})}
           title={cur.title}
           className="absolute inset-0 w-full h-full border-0"
+          // 유튜브 문서가 뜨기 전 하얗게 번쩍이는 것 방지: 검은 바탕 + 다 불러온 뒤 서서히 보임 (못 받아도 1.6초 뒤엔 보임)
+          style={{ background: '#000', colorScheme: 'dark', opacity: 0, transition: 'opacity .3s ease-out', animation: 'ifShow 0s 1.6s forwards' }}
+          onLoad={(e) => { e.currentTarget.style.opacity = '1'; }}
           allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
           allowFullScreen
         />

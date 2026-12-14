@@ -853,3 +853,4 @@ img, a, [data-lp] { -webkit-user-drag: none; -webkit-touch-callout: none; }
 @keyframes mbIn { from { opacity: .55; filter: blur(7px) saturate(1.1); } 60% { opacity: 1; } to { opacity: 1; filter: blur(0); } }
 .mb-in { animation: mbIn .42s cubic-bezier(0.22, 1, 0.36, 1); }
 @media (prefers-reduced-motion: reduce) { .mb-in { animation: none; } }
+@keyframes ifShow { to { opacity: 1; } }
