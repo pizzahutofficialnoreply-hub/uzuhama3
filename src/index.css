@@ -848,3 +848,8 @@ html.dark :is(select, input[type="text"], input[type="search"], input[type="date
 
 /* 갤럭시 등: 그림을 길게 누르면 '이미지 저장' 같은 브라우저 메뉴·끌기가 안 생기게 */
 img, a, [data-lp] { -webkit-user-drag: none; -webkit-touch-callout: none; }
+
+/* 창이 올라올 때 살짝 번졌다가 또렷해짐 (움직임 번짐) — 끝나면 필터가 남지 않게 fill 없음 */
+@keyframes mbIn { from { opacity: .55; filter: blur(7px) saturate(1.1); } 60% { opacity: 1; } to { opacity: 1; filter: blur(0); } }
+.mb-in { animation: mbIn .42s cubic-bezier(0.22, 1, 0.36, 1); }
+@media (prefers-reduced-motion: reduce) { .mb-in { animation: none; } }

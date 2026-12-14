@@ -4,6 +4,7 @@ import { motion, AnimatePresence } from 'motion/react';
 import { ShieldCheck } from 'lucide-react';
 import { SheetHandle } from './SheetHandle';
 import { YT_CONSENT_EVENT, markYoutubeConsent } from '../../utils/youtubeAccount';
+import { SHEET_T, SHEET_EXIT } from '../../utils/motion';
 
 /**
  * 유튜브 재생목록 저장 기능을 처음 쓸 때: 무엇을 하고 무엇을 안 하는지 안내 + 동의 + 만 14세 이상 확인
@@ -35,8 +36,8 @@ export function YoutubeConsentHost() {
         <div className="fixed inset-0 z-[420] flex items-end sm:items-center justify-center">
           <motion.div className="absolute inset-0 bg-black/45" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={close} />
           <motion.div role="dialog" aria-label="유튜브 재생목록 저장 기능 이용 안내"
-            className="sheet-fill relative w-full sm:max-w-md max-h-[88vh] overflow-y-auto bg-white dark:bg-zinc-900 rounded-t-[28px] sm:rounded-[28px] p-5 pb-[calc(20px+env(safe-area-inset-bottom))] sm:pb-5 shadow-2xl"
-            initial={{ y: '100%' }} animate={{ y: 0 }} exit={{ y: '100%' }} transition={{ type: 'spring', stiffness: 420, damping: 38 }}>
+            className="mb-in sheet-fill relative w-full sm:max-w-md max-h-[88vh] overflow-y-auto bg-white dark:bg-zinc-900 rounded-t-[28px] sm:rounded-[28px] p-5 pb-[calc(20px+env(safe-area-inset-bottom))] sm:pb-5 shadow-2xl"
+            initial={{ y: '100%' }} animate={{ y: 0 }} exit={SHEET_EXIT} transition={SHEET_T}>
             <SheetHandle onClose={close} />
             <h2 className="text-[length:calc(17px*var(--fs,1))] font-black text-zinc-900 dark:text-white flex items-center gap-2"><ShieldCheck className="w-5 h-5 text-purple-600" /> 유튜브 재생목록 저장 안내</h2>
             <p className="mt-1 text-[length:calc(12.5px*var(--fs,1))] text-zinc-500 break-keep">구글 계정으로 로그인하면 고른 영상을 내 유튜브 재생목록에 바로 담을 수 있어요.</p>

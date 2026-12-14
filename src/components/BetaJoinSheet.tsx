@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { AnimatePresence, motion } from 'motion/react';
 import { FlaskConical, AlertTriangle, ShieldAlert, Database, BellRing, Check, ExternalLink } from 'lucide-react';
 import { SheetHandle } from './common/SheetHandle';
+import { SHEET_T, SHEET_EXIT } from '../utils/motion';
 
 export const BETA_URL = 'https://uzuhama-beta.web.app';
 export const MAIN_URL = 'https://uzuhama.web.app';
@@ -31,8 +32,8 @@ export function BetaJoinSheet({ open, onClose }: { open: boolean; onClose: () =>
         <div className="fixed inset-0 z-[400] flex items-end sm:items-center justify-center">
           <motion.div className="absolute inset-0 bg-black/45" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={onClose} />
           <motion.div role="dialog" aria-modal="true" aria-label="베타 테스트 참여하기"
-            className="sheet-fill relative w-full sm:max-w-md max-h-[88dvh] overflow-y-auto overscroll-contain bg-white dark:bg-zinc-900 rounded-t-[28px] sm:rounded-[28px] p-5 pb-[calc(20px+env(safe-area-inset-bottom))] sm:pb-5 shadow-2xl"
-            initial={{ y: '100%' }} animate={{ y: 0 }} exit={{ y: '100%' }} transition={{ type: 'spring', stiffness: 420, damping: 38 }}>
+            className="mb-in sheet-fill relative w-full sm:max-w-md max-h-[88dvh] overflow-y-auto overscroll-contain bg-white dark:bg-zinc-900 rounded-t-[28px] sm:rounded-[28px] p-5 pb-[calc(20px+env(safe-area-inset-bottom))] sm:pb-5 shadow-2xl"
+            initial={{ y: '100%' }} animate={{ y: 0 }} exit={SHEET_EXIT} transition={SHEET_T}>
             <SheetHandle onClose={onClose} />
             <div className="flex flex-col items-center text-center">
               <span className="w-12 h-12 rounded-2xl bg-purple-100 dark:bg-purple-900/40 text-purple-600 dark:text-purple-300 flex items-center justify-center"><FlaskConical className="w-6 h-6" /></span>

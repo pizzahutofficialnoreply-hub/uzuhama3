@@ -5,6 +5,7 @@ import { SheetHandle } from './SheetHandle';
 import { setPref, usePrefs } from '../../utils/userPrefs';
 import { iosHaptic, triggerHaptic } from '../../utils/haptics';
 import { cn } from '../../utils';
+import { SHEET_T, SHEET_EXIT } from '../../utils/motion';
 
 /**
  * 휴대폰을 흔들면 먼저 뜨는 판 (바로 의견 창으로 가지 않고 한 번 물어봄)
@@ -20,8 +21,8 @@ export function ShakeSheet({ open, onClose, onReport }: { open: boolean; onClose
         <motion.div key="shake" className="fixed inset-0 z-[380]" initial={{ opacity: 1 }} exit={{ opacity: 1 }}>
           <motion.div className="absolute inset-0 bg-black/45" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={onClose} />
           <motion.div role="dialog" aria-modal="true" aria-label="문제 알려 주기"
-            className="absolute inset-x-0 bottom-0 mx-auto w-full max-w-md rounded-t-[28px] bg-white dark:bg-zinc-900 text-zinc-900 dark:text-white pb-[calc(16px+env(safe-area-inset-bottom))]"
-            initial={{ y: '100%' }} animate={{ y: 0 }} exit={{ y: '100%' }} transition={{ type: 'spring', stiffness: 420, damping: 40 }}>
+            className="mb-in absolute inset-x-0 bottom-0 mx-auto w-full max-w-md rounded-t-[28px] bg-white dark:bg-zinc-900 text-zinc-900 dark:text-white pb-[calc(16px+env(safe-area-inset-bottom))]"
+            initial={{ y: '100%' }} animate={{ y: 0 }} exit={SHEET_EXIT} transition={SHEET_T}>
             <SheetHandle onClose={onClose} />
             <div className="px-6 pt-2 text-center">
               <span className="mx-auto mb-3 w-12 h-12 rounded-2xl bg-purple-100 dark:bg-purple-900/40 text-purple-600 dark:text-purple-300 flex items-center justify-center"><MessageSquareWarning className="w-6 h-6" /></span>

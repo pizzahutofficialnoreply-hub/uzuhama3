@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { motion, AnimatePresence } from 'motion/react';
 import { SheetHandle } from './SheetHandle';
+import { SHEET_T, SHEET_EXIT } from '../../utils/motion';
 
 /** 굴러가는 숫자 고르기 (아이폰 시간 고르기처럼): 위아래로 밀면 돌아가고 가운데 칸이 고른 값 */
 const ITEM = 40;
@@ -56,8 +57,8 @@ export function RemuteSheet({ open, label, onPick, onClose }: { open: boolean; l
         <div className="fixed inset-0 z-[400] flex items-end sm:items-center justify-center">
           <motion.div className="absolute inset-0 bg-black/45" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={onClose} />
           <motion.div role="dialog" aria-label="알림 다시 켜기"
-            className="sheet-fill relative w-full sm:max-w-sm bg-white dark:bg-zinc-900 rounded-t-[28px] sm:rounded-[28px] p-5 pb-[calc(20px+env(safe-area-inset-bottom))] sm:pb-5 shadow-2xl"
-            initial={{ y: '100%' }} animate={{ y: 0 }} exit={{ y: '100%' }} transition={{ type: 'spring', stiffness: 420, damping: 38 }}>
+            className="mb-in sheet-fill relative w-full sm:max-w-sm bg-white dark:bg-zinc-900 rounded-t-[28px] sm:rounded-[28px] p-5 pb-[calc(20px+env(safe-area-inset-bottom))] sm:pb-5 shadow-2xl"
+            initial={{ y: '100%' }} animate={{ y: 0 }} exit={SHEET_EXIT} transition={SHEET_T}>
             <SheetHandle onClose={onClose} />
             <p className="text-[length:calc(17px*var(--fs,1))] font-black text-zinc-900 dark:text-white text-center break-keep"><span className="text-purple-600 dark:text-purple-400 tabular-nums">{h}시간</span> 뒤에 {label}을 다시 켤까요?</p>
             <p className="mt-1 text-[length:calc(12px*var(--fs,1))] text-zinc-500 text-center tabular-nums">{when}에 다시 켜져요</p>

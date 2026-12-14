@@ -513,7 +513,7 @@ function CardLayer({ logs, level }: { logs?: Record<string, any>; level: number 
                 {bodyReady && commentsEnabled() && !t.embed && (
                   <CommentsPreview key={`cm-${t.id}`} videoId={t.id} time={now} playing={isPlaying} className="mt-3" onOpen={(fid) => { setCommentsFocus(fid); setCommentsOpen(true); }} />
                 )}
-                {bodyReady && <>
+                {bodyReady && <div className="mb-in">
 
                 {/* 이 방송의 게임(편집본은 '이 영상의 게임') — '이 영상의 생방송'보다 위: 게임 화면 썸네일 카드 + 그 아래 AI 게임 요약(결과·이야기)을 옮겨 옴 · 몰아보기 제외 */}
                 {!t.compilation && !t.embed && cardGames.length > 0 && (
@@ -597,7 +597,7 @@ function CardLayer({ logs, level }: { logs?: Record<string, any>; level: number 
                     }} />
                   </div>
                 )}
-                </>}
+                </div>}
               </div>
             </motion.div>
             </div>

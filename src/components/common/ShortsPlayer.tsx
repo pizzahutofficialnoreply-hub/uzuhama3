@@ -26,6 +26,7 @@ import { VideoCardInfo, findVideo } from './VideoCardInfo';
 import { SimilarVideos } from './SimilarVideos';
 import { GameLinkCard } from './GameLinkCard';
 import { usePrefs } from '../../utils/userPrefs';
+import { SHEET_T, SHEET_EXIT } from '../../utils/motion';
 
 /**
  * 유튜브 앱처럼 전체 화면으로 보는 쇼츠
@@ -590,9 +591,9 @@ export function ShortsPlayer({ items, startIndex, onClose, allLogs, autoNext = f
             <motion.div key="info-dim" className="absolute inset-0 z-30 bg-black/40" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => setInfoOpen(false)} />
             <motion.div key="info"
               role="dialog" aria-label="쇼츠 정보"
-              className="absolute inset-x-0 bottom-0 z-30 mx-auto w-full max-w-[min(100vw,calc(100dvh*9/16))] flex flex-col transition-[height] duration-300 rounded-t-[28px] bg-white dark:bg-zinc-950 text-zinc-900 dark:text-white pb-[env(safe-area-inset-bottom)]"
+              className="mb-in absolute inset-x-0 bottom-0 z-30 mx-auto w-full max-w-[min(100vw,calc(100dvh*9/16))] flex flex-col transition-[height] duration-300 rounded-t-[28px] bg-white dark:bg-zinc-950 text-zinc-900 dark:text-white pb-[env(safe-area-inset-bottom)]"
               style={{ height: infoFull ? '92dvh' : '55dvh', translate: infoPullT }}
-              initial={{ y: '100%' }} animate={{ y: 0 }} exit={{ y: '100%' }} transition={{ type: 'spring', stiffness: 380, damping: 38 }}
+              initial={{ y: '100%' }} animate={{ y: 0 }} exit={SHEET_EXIT} transition={SHEET_T}
               drag="y" dragConstraints={{ top: 0, bottom: 0 }} dragElastic={{ top: 0.15, bottom: 0.6 }}
               onDragEnd={(_, info) => {
                 if (info.offset.y < -50 || info.velocity.y < -500) setInfoFull(true);
@@ -617,8 +618,8 @@ export function ShortsPlayer({ items, startIndex, onClose, allLogs, autoNext = f
           <>
             <motion.div key="m-bg" className="absolute inset-0 z-40 bg-black/45" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => setMenuOpen(false)} />
             <motion.div key="m-sheet" role="menu" aria-label="쇼츠 메뉴"
-              className="absolute inset-x-0 bottom-0 z-50 mx-auto w-full max-w-md rounded-t-[28px] bg-white dark:bg-zinc-900 text-zinc-900 dark:text-white pb-[calc(12px+env(safe-area-inset-bottom))]"
-              initial={{ y: '100%' }} animate={{ y: 0 }} exit={{ y: '100%' }} transition={{ type: 'spring', stiffness: 420, damping: 38 }}
+              className="mb-in absolute inset-x-0 bottom-0 z-50 mx-auto w-full max-w-md rounded-t-[28px] bg-white dark:bg-zinc-900 text-zinc-900 dark:text-white pb-[calc(12px+env(safe-area-inset-bottom))]"
+              initial={{ y: '100%' }} animate={{ y: 0 }} exit={SHEET_EXIT} transition={SHEET_T}
               drag="y" dragConstraints={{ top: 0, bottom: 0 }} dragElastic={{ top: 0, bottom: 0.6 }}
               onDragEnd={(_, info) => { if (info.offset.y > 80 || info.velocity.y > 500) setMenuOpen(false); }}>
               <div className="pt-2.5 pb-2 flex justify-center"><span className="h-1.5 w-10 rounded-full bg-zinc-300 dark:bg-zinc-700" /></div>

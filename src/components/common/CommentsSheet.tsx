@@ -10,6 +10,7 @@ import { motion, AnimatePresence } from 'motion/react';
 import { X, ThumbsUp, ChevronDown, ChevronUp, Loader2, MessageSquare, MoreHorizontal } from 'lucide-react';
 import { useBackToClose } from '../../hooks/useBackToClose';
 import { isOffensive } from '../../utils/commentFilter';
+import { SHEET_T, SHEET_EXIT } from '../../utils/motion';
 
 /** 댓글 안의 첫 시간표시(1:23 · 1:02:03) → 초, 없으면 -1 */
 export function tagTime(text: string): number {
@@ -309,9 +310,9 @@ export function CommentsSheet({ videoId, open, onClose, onSeek, zIndex = 420, fo
   return createPortal(
     <AnimatePresence>
       {open && (
-        <motion.div key="cm" className="font-pro fixed inset-x-0 bottom-0 flex flex-col bg-white dark:bg-[#0f0f0f] [--cm-line:#d4d4d8] dark:[--cm-line:#3f3f46] rounded-t-[24px] shadow-[0_-8px_30px_rgba(0,0,0,0.25)]"
+        <motion.div key="cm" className="mb-in font-pro fixed inset-x-0 bottom-0 flex flex-col bg-white dark:bg-[#0f0f0f] [--cm-line:#d4d4d8] dark:[--cm-line:#3f3f46] rounded-t-[24px] shadow-[0_-8px_30px_rgba(0,0,0,0.25)]"
           style={{ zIndex, height: '62dvh', paddingBottom: 'env(safe-area-inset-bottom)' }}
-          initial={{ y: '100%' }} animate={{ y: 0 }} exit={{ y: '100%' }} transition={{ type: 'spring', damping: 32, stiffness: 320 }}
+          initial={{ y: '100%' }} animate={{ y: 0 }} exit={SHEET_EXIT} transition={SHEET_T}
           drag="y" dragConstraints={{ top: 0, bottom: 0 }} dragElastic={{ top: 0, bottom: 0.6 }} onDragEnd={(_, i) => { if (i.offset.y > 120 || i.velocity.y > 600) onClose(); }}
           onTouchStart={(e) => e.stopPropagation()} onTouchMove={(e) => e.stopPropagation()} onTouchEnd={(e) => e.stopPropagation()} onWheel={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}
           data-no-swipe role="dialog" aria-label="댓글">

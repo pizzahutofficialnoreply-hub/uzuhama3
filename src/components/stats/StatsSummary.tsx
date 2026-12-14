@@ -2,9 +2,9 @@
  * 분석 탭 각 하위 탭(추이 · 요일·시간 · 카테고리) 맨 위 요약
  */
 import { josa } from '../../utils/josa';
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { parseISO, getDay, format } from 'date-fns';
-import { CalendarDays, Clock, Timer, Sunrise, Sun, Sunset, Moon, CalendarRange, Gamepad2, ChevronRight, Flame, Coffee, Shapes, Layers } from 'lucide-react';
+import { CalendarDays, Clock, Timer, Sunrise, Sun, Sunset, Moon, CalendarRange, Gamepad2, ChevronRight, ChevronDown, Flame, Coffee, Shapes, Layers } from 'lucide-react';
 import type { BroadcastLog } from '../../types';
 import { Row, Tint, hoursText } from '../home/TossHome';
 import { GameThumb } from '../common/GameLinkCard';
@@ -17,6 +17,32 @@ function GameCircle({ link, tone }: { link?: string; tone: 'purple' | 'zinc' }) 
       <span className="absolute inset-0 flex items-center justify-center text-zinc-400 [&>svg]:w-[22px] [&>svg]:h-[22px]"><Gamepad2 /></span>
       <GameThumb link={link} className="absolute inset-0 w-full h-full aspect-auto" />
     </span>
+  );
+}
+
+/** 많이 한 게임 순위: 처음 3개 → 더보기 누르면 10위까지 부드럽게 펼침 */
+function RankedGames({ ranked, links, onSearch }: { ranked: [string, number][]; links: Record<string, string>; onSearch?: (name: string) => void }) {
+  const [open, setOpen] = useState(false);
+  const top = ranked.slice(0, 10);
+  const row = ([name, c]: [string, number], i: number) => (
+    <Row key={name} onClick={onSearch ? () => onSearch(name) : undefined} icon={<GameCircle link={links[name]} tone={i === 0 ? 'purple' : 'zinc'} />} caption={`${i + 1}위 · ${c}번`} value={name}
+      right={onSearch ? <ChevronRight className="w-5 h-5 text-zinc-400 shrink-0" /> : undefined} />
+  );
+  return (
+    <>
+      {top.slice(0, 3).map((x, i) => row(x, i))}
+      {top.length > 3 && (
+        <>
+          <div className="grid transition-[grid-template-rows,opacity] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]" style={{ gridTemplateRows: open ? '1fr' : '0fr', opacity: open ? 1 : 0 }}>
+            <div className="overflow-hidden min-h-0">{top.slice(3).map((x, i) => row(x, i + 3))}</div>
+          </div>
+          <button type="button" onClick={() => setOpen((v) => !v)} className="press-row w-full py-2.5 rounded-2xl text-[length:calc(14px*var(--fs,1))] font-bold text-zinc-600 dark:text-zinc-300 flex items-center justify-center gap-1">
+            {open ? '접기' : `${top.length}위까지 더보기`}
+            <ChevronDown className="w-4 h-4 transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]" style={{ transform: open ? 'rotate(180deg)' : 'none' }} />
+          </button>
+        </>
+      )}
+    </>
   );
 }
 
@@ -128,17 +154,16 @@ export function StatsSummary({ logs, start, end, part, withDay, onSearch, onCate
       </>}
       {/* 순위는 2번 이상 한 게임만 (1번씩 한 게임이 3위로 보이면 헷갈려서) · 나머지는 한 줄로 묶음 */}
       {part === 'category' && (() => {
-        const ranked = s.games.filter(([, c]) => c >= 2).slice(0, 3);
+        const ranked = s.games.filter(([, c]) => c >= 2);
         const once = s.games.filter(([, c]) => c < 2).length;
         const rest = s.games.filter(([n]) => !ranked.some(([r]) => r === n)).slice(0, 4);
         return <>
-          {ranked.map(([name, c], i) => (
-            <Row key={name} onClick={onSearch ? () => onSearch(name) : undefined} icon={<GameCircle link={s.links[name]} tone={i === 0 ? 'purple' : 'zinc'} />} caption={`${i + 1}위 · ${c}번`} value={name}
-              right={onSearch ? <ChevronRight className="w-5 h-5 text-zinc-400 shrink-0" /> : undefined} />
-          ))}
+          <RankedGames ranked={ranked as [string, number][]} links={s.links} onSearch={onSearch} />
           {once > 0 && ranked.length < 3 && (
             <Row icon={<GameWindow items={rest.map(([n]) => s.links[n])} />} caption="한 번씩 한 게임" value={`${once}개`} />
           )}
+          {/* 게임 순위와 장르·합계 사이를 가름 */}
+          <div className="my-2 h-px bg-zinc-100 dark:bg-zinc-800" aria-hidden />
           {s.cats[0] && (
             <Row onClick={onCategory ? () => onCategory(s.cats[0][0]) : undefined} icon={<Tint tone="emerald"><Shapes /></Tint>} caption={`제일 많이 한 장르 · ${s.cats[0][1]}번 (${Math.round((s.cats[0][1] / Math.max(1, s.catTotal)) * 1000) / 10}%)`} value={s.cats[0][0]}
               right={onCategory ? <ChevronRight className="w-5 h-5 text-zinc-400 shrink-0" /> : undefined} />
