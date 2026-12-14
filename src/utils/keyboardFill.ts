@@ -17,7 +17,10 @@ export function initKeyboardFill() {
       document.body.appendChild(el);
     }
     el.style.display = 'block';
-    el.style.top = `${Math.round(vv.offsetTop + vv.height)}px`;
+    // 창 아래끝이 보이는 화면 아래끝보다 위면 거기서부터 채움 (창과 키보드 사이 빈틈 없이)
+    const shs = Array.from(document.querySelectorAll('.sheet-fill')) as HTMLElement[];
+    const sb = shs.length ? Math.max(...shs.map((x) => x.getBoundingClientRect().bottom)) : Infinity;
+    el.style.top = `${Math.round(Math.min(vv.offsetTop + vv.height, sb))}px`;
   };
   vv.addEventListener('resize', upd);
   vv.addEventListener('scroll', upd);

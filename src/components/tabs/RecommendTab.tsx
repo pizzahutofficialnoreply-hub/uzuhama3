@@ -32,7 +32,7 @@ import { db } from '../../lib/firebase';
 import { motion, AnimatePresence } from 'motion/react';
 import { useFirebaseData } from '../../hooks/useFirebaseData';
 import { fuzzyKoreanMatch, fuzzyDateMatch, cn, getChosung } from '../../utils';
-import { extractYoutubeId, extractChzzkId, isVideoUrl, matchMediaUrl, matchLogMedia } from '../../utils/urlUtils';
+import { shortsLink, extractYoutubeId, extractChzzkId, isVideoUrl, matchMediaUrl, matchLogMedia } from '../../utils/urlUtils';
 import { formatRecommendShareText, shareTextOrClipboard } from '../../utils/shareUtils';
 import { ShareBoxArrowIcon } from '../common/ShareIcon';
 import { BroadcastDetailModal } from './BroadcastDetailModal';
@@ -625,7 +625,7 @@ export const VideoCard = ({
                 <LinkMenu items={liveLinks} label={liveLinks.length > 1 ? '생방송' : '생방송 (풀영상)'} menuTitle="생방송" tone="purple" icon={<PlaySquare className="w-4 h-4 shrink-0" />} onOpen={() => noteInterest(interestItem, 'play')} onPick={pickLive} />
               )}
 
-              <LinkMenu items={shorts} label={shorts.length > 1 ? '쇼츠' : '쇼츠 보기'} menuTitle="쇼츠" tone="red" icon={<ShortsIcon className="w-4 h-4" />} onOpen={() => noteInterest(interestItem, 'engage')} onPick={pickShort} />
+              <LinkMenu items={shorts.map((x: any) => ({ ...x, url: shortsLink(x.url) }))} label={shorts.length > 1 ? '쇼츠' : '쇼츠 보기'} menuTitle="쇼츠" tone="red" icon={<ShortsIcon className="w-4 h-4" />} onOpen={() => noteInterest(interestItem, 'engage')} onPick={pickShort} />
             </div>
           )}
           {shortsAt !== null && <ShortsPlayer items={[...shorts.map((x: any) => ({ url: x.url, title: x.title })), ...recommendShorts(allLogs, (video.parentLog?.games || []).map((g: any) => g?.name), shorts.map((x: any) => x.url))]} startIndex={shortsAt} onClose={() => setShortsAt(null)} allLogs={allLogs} autoNext />}

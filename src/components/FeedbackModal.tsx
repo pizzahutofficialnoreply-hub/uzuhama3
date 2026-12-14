@@ -20,8 +20,6 @@ import {
   FileEdit,
   Gamepad2,
   AlertCircle,
-  Film,
-  Video,
   Check,
   CheckSquare,
   Square,
@@ -32,6 +30,7 @@ import {
   Plus,
   Play
 } from 'lucide-react';
+import { PlaySquare, YoutubeLogo, ShortsIcon } from './common/MediaIcons';
 import { collection, addDoc, serverTimestamp } from 'firebase/firestore';
 import { rememberFeedback, myFeedbacks, unseenAnswers } from '../utils/myFeedback';
 import { FeedbackFaq } from './feedback/FeedbackFaq';
@@ -1060,7 +1059,7 @@ export function FeedbackModal({ onClose, system, data }: FeedbackModalProps) {
                       <div className="p-3.5 bg-blue-50/50 dark:bg-blue-950/20 border border-blue-200/80 dark:border-blue-800/50 rounded-2xl space-y-3">
                         <div className="flex items-center justify-between">
                           <div className="flex items-center gap-1.5 text-xs font-bold text-blue-900 dark:text-blue-300">
-                            <Film className="w-3.5 h-3.5 text-blue-600" />
+                            <YoutubeLogo className="w-3.5 h-3.5 text-blue-600" />
                             <span>영상 및 다시보기 정보 분류 ({selectedVideoItems.length}개)</span>
                           </div>
                           <button
@@ -1139,7 +1138,7 @@ export function FeedbackModal({ onClose, system, data }: FeedbackModalProps) {
                       <div className="p-3.5 bg-rose-50/50 dark:bg-rose-950/20 border border-rose-200/80 dark:border-rose-800/50 rounded-2xl space-y-3">
                         <div className="flex items-center justify-between">
                           <div className="flex items-center gap-1.5 text-xs font-bold text-rose-900 dark:text-rose-300">
-                            <Video className="w-3.5 h-3.5 text-rose-600" />
+                            <ShortsIcon className="w-3.5 h-3.5 text-rose-600" />
                             <span>쇼츠 정보 분류 ({selectedShortsItems.length}개)</span>
                           </div>
                           <button

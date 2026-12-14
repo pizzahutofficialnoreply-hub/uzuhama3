@@ -1,4 +1,5 @@
 import { openVideoCard } from './openVideoCard';
+import { shortsLink } from '../../utils/urlUtils';
 import { VideoSwipe } from './VideoSwipe';
 import { useIsHeld, HELD_TEXT } from '../../utils/held';
 import { ShieldAlert } from 'lucide-react';
@@ -168,7 +169,7 @@ export function VideoListRow({
           {edits.length > 0 && (
             <LinkMenu variant="icon" items={edits} label="편집본 보기" menuTitle="편집본" tone="zinc" icon={<YoutubeLogo className="w-4.5 h-4.5" />} onOpen={() => noteInterest(interest, 'engage')} />
           )}
-          <LinkMenu variant="icon" items={validShorts} label="쇼츠 보기" menuTitle="쇼츠" tone="red" icon={<ShortsIcon className="w-4.5 h-4.5" />} onOpen={() => noteInterest(interest, 'engage')} />
+          <LinkMenu variant="icon" items={validShorts.map((x: any) => ({ ...x, url: shortsLink(x.url) }))} label="쇼츠 보기" menuTitle="쇼츠" tone="red" icon={<ShortsIcon className="w-4.5 h-4.5" />} onOpen={() => noteInterest(interest, 'engage')} />
           <ItemMenu id={videoId} kind={saveKind || interest?.kind || 'video'} title={title} className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl" shareText={shareText} onShare={() => noteInterest(interest, 'engage')} />
         </div>
       )}

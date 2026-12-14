@@ -7,6 +7,31 @@ import { parseISO, getDay, format } from 'date-fns';
 import { CalendarDays, Clock, Timer, Sunrise, Sun, Sunset, Moon, CalendarRange, Gamepad2, ChevronRight, Flame, Coffee, Shapes, Layers } from 'lucide-react';
 import type { BroadcastLog } from '../../types';
 import { Row, Tint, hoursText } from '../home/TossHome';
+import { GameThumb } from '../common/GameLinkCard';
+
+/** 게임 그림(동그라미 안): 링크로 찾은 대표 그림 · 없거나 못 불러오면 게임 패드 */
+function GameCircle({ link, tone }: { link?: string; tone: 'purple' | 'zinc' }) {
+  if (!link) return <Tint tone={tone}><Gamepad2 /></Tint>;
+  return (
+    <span className="relative w-full h-full block bg-zinc-100 dark:bg-zinc-800">
+      <span className="absolute inset-0 flex items-center justify-center text-zinc-400 [&>svg]:w-[22px] [&>svg]:h-[22px]"><Gamepad2 /></span>
+      <GameThumb link={link} className="absolute inset-0 w-full h-full aspect-auto" />
+    </span>
+  );
+}
+
+/** 나머지 게임 4개를 창문 모양(2×2)으로 */
+function GameWindow({ items }: { items: (string | undefined)[] }) {
+  return (
+    <span className="w-full h-full grid grid-cols-2 grid-rows-2 gap-[2px] bg-white dark:bg-zinc-900">
+      {[0, 1, 2, 3].map((i) => (
+        <span key={i} className="relative block bg-zinc-100 dark:bg-zinc-800 overflow-hidden">
+          {items[i] && <GameThumb link={items[i]} className="absolute inset-0 w-full h-full aspect-auto" />}
+        </span>
+      ))}
+    </span>
+  );
+}
 
 const DAYS = ['일', '월', '화', '수', '목', '금', '토'];
 
@@ -46,6 +71,9 @@ export function StatsSummary({ logs, start, end, part, withDay, onSearch, onCate
     const g: Record<string, number> = {};
     on.forEach((l) => (l.games?.length ? l.games.map((x) => x.name) : [l.game]).forEach((n) => { if (n) g[n] = (g[n] || 0) + 1; }));
     const games = Object.entries(g).sort((a, b) => b[1] - a[1]);
+    // 게임 이름 → 링크 (그림 찾기용)
+    const links: Record<string, string> = {};
+    on.forEach((l) => (l.games || []).forEach((x) => { if (x?.name && x.link && !links[x.name]) links[x.name] = x.link; }));
     // 카테고리 (아래 카테고리 표와 같은 셈: 게임마다 쉼표·빗금으로 나눈 장르 하나하나를 1회)
     const cat: Record<string, number> = {};
     let catTotal = 0;
@@ -68,7 +96,7 @@ export function StatsSummary({ logs, start, end, part, withDay, onSearch, onCate
       if (onDays.has(format(d, 'yyyy-MM-dd'))) { run++; rest = 0; maxRun = Math.max(maxRun, run); }
       else { rest++; run = 0; maxRest = Math.max(maxRest, rest); }
     }
-    return { n: on.length, hours, avg, avgStart, topDay, topDayN: topDay >= 0 ? dayCnt[topDay] : 0, games, cats, catTotal, days, maxRun, maxRest };
+    return { links, n: on.length, hours, avg, avgStart, topDay, topDayN: topDay >= 0 ? dayCnt[topDay] : 0, games, cats, catTotal, days, maxRun, maxRest };
   }, [logs, start, end]);
 
   const range = `${format(parseISO(start), 'yyyy.M.d')} ~ ${format(parseISO(end), 'yyyy.M.d')}`;
@@ -91,7 +119,7 @@ export function StatsSummary({ logs, start, end, part, withDay, onSearch, onCate
         {s.avg > 0 && <Row icon={<Tint tone="purple"><Timer /></Tint>} caption="한 번에 평균" value={hoursText(s.avg)} />}
       </>}
       {(part === 'day' || (withDay && part === 'trend')) && <>
-        {s.topDay >= 0 && <Row icon={<Tint tone="rose"><CalendarRange /></Tint>} caption="제일 많이 한 요일" value={`${DAYS[s.topDay]}요일 · ${s.topDayN}번`} />}
+        {s.topDay >= 0 && <Row icon={<Tint tone="emerald"><CalendarRange /></Tint>} caption="제일 많이 한 요일" value={`${DAYS[s.topDay]}요일 · ${s.topDayN}번`} />}
         {s.avgStart !== null && (() => { const l = startLabel(s.avgStart); return <Row icon={<Tint tone={l.tone}>{l.icon}</Tint>} caption="보통 시작한 시간" value={l.text} />; })()}
       </>}
       {part === 'day' && <>
@@ -102,13 +130,14 @@ export function StatsSummary({ logs, start, end, part, withDay, onSearch, onCate
       {part === 'category' && (() => {
         const ranked = s.games.filter(([, c]) => c >= 2).slice(0, 3);
         const once = s.games.filter(([, c]) => c < 2).length;
+        const rest = s.games.filter(([n]) => !ranked.some(([r]) => r === n)).slice(0, 4);
         return <>
           {ranked.map(([name, c], i) => (
-            <Row key={name} onClick={onSearch ? () => onSearch(name) : undefined} icon={<Tint tone={i === 0 ? 'purple' : 'zinc'}><Gamepad2 /></Tint>} caption={`${i + 1}위 · ${c}번`} value={name}
+            <Row key={name} onClick={onSearch ? () => onSearch(name) : undefined} icon={<GameCircle link={s.links[name]} tone={i === 0 ? 'purple' : 'zinc'} />} caption={`${i + 1}위 · ${c}번`} value={name}
               right={onSearch ? <ChevronRight className="w-5 h-5 text-zinc-400 shrink-0" /> : undefined} />
           ))}
           {once > 0 && ranked.length < 3 && (
-            <Row icon={<Tint tone="zinc"><Gamepad2 /></Tint>} caption="한 번씩 한 게임" value={`${once}개`} />
+            <Row icon={<GameWindow items={rest.map(([n]) => s.links[n])} />} caption="한 번씩 한 게임" value={`${once}개`} />
           )}
           {s.cats[0] && (
             <Row onClick={onCategory ? () => onCategory(s.cats[0][0]) : undefined} icon={<Tint tone="emerald"><Shapes /></Tint>} caption={`제일 많이 한 장르 · ${s.cats[0][1]}번 (${Math.round((s.cats[0][1] / Math.max(1, s.catTotal)) * 1000) / 10}%)`} value={s.cats[0][0]}

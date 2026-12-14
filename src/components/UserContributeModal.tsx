@@ -3,9 +3,10 @@ import { SheetHandle } from './common/SheetHandle';
 import { 
   X, Loader2, Image as ImageIcon, 
   Save, Download, Check, Plus, Trash2, 
-  List, AlertCircle, Film, Radio, Video,
+  List, AlertCircle,
   Maximize2, Minimize2
 } from 'lucide-react';
+import { PlaySquare, YoutubeLogo, ShortsIcon } from './common/MediaIcons';
 import { motion, PanInfo } from 'motion/react';
 import { collection, addDoc, serverTimestamp } from 'firebase/firestore';
 import { db } from '../lib/firebase';
@@ -513,7 +514,7 @@ export function UserContributeModal({ type = 'live', onClose, logs }: UserContri
                   : "text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white"
               )}
             >
-              <Radio className="w-3.5 h-3.5 text-red-500" />
+              <PlaySquare className="w-3.5 h-3.5 text-purple-500" />
               <span>생방송 등록</span>
             </button>
             <button
@@ -526,7 +527,7 @@ export function UserContributeModal({ type = 'live', onClose, logs }: UserContri
                   : "text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white"
               )}
             >
-              <Video className="w-3.5 h-3.5 text-purple-500" />
+              <YoutubeLogo className="w-3.5 h-3.5 text-red-500" />
               <span>영상 등록</span>
             </button>
             <button
@@ -539,7 +540,7 @@ export function UserContributeModal({ type = 'live', onClose, logs }: UserContri
                   : "text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white"
               )}
             >
-              <Film className="w-3.5 h-3.5 text-pink-500" />
+              <ShortsIcon className="w-3.5 h-3.5 text-red-500" />
               <span>쇼츠 등록</span>
             </button>
           </div>

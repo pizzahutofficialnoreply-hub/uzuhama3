@@ -4,7 +4,7 @@ import { embedSrc, trackYoutubeFrame } from '../../utils/watchHistory';
 import { X, Layers, Calendar, ExternalLink, ArrowLeft, Play } from 'lucide-react';
 import { motion } from 'motion/react';
 import { cn } from '../../utils';
-import { extractYoutubeId } from '../../utils/urlUtils';
+import { extractYoutubeId, shortsLink } from '../../utils/urlUtils';
 import { GameTitle } from '../common/GameTitle';
 import { wideAt } from '../../utils/layoutSize';
 
@@ -571,7 +571,7 @@ export const BroadcastDetailModal: React.FC<BroadcastDetailModalProps> = ({
 
                           {dayShorts.length > 0 && (
                             <a
-                              href={dayShorts[0].url}
+                              href={shortsLink(dayShorts[0].url)}
                               target="_blank"
                               rel="noreferrer"
                               className="flex-1 flex justify-center items-center gap-1.5 px-2 py-2 rounded-lg text-xs font-medium transition-colors bg-red-50 dark:bg-red-900/10 text-red-600 dark:text-red-400 hover:bg-red-100 dark:hover:bg-red-900/20 font-hanna font-pro"

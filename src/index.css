@@ -664,7 +664,8 @@ button:active:not(:disabled),
 :root { --sheet-bg: #ffffff; }
 .dark { --sheet-bg: var(--color-zinc-900); }
 @media (max-width: 639px) {
-  .sheet-fill { box-shadow: 0 70vh 0 0 var(--sheet-bg), 0 25px 50px -12px rgb(0 0 0 / 0.25) !important; }
+  /* 그림자는 창과 같은 크기라서 한 번에 70vh 만 내리면 창이 70vh 보다 낮을 때 창 바로 아래가 비었음 → 15vh 씩 겹쳐 빈틈 없이 */
+  .sheet-fill { box-shadow: 0 15vh 0 0 var(--sheet-bg), 0 30vh 0 0 var(--sheet-bg), 0 45vh 0 0 var(--sheet-bg), 0 60vh 0 0 var(--sheet-bg), 0 75vh 0 0 var(--sheet-bg), 0 90vh 0 0 var(--sheet-bg), 0 25px 50px -12px rgb(0 0 0 / 0.25) !important; }
 }
 /* 팝업이 떠 있는 동안 뒷화면이 끌려 움직이지 않게 */
 html.overlay-open { overscroll-behavior: none; }

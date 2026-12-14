@@ -27,7 +27,7 @@ import { ko } from 'date-fns/locale';
 import { ChevronLeft, ChevronRight, PlaySquare, Smartphone, Video, Calendar as CalendarIcon, ChevronDown, X, CalendarPlus, Check, CalendarDays, Search, Play, Bell, CheckSquare, Square, CalendarCheck, AlertCircle, AlertTriangle } from 'lucide-react';
 import { AppData, BroadcastLog } from '../../types';
 import { cn, formatDuration, formatTo12Hour, parseTimeTo24, fuzzyKoreanMatch, fuzzyDateMatch } from '../../utils';
-import { extractYoutubeId, extractChzzkId, isVideoUrl, matchMediaUrl, matchLogMedia } from '../../utils/urlUtils';
+import { shortsLink, extractYoutubeId, extractChzzkId, isVideoUrl, matchMediaUrl, matchLogMedia } from '../../utils/urlUtils';
 import { isKoreanHoliday } from '../../utils/koreanHolidays';
 import { exportToDeviceCalendar, exportMultipleToDeviceCalendar, getGoogleCalendarUrl } from '../../utils/calendarExport';
 import { triggerHaptic } from '../../utils/haptics';
@@ -209,7 +209,7 @@ const VideoLinkCard = ({
             </a>
           ) : isShorts && url ? (
             <a 
-              href={url} 
+              href={shortsLink(url)} 
               target="_blank"
               rel="noreferrer"
               className="w-full flex justify-center items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold transition-all bg-red-50 hover:bg-red-100 dark:bg-red-900/10 text-red-600 dark:text-red-400 border border-red-200/80 dark:border-red-800/60 shadow-2xs hover:scale-[1.01]"
@@ -236,7 +236,7 @@ const VideoLinkCard = ({
 
               {shortsList && shortsList.length === 1 && (
                 <a 
-                  href={shortsList[0].url} 
+                  href={shortsLink(shortsList[0].url)} 
                   target="_blank"
                   rel="noreferrer"
                   className="flex-1 flex justify-center items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium transition-colors bg-red-50 hover:bg-red-100 dark:bg-red-900/10 text-red-600 dark:text-red-400"
@@ -265,7 +265,7 @@ const VideoLinkCard = ({
                       {shortsList.map((s, idx) => (
                         <a 
                           key={idx} 
-                          href={s.url} 
+                          href={shortsLink(s.url)} 
                           target="_blank" 
                           rel="noreferrer"
                           className="px-3 py-2 text-xs font-medium text-zinc-800 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-700 border-b border-zinc-100 dark:border-zinc-700 last:border-0 truncate"
@@ -1553,7 +1553,7 @@ export function CalendarTab({ data, selectedDateStr, onClearSelectedDate, isActi
                                   </a>
                                 ) : (
                                   <a
-                                    href={video.url}
+                                    href={shortsLink(video.url)}
                                     target="_blank"
                                     rel="noreferrer"
                                     className="w-full flex justify-center items-center gap-1 px-2.5 py-1.5 rounded-lg text-[length:calc(11px*var(--fs,1))] sm:text-xs font-bold transition-all bg-red-50 hover:bg-red-100 dark:bg-red-900/20 text-red-600 dark:text-red-400 border border-red-200/80 dark:border-red-800/60 shadow-2xs hover:scale-[1.01]"

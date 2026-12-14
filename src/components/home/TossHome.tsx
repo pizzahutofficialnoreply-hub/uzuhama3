@@ -8,7 +8,8 @@
 import { useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { format, parseISO, subDays } from 'date-fns';
 import { ko } from 'date-fns/locale';
-import { ChevronRight, ChevronDown, Gamepad2, CalendarDays, Clock, Film } from 'lucide-react';
+import { ChevronRight, ChevronDown, Gamepad2, CalendarDays, Clock } from 'lucide-react';
+import { YoutubeLogo } from '../common/MediaIcons';
 import { openVideoCard } from '../common/openVideoCard';
 import type { AppData, BroadcastLog } from '../../types';
 import { extractYoutubeId } from '../../utils/urlUtils';
@@ -135,7 +136,7 @@ export function TossHome({ data, onOpenDate, onOpenStats, onOpenVideo }: {
               return (
                 <Row key={v.url} lp={id}
                   onClick={(el) => (id ? openVideoCard(id, v.title, el, `${upText(v)} 업로드`, { revealOnClose: true }) : onOpenVideo(null))}
-                  icon={<Thumb src={thumbOf(v.url)} fallback={<Tint tone="zinc"><Film /></Tint>} />}
+                  icon={<Thumb src={thumbOf(v.url)} fallback={<Tint tone="zinc"><YoutubeLogo /></Tint>} />}
                   caption={`${upText(v)} 업로드`} value={v.title} />
               );
             })}

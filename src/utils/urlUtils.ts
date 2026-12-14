@@ -214,3 +214,9 @@ export function matchLogMedia(log: any, searchInput: string): boolean {
   return false;
 }
 
+
+/** 쇼츠 링크는 어떤 모양(youtu.be · watch?v=)으로 저장돼 있어도 늘 유튜브 쇼츠 주소로 (일반 영상처럼 열리지 않게) */
+export function shortsLink(url?: string | null): string {
+  const id = extractYoutubeId(String(url || ''));
+  return id ? `https://www.youtube.com/shorts/${id}` : String(url || '');
+}

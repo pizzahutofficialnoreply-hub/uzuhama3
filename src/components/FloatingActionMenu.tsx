@@ -1,5 +1,6 @@
 import { useState, useRef, useEffect } from 'react';
-import { Plus, Video, PlaySquare, Youtube } from 'lucide-react';
+import { Plus, PlaySquare } from 'lucide-react';
+import { YoutubeLogo, ShortsIcon } from './common/MediaIcons';
 import { motion, AnimatePresence } from 'motion/react';
 import { useAuth } from '../hooks/useAuth';
 import { UserContributeModal } from './UserContributeModal';
@@ -126,13 +127,13 @@ export function FloatingActionMenu({ system, logs }: { system?: SystemConfig, lo
                   <motion.button variants={itemVariants} onClick={() => handleAction('shorts')} className="flex items-center gap-2 px-4 py-2 bg-white dark:bg-zinc-800 text-zinc-900 dark:text-zinc-100 rounded-full shadow-lg border border-zinc-200 dark:border-zinc-700 hover:bg-zinc-50 dark:hover:bg-zinc-700 transition-colors">
                     <span className="text-sm font-medium">쇼츠 추가</span>
                     <div className="w-8 h-8 rounded-full bg-red-100 dark:bg-red-900/30 flex items-center justify-center text-red-600 dark:text-red-400">
-                      <Youtube className="w-4 h-4" />
+                      <ShortsIcon className="w-4 h-4" />
                     </div>
                   </motion.button>
                   <motion.button variants={itemVariants} onClick={() => handleAction('video')} className="flex items-center gap-2 px-4 py-2 bg-white dark:bg-zinc-800 text-zinc-900 dark:text-zinc-100 rounded-full shadow-lg border border-zinc-200 dark:border-zinc-700 hover:bg-zinc-50 dark:hover:bg-zinc-700 transition-colors">
                     <span className="text-sm font-medium">영상 추가</span>
                     <div className="w-8 h-8 rounded-full bg-blue-100 dark:bg-blue-900/30 flex items-center justify-center text-blue-600 dark:text-blue-400">
-                      <Video className="w-4 h-4" />
+                      <YoutubeLogo className="w-4 h-4" />
                     </div>
                   </motion.button>
                   <motion.button variants={itemVariants} onClick={() => handleAction('live')} className="flex items-center gap-2 px-4 py-2 bg-white dark:bg-zinc-800 text-zinc-900 dark:text-zinc-100 rounded-full shadow-lg border border-zinc-200 dark:border-zinc-700 hover:bg-zinc-50 dark:hover:bg-zinc-700 transition-colors">
