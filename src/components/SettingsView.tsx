@@ -259,6 +259,7 @@ export function SettingsView({
 
   const handleAppRefresh = () => {
     markAiCacheStale(); // AI 요약·스크립트도 새로 받게
+    try { sessionStorage.removeItem('rec_shuffleSeed'); } catch { /* */ }
     window.location.reload();
   };
 

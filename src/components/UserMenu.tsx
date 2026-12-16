@@ -60,6 +60,7 @@ export function UserMenu({ user, onLogout, system, onOpenNotice, onOpenTutorial 
   };
 
   const handleRefresh = () => {
+    try { sessionStorage.removeItem('rec_shuffleSeed'); } catch { /* */ }
     window.location.reload();
   };
 

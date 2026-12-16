@@ -68,6 +68,7 @@ export default function PullToRefresh({ onRefresh, force = false }: { onRefresh:
       try { (navigator as any).vibrate?.(8); } catch { /* */ }
       // 설정의 '새로고침'과 똑같이: 페이지를 다시 불러옴 (빙글 도는 표시를 잠깐 보여 준 뒤)
       markAiCacheStale();
+      try { sessionStorage.removeItem('rec_shuffleSeed'); } catch { /* */ }
       window.setTimeout(() => window.location.reload(), 250);
     };
     window.addEventListener('touchstart', start, { passive: true });
