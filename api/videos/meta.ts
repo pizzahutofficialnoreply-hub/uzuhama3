@@ -69,7 +69,7 @@ async function gameImage(req: any, res: any) {
   const miss = () => { res.setHeader('Cache-Control', 'public, s-maxage=86400'); return res.status(404).end(); };
   let u: URL;
   try { u = new URL(raw); } catch { return miss(); }
-  if (!/^https?:$/.test(u.protocol) || /^(localhost|\d+\.\d+\.\d+\.\d+|\[.*\])$/i.test(u.hostname) || /\.(local|internal)$/i.test(u.hostname)) return miss();
+  if (!/^https?:$/.test(u.protocol) || /^(localhost|\d+\.\d+\.\d+\.\d+|\[.*\])$/i.test(u.hostname) || /\.(local|internal|localhost)\.?$/i.test(u.hostname) || /\.$/.test(u.hostname) || !/\./.test(u.hostname) || u.username || u.password || (u.port && u.port !== '80' && u.port !== '443')) return miss();
   let img = '';
   try {
     const steam = raw.match(/store\.steampowered\.com\/app\/(\d+)/i) || raw.match(/steamcommunity\.com\/app\/(\d+)/i);
@@ -134,7 +134,9 @@ async function comments(req: any, res: any) {
   const parent = String(req.query?.replies || '');
   if (vid && !/^[\w-]{11}$/.test(vid)) return res.status(400).json({ error: 'bad id' });
   if (parent && !/^[\w.-]{10,80}$/.test(parent)) return res.status(400).json({ error: 'bad id' });
-  const page = encodeURIComponent(String(req.query?.page || '').replace(/[^\w\-=+/.~]/g, '').slice(0, 400)); // 최신순 쪽 번호엔 = + / 도 들어감
+  const rawPage = String(req.query?.page || '');
+  if (rawPage && (rawPage.length > 400 || !/^[\w\-=+/.~]+$/.test(rawPage))) return res.status(400).json({ error: 'bad page' });
+  const page = encodeURIComponent(rawPage); // 최신순 쪽 번호엔 = + / 도 들어감
   const order = req.query?.order === 'time' ? 'time' : 'relevance';
   const k = encodeURIComponent(key);
   // 인기순은 한 번에 100개씩 받아 좋아요 순으로 정렬해 보여줌 (유튜브 인기순은 2쪽부터 순서가 흐트러짐) · 할당량은 쪽당 1로 같음

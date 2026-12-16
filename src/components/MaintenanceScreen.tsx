@@ -1,9 +1,8 @@
 import React, { useEffect, useState } from 'react';
-import ReactMarkdown from 'react-markdown';
 import { Lock, ExternalLink, CheckCircle2, ChevronDown } from 'lucide-react';
 import { MaintenancePager } from './MaintenancePager';
 import { FluidBackdrop } from './common/FluidBackdrop';
-import { NICE_MD } from './common/NiceMarkdown';
+import { NiceMarkdown } from './common/NiceMarkdown';
 import { FlipCountdown } from './common/FlipClock';
 import { generateMaintenanceNoticeMarkdown, formatMaintenanceRange, parseDateSafe } from '../utils/maintenanceUtils';
 import type { NoticeLink, SystemConfig } from '../types';
@@ -130,9 +129,7 @@ export function MaintenanceScreen({ system, maintSystem, onEnd }: { system?: Par
             <span className="text-xs font-bold text-purple-600 dark:text-purple-400 bg-purple-50 dark:bg-purple-950/60 px-2.5 py-1 rounded-lg shrink-0">점검 공지</span>
           </h2>
           <div className="text-zinc-700 dark:text-zinc-300 leading-relaxed text-xs sm:text-sm">
-            <ReactMarkdown components={NICE_MD} urlTransform={(u) => u}>
-              {inProgressText(system?.maintenanceContent?.trim() || fallbackNoticeMarkdown)}
-            </ReactMarkdown>
+            <NiceMarkdown>{inProgressText(system?.maintenanceContent?.trim() || fallbackNoticeMarkdown)}</NiceMarkdown>
           </div>
         </div>
 

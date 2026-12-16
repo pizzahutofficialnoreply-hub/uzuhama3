@@ -316,6 +316,8 @@ export default async function handler(req: any, res: any) {
     const proto = req.headers['x-forwarded-proto'] || 'https';
     const host = req.headers['x-forwarded-host'] || req.headers.host || '';
     let origin = queryOrigin || (host ? `${proto}://${host}` : 'https://uzuhama.web.app');
+    // 주소에 줄바꿈·엉뚱한 사이트가 들어와 달력 파일이 바뀌지 않게: 허용된 주소만
+    { const { ALLOWED_ORIGINS } = await import('./_cors.js'); if (!ALLOWED_ORIGINS.has(String(origin).replace(/\/+$/, ''))) origin = 'https://uzuhama.web.app'; }
     if (!origin || origin.includes('vercel.app')) {
       origin = 'https://uzuhama.web.app';
     }

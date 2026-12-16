@@ -365,7 +365,7 @@ export default async function handler(req: any, res: any) {
     if (!/^https:\/\/naver\.me\/[\w-]{4,20}$/.test(u)) return res.status(400).json({ error: 'naver.me 주소만 돼요' });
     try {
       let cur = u;
-      for (let i = 0; i < 4 && /naver\.me\//.test(cur); i++) {
+      for (let i = 0; i < 4 && /^https:\/\/naver\.me\//.test(cur); i++) {
         const r = await fetch(cur, { redirect: 'manual', signal: AbortSignal.timeout(6000) });
         const loc = r.headers.get('location');
         if (!loc) break;
@@ -393,7 +393,7 @@ export default async function handler(req: any, res: any) {
     const pl = String(req.query.playlist).replace(/[^\w-]/g, '').slice(0, 64);
     try {
       const { playlistIds } = await import('./_aiVideo.js');
-      const items: any[] = await playlistIds(pl);
+      const items: any[] = await playlistIds(pl, 12); // 남이 아무 재생목록으로 할당량을 쓰지 못하게 600개까지만
       const key = process.env.YOUTUBE_API_KEY || process.env.VITE_YOUTUBE_API_KEY || '';
       for (let i = 0; i < items.length; i += 50) {
         const part = items.slice(i, i + 50);

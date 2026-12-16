@@ -16,7 +16,6 @@ import { YoutubeConsentHost } from './components/common/YoutubeConsentHost';
 import { UiHost } from './components/common/UiHost';
 import { Routes, Route, Link, useLocation, useNavigate, useParams, Navigate } from 'react-router-dom';
 import { Tv, BarChart2, Calendar as CalendarIcon, FileText, Lock, X, PlaySquare, ExternalLink, AlertTriangle, CheckCircle2, Check, ChevronDown } from 'lucide-react';
-import ReactMarkdown from 'react-markdown';
 import { checkMaintenanceStatus, effectiveMaintenanceSystem, generateMaintenanceNoticeMarkdown, formatMaintenanceRange, parseDateSafe } from './utils/maintenanceUtils';
 import { useFirebaseData } from './hooks/useFirebaseData';
 import { SummaryTab } from './components/tabs/SummaryTab';
@@ -77,7 +76,6 @@ import { mergeErrorStops } from './utils/streamErrors';
 import { usePrefs } from './utils/userPrefs';
 import { RELOAD_LINK, reloadToNewVersion, useNewBuildAvailable } from './utils/appVersion';
 import { MaintenancePager } from './components/MaintenancePager';
-import { NICE_MD } from './components/common/NiceMarkdown';
 import { useTestMode, withTestLog, startTestFromUrl } from './utils/testMode';
 // 베타에서 ?testlive=1 로 열면 이 기기에서만 생방송 켜짐 미리보기 (렌더 전에 한 번)
 if (typeof window !== 'undefined') startTestFromUrl(isBetaSite());

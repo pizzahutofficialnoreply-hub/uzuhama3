@@ -415,11 +415,12 @@ export default async function handler(req: any, res: any) {
     try {
       if (now.getTime() - Number(state.lastFbCheck || 0) >= 270000) {
         const since = Number(state.lastFbAt || 0) || now.getTime();
-        const snap0 = await db.collection('feedbacks').where('createdAt', '>', new Date(since)).orderBy('createdAt', 'asc').limit(20).get();
+        const snap0 = await db.collection('feedbacks').where('createdAt', '>', new Date(since)).where('createdAt', '<=', new Date(now.getTime())).orderBy('createdAt', 'asc').limit(20).get();
         // 앱이 스스로 남기는 오류 기록(client_error 등)은 알리지 않음 — 사람이 보낸 제보만
         const human = snap0.docs.filter((d: any) => !/^client|error/i.test(String(d.data()?.type || '')));
         const snap = { docs: human, size: human.length, empty: human.length === 0 };
-        const newest = snap0.docs.reduce((m: number, d: any) => Math.max(m, d.data()?.createdAt?.toMillis?.() || 0), since);
+        // 미래 시각으로 위조된 글이 있어도 기준점이 끝없이 밀리지 않게 지금까지만 인정
+        const newest = snap0.docs.reduce((m: number, d: any) => Math.max(m, Math.min(now.getTime(), d.data()?.createdAt?.toMillis?.() || 0)), since);
         await stateRef.set({ lastFbCheck: now.getTime(), lastFbAt: newest }, { merge: true }).catch(() => {});
         if (!snap.empty) {
           const subs = (await loadSubscriptions(db)).filter((s) => s.notifyReports);

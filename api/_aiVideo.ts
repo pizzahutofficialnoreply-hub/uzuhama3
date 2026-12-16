@@ -138,7 +138,7 @@ async function channelId(db: any): Promise<string> {
 }
 /** 생방송으로 분석할 재생목록 (관리자가 알려 준 것) */
 export const EXTRA_LIVE_PLAYLISTS = ['PLbQ644AvftHoSsEoENc4On-gy50g8FHKx'];
-export async function playlistIds(pl: string): Promise<{ id: string; title: string; publishedAt: string }[]> {
+export async function playlistIds(pl: string, maxPages = 80): Promise<{ id: string; title: string; publishedAt: string }[]> {
   const out: { id: string; title: string; publishedAt: string }[] = [];
   let token = '';
   let guard = 0;
@@ -150,7 +150,7 @@ export async function playlistIds(pl: string): Promise<{ id: string; title: stri
       if (id && title !== 'Private video' && title !== 'Deleted video') out.push({ id, title, publishedAt: it.contentDetails?.videoPublishedAt || it.snippet?.publishedAt || '' });
     });
     token = res.nextPageToken || '';
-  } while (token && ++guard < 80);
+  } while (token && ++guard < maxPages);
   return out;
 }
 

@@ -1,5 +1,6 @@
-import React from 'react';
-import ReactMarkdown from 'react-markdown';
+import React, { Suspense, lazy } from 'react';
+// 마크다운 라이브러리(약 160KB)는 글을 실제로 그릴 때만 받음 → 첫 화면 로딩이 가벼워짐
+const ReactMarkdown = lazy(() => import('react-markdown'));
 import { ArrowUpRight, ChevronRight } from 'lucide-react';
 
 /**
@@ -38,7 +39,9 @@ export const NICE_MD: Record<string, any> = {
 export function NiceMarkdown({ children, className = '' }: { children: string; className?: string }) {
   return (
     <div className={`text-[length:calc(13px*var(--fs,1))] sm:text-sm ${className}`}>
-      <ReactMarkdown components={NICE_MD} urlTransform={(u) => safeUrl(u)}>{children}</ReactMarkdown>
+      <Suspense fallback={<p className="whitespace-pre-line text-zinc-600 dark:text-zinc-300">{children}</p>}>
+        <ReactMarkdown components={NICE_MD} urlTransform={(u) => safeUrl(u)}>{children}</ReactMarkdown>
+      </Suspense>
     </div>
   );
 }

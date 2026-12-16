@@ -63,6 +63,17 @@ export default async function handler(req: any, res: any) {
     if (String(req.headers['authorization'] || '').startsWith('Bearer ')) {
       try { const { verifyAdmin } = await import('../_firebase.js'); isAdmin = Boolean(await verifyAdmin(req)); } catch (e: any) { adminError = e?.code === 'mfa_required' ? '관리자 2단계 인증이 필요해요. 로그아웃 후 다시 로그인해 주세요.' : e?.status === 403 ? '관리자 계정이 아니에요.' : '로그인 확인이 만료됐어요. 다시 로그인해 주세요.'; }
     }
+    // 처음 등록하는 토큰은 FCM 에 시험 전송(보내지 않음)으로 진짜인지 확인 — 가짜 토큰으로 저장소를 채우는 것 방지
+    if (effectiveToken && !(await docRef.get()).exists) {
+      try {
+        const { messaging } = await import('../_firebase.js');
+        await messaging.send({ token: effectiveToken }, true);
+      } catch (e: any) {
+        if (/invalid-argument|invalid-registration-token|registration-token-not-registered/.test(String(e?.code || e?.message || ''))) {
+          return res.status(400).json({ error: '유효하지 않은 알림 토큰이에요.' });
+        }
+      }
+    }
     const leadTime = Number(settings?.leadTimeMinutes);
     await docRef.set({
       token: effectiveToken,

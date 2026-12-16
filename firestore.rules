@@ -28,6 +28,14 @@ service cloud.firestore {
         && (!('email' in d) || d.email == null || (isAuthenticated() && d.email == request.auth.token.email));
     }
 
+    // 제보·의견: 시각은 서버가 정한 값만(미래로 위조해 알림 기준을 밀지 못하게), 관리자 답변·처리 상태는 방문자가 못 넣음
+    function validNewReport() {
+      let d = request.resource.data;
+      return (!('createdAt' in d) || d.createdAt == request.time)
+        && !('adminComment' in d)
+        && d.get('status', 'pending') == 'pending';
+    }
+
     // ── 공개 읽기 (사이트 화면에 필요한 데이터) ──
     match /live_status/{doc} {
       allow read: if true;
@@ -77,7 +85,7 @@ service cloud.firestore {
 
     // ── 방문자 제보 (생성만, 읽기는 관리자) ──
     match /feedbacks/{id} {
-      allow create: if validVisitorDoc();
+      allow create: if validVisitorDoc() && validNewReport();
       allow read, update, delete: if isAdmin();
     }
     match /contributions/{id} {
@@ -85,7 +93,7 @@ service cloud.firestore {
       allow read, update, delete: if isAdmin();
     }
     match /suggestions/{id} {
-      allow create: if validVisitorDoc();
+      allow create: if validVisitorDoc() && validNewReport();
       allow read, update, delete: if isAdmin();
     }
 
