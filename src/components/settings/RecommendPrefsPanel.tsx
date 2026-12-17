@@ -1,5 +1,10 @@
 import { HiddenVideosRow } from './HiddenVideosRow';
 import React, { useState } from 'react';
+import { ChevronRight } from 'lucide-react';
+import { ShortsPlayer } from '../common/ShortsPlayer';
+import { openVideoCard } from '../common/openVideoCard';
+import { usePrefs } from '../../utils/userPrefs';
+import { progressOf, recordWatch, watchUrl, type WatchEntry } from '../../utils/watchHistory';
 import { History, PauseCircle, RotateCcw } from 'lucide-react';
 import { cn } from '../../utils';
 import { useWatchHistory } from '../../utils/watchHistory';
@@ -19,6 +24,15 @@ export const INTEREST_CLEARED_EVENT = 'uzuhama-interest-cleared';
 export function RecommendPrefsPanel() {
   const [paused, setPaused] = useState(isInterestPaused);
   const history = useWatchHistory();
+  const prefs = usePrefs();
+  const [shortsAt, setShortsAt] = useState<number | null>(null);
+  const recent = history.slice(0, 10);
+  const openEntry = (e: WatchEntry, i: number, el: Element | null) => {
+    recordWatch({ id: e.id, kind: e.kind, title: e.title });
+    if ((prefs as any).listPlay === 'link') { window.open(watchUrl(e.id, { kind: e.kind }), '_blank', 'noopener'); return; }
+    if (e.kind === 'short') { setShortsAt(i); return; }
+    openVideoCard(e.id, e.title || '영상', el, '시청 기록');
+  };
   const [summary, setSummary] = useState(() => interestSummary());
   const [done, setDone] = useState('');
   const refresh = (msg: string) => {
@@ -37,10 +51,28 @@ export function RecommendPrefsPanel() {
       </p>
 
       <div className="mt-3 rounded-2xl bg-white dark:bg-zinc-900 border border-zinc-200/80 dark:border-zinc-800 px-3.5 py-3 text-xs text-zinc-600 dark:text-zinc-300 space-y-1">
-        <div className="flex items-center justify-between gap-2">
-          <p>본 영상 <b className="text-zinc-900 dark:text-white">{Math.max(summary.watched, history.length)}</b>개</p>
-          <button type="button" onClick={openWatchHistory} className="px-2.5 py-1 rounded-lg bg-purple-600 text-white text-[length:calc(11px*var(--fs,1))] font-bold cursor-pointer">기록 전체 보기</button>
-        </div>
+        <button type="button" onClick={openWatchHistory} className="w-full flex items-center justify-between gap-2 py-0.5 text-left cursor-pointer">
+          <span className="text-[length:calc(15px*var(--fs,1))] font-black text-zinc-900 dark:text-white inline-flex items-center gap-0.5">기록 <ChevronRight className="w-4 h-4 text-zinc-400" /></span>
+          <span>본 영상 <b className="text-zinc-900 dark:text-white">{Math.max(summary.watched, history.length)}</b>개</span>
+        </button>
+        {recent.length > 0 && (
+          <div className="-mx-3.5 px-3.5 py-1.5 flex gap-2.5 overflow-x-auto snap-x [scrollbar-width:none]">
+            {recent.map((e, i) => {
+              const pr = progressOf(e);
+              const isShort = e.kind === 'short';
+              return (
+                <button key={e.id} type="button" onClick={(ev) => openEntry(e, i, ev.currentTarget.querySelector('[data-thumb]'))} className="shrink-0 snap-start text-left cursor-pointer w-[132px]">
+                  <div data-thumb className={`relative rounded-lg overflow-hidden bg-zinc-200 dark:bg-zinc-800 ${isShort ? 'aspect-[9/16] w-[88px]' : 'aspect-video w-full'}`}>
+                    <img src={`https://i.ytimg.com/vi/${e.id}/mqdefault.jpg`} alt="" loading="lazy" className="w-full h-full object-cover" />
+                    {pr > 0.02 && <div className="absolute inset-x-0 bottom-0 h-[3px] bg-black/40"><div className="h-full bg-red-500" style={{ width: `${Math.round(pr * 100)}%` }} /></div>}
+                  </div>
+                  <p className="mt-1 line-clamp-2 text-[length:calc(11px*var(--fs,1))] leading-snug font-semibold text-zinc-800 dark:text-zinc-200">{e.title || (isShort ? '쇼츠' : '영상')}</p>
+                </button>
+              );
+            })}
+          </div>
+        )}
+        {shortsAt !== null && <ShortsPlayer items={recent.filter((x) => x.kind === 'short').map((x) => ({ url: `https://www.youtube.com/shorts/${x.id}`, title: x.title }))} startIndex={Math.max(0, recent.filter((x) => x.kind === 'short').findIndex((x) => x.id === recent[shortsAt]?.id))} onClose={() => setShortsAt(null)} zIndex={360} />}
         <p>관심 장르: {summary.genres.length ? summary.genres.join(', ') : <span className="text-zinc-400">아직 없음</span>}</p>
         <p className="truncate">관심 게임: {summary.games.length ? summary.games.join(', ') : <span className="text-zinc-400">아직 없음</span>}</p>
       </div>
