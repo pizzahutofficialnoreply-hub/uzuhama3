@@ -43,11 +43,14 @@ export function iphoneCandidates(): string[] {
   return hit ? hit.split(' / ').map((x) => (/^iPhone/.test(x) ? x : `iPhone ${x}`)) : [];
 }
 
-export function deviceInfo(model = ''): DeviceInfo {
+export function deviceInfo(model = '', platVer = ''): DeviceInfo {
   const ua = navigator.userAgent;
   const ios = ua.match(/OS (\d+)[._](\d+)?(?:[._](\d+))? like Mac/);
   const safariVer = Number(ua.match(/Version\/(\d+)/)?.[1] || 0);
-  const and = ua.match(/Android (\d+(?:\.\d+)?)/);
+  const and0 = ua.match(/Android (\d+(?:\.\d+)?)/);
+  // 크롬은 UA 의 안드로이드 버전을 10 으로 고정해 보냄 → userAgentData 의 platformVersion 이 진짜 버전
+  const real = /^\d+/.test(platVer) ? platVer.split('.').slice(0, 2).join('.').replace(/\.0$/, '') : '';
+  const and = and0 ? (real && Number(real.split('.')[0]) >= Number(and0[1]) ? [and0[0], real] as unknown as RegExpMatchArray : and0) : and0;
   // 갤럭시 탭 등은 기본이 '데스크톱 버전'이라 Linux PC 처럼 보냄 → 터치 화면이 있는 Linux 는 안드로이드 태블릿으로
   const uadPlat = String((navigator as any).userAgentData?.platform || '');
   const desktopAndroid = !and && /Linux/.test(ua) && !/CrOS/.test(ua) && (navigator.maxTouchPoints > 1 || uadPlat === 'Android');
@@ -84,10 +87,10 @@ export function deviceInfo(model = ''): DeviceInfo {
 
 /** 더 정확하게: 안드로이드 모델 번호(크롬이 알려 줌) + 앱 버전(패치노트) 받아 오기 */
 export async function deviceInfoFull(): Promise<DeviceInfo> {
-  let model = '';
+  let model = '', platVer = '';
   try {
     const uad: any = (navigator as any).userAgentData;
-    if (uad?.getHighEntropyValues) model = String((await uad.getHighEntropyValues(['model'])).model || '');
+    if (uad?.getHighEntropyValues) { const hv = await uad.getHighEntropyValues(['model', 'platformVersion']); model = String(hv.model || ''); if (uad.platform === 'Android') platVer = String(hv.platformVersion || ''); }
   } catch { /* */ }
   try {
     const cached = JSON.parse(localStorage.getItem('uzuhama_patch_notes_v3') || '[]');
@@ -97,7 +100,7 @@ export async function deviceInfoFull(): Promise<DeviceInfo> {
       if (Array.isArray(j?.notes)) localStorage.setItem('uzuhama_patch_notes_v3', JSON.stringify(j.notes));
     }
   } catch { /* */ }
-  return deviceInfo(model);
+  return deviceInfo(model, platVer);
 }
 
 /** 진단 내용(글) 만들기 — 몇 초 안에 끝남 */

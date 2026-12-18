@@ -36,12 +36,12 @@ export function YearRecapBanner({ logs, fetchLogs }: { logs?: Record<string, Bro
   return (
     <>
       <button type="button" onClick={() => setOpen(true)} data-testid="recap-banner"
-        className="w-full text-left rounded-[26px] p-5 bg-zinc-900 dark:bg-zinc-900 flex items-center gap-4 cursor-pointer active:scale-[0.99] transition-transform">
+        className="w-full text-left rounded-[26px] p-5 bg-white dark:bg-zinc-900 flex items-center gap-4 cursor-pointer active:scale-[0.99] transition-transform">
         <span className="text-[length:calc(44px*var(--fs,1))] shrink-0"><EventArt kind="popper" label={`${year} 결산`} /></span>
         <span className="min-w-0 flex-1">
-          <span className="block text-[length:calc(12px*var(--fs,1))] font-bold text-zinc-400">올해도 수고했어요</span>
-          <span className="block text-[length:calc(20px*var(--fs,1))] font-hanna font-pro text-white leading-tight">{year} 우주하마 결산</span>
-          <span className="block mt-0.5 text-[length:calc(12.5px*var(--fs,1))] text-zinc-400 break-keep">한 해 방송을 한 장씩 돌아봐요</span>
+          <span className="block text-[length:calc(12px*var(--fs,1))] font-bold text-zinc-500 dark:text-zinc-400">올해도 수고했어요</span>
+          <span className="block text-[length:calc(20px*var(--fs,1))] font-hanna font-pro text-zinc-900 dark:text-white leading-tight">{year} 우주하마 결산</span>
+          <span className="block mt-0.5 text-[length:calc(12.5px*var(--fs,1))] text-zinc-500 dark:text-zinc-400 break-keep">한 해 방송을 한 장씩 돌아봐요</span>
         </span>
         <ChevronRight className="w-5 h-5 text-zinc-500 shrink-0" />
       </button>

@@ -494,7 +494,7 @@ export function FloatingBottomNav({
                         >
                           <div className="flex flex-col items-center justify-center pointer-events-none">
                             <Icon className={cn("w-5.5 h-5.5", isActive ? "scale-105" : "scale-100")} />
-                            <span className="text-[length:calc(11.5px*var(--fs,1))] font-bold tracking-tight mt-0.5">
+                            <span className="text-[11.5px] font-bold tracking-tight mt-0.5">
                               {tab.label}
                             </span>
                           </div>
