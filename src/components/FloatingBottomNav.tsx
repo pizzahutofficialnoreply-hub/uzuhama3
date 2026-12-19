@@ -214,8 +214,18 @@ export function FloatingBottomNav({
     // 화면 높이가 키보드 전 높이로 돌아오면 포커스를 풀어 검색창을 원래 모양으로
     let tallest = window.innerHeight;
     let shrunk = false;
+    let lastH = window.innerHeight;
+    // 아이폰이 키보드가 뜰 때 '창 높이' 자체를 먼저 줄이는 경우: 고정된 도크가 한 번에 최종 자리로 튐
+    // → 줄어든 만큼 되돌려 놓은 뒤 스프링으로 따라 올라오게 (내려갈 때도 반대로)
+    const flip = (delta: number) => { kbY.jump(kbY.get() + delta); animate(kbY, 0, KB_SPRING); };
     const onWinResize = () => {
       const h = window.innerHeight;
+      if (isIOSDevice && (document.activeElement === inputRef.current || h > lastH) && Math.abs(h - lastH) > 120 && measureKeyboard() <= 40) {
+        const d = lastH - h; // 줄었으면 +, 늘었으면 -
+        flip(d);
+        if (d > 0) setIsKeyboardUp(true);
+      }
+      lastH = h;
       if (document.activeElement !== inputRef.current) { tallest = Math.max(tallest, h); shrunk = false; return; }
       if (h < tallest - 120) shrunk = true;
       else if (shrunk && h >= tallest - 60) { shrunk = false; inputRef.current?.blur(); }
@@ -237,7 +247,7 @@ export function FloatingBottomNav({
       window.removeEventListener('touchcancel', onTouchEnd);
       window.removeEventListener('resize', onWinResize);
     };
-  }, [isSearchActive, syncKeyboard, syncViewportShift]);
+  }, [isSearchActive, syncKeyboard, syncViewportShift, kbY, measureKeyboard, isIOSDevice]);
 
   const resetKeyboardState = useCallback((animated = true) => {
     if (keyboardUpTimerRef.current) clearTimeout(keyboardUpTimerRef.current);
