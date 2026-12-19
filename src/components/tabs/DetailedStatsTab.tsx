@@ -98,7 +98,8 @@ function CompareBadge({ range }: { range: { start: string; end: string } }) {
 }
 
 /** 기간 하나의 분석 숫자 (비교 기간에도 같은 계산을 씀) */
-function computeDetailedStats(logsArray: BroadcastLog[], startDate: string, endDate: string) {
+function computeDetailedStats(logsArray: BroadcastLog[], startDate: string, endDate: string, excl: { start: string; end: string }[] = []) {
+    const isExcl = (d: Date) => { if (!excl.length) return false; const k = format(d, 'yyyy-MM-dd'); return excl.some((x) => k >= x.start && k <= x.end); };
     const dailyMap: Record<string, number> = { '일': 0, '월': 0, '화': 0, '수': 0, '목': 0, '금': 0, '토': 0 };
     const dailyTimeMap: Record<string, Record<string, number>> = { '일': {}, '월': {}, '화': {}, '수': {}, '목': {}, '금': {}, '토': {} };
     const hourMap: Record<string, number> = {};
@@ -195,7 +196,7 @@ function computeDetailedStats(logsArray: BroadcastLog[], startDate: string, endD
       const cur = new Date(rangeStart);
       while (cur <= rangeEnd) {
         const dName = dayNames[cur.getDay()];
-        weekdayOccurrenceMap[dName]++;
+        if (!isExcl(cur)) weekdayOccurrenceMap[dName]++;
         cur.setDate(cur.getDate() + 1);
       }
     } else if (logsArray.length > 0) {
@@ -499,9 +500,12 @@ export function DetailedStatsTab({
   };
 
   const allLogsList = useMemo(() => Object.values(data.logs || {}) as BroadcastLog[], [data.logs]);
+  // 제외할 기간: 그 날짜의 기록과 '그 요일이 있었던 날 수'에서 빼고 계산
+  const [excludes, setExcludes] = useState<{ start: string; end: string }[]>([]);
+  const inExcl = (d: string) => excludes.some((x) => d >= x.start && d <= x.end);
   const logsArray = useMemo(() => {
-    return Object.values(data.logs).filter(log => log.date >= startDate && log.date <= endDate);
-  }, [data.logs, startDate, endDate]);
+    return Object.values(data.logs).filter(log => log.date >= startDate && log.date <= endDate && !inExcl(log.date));
+  }, [data.logs, startDate, endDate, excludes]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // ~2025 데이터라도 방송 시작·종료 시간이 대부분 있으면(유튜브 생방송 기록으로 채움) 2026년과 같은 양식으로 분석
   // 시간 없는 기록이 많을 때만 예전 간단 양식 (주간 추이·요일 빈도)
@@ -616,10 +620,10 @@ export function DetailedStatsTab({
     }
   };
 
-  const stats = useMemo(() => computeDetailedStats(logsArray, startDate, endDate), [logsArray, startDate, endDate]);
+  const stats = useMemo(() => computeDetailedStats(logsArray, startDate, endDate, excludes), [logsArray, startDate, endDate, excludes]);
   // 비교 기간 (+ 로 더한 것): 같은 계산 → 기존 그래프·표 위에 덧씌움
-  const logs2 = useMemo(() => (range2 ? allLogsList.filter((l) => l.date >= range2.start && l.date <= range2.end) : []), [allLogsList, range2]);
-  const stats2 = useMemo(() => (range2 ? computeDetailedStats(logs2, range2.start, range2.end) : null), [logs2, range2]);
+  const logs2 = useMemo(() => (range2 ? allLogsList.filter((l) => l.date >= range2.start && l.date <= range2.end && !inExcl(l.date)) : []), [allLogsList, range2, excludes]);
+  const stats2 = useMemo(() => (range2 ? computeDetailedStats(logs2, range2.start, range2.end, excludes) : null), [logs2, range2, excludes]);
   // 그래프용: 지금 기간 데이터에 비교 기간 값을 같은 칸(요일·시간대, 주는 같은 순번)에 붙임
   const trendData = useMemo(() => stats.trendStatsArray.map((d, i) => ({ ...d, count2: stats2 ? (stats2.trendStatsArray[i]?.count ?? null) : undefined })), [stats, stats2]);
   const dailyData = useMemo(() => stats.dailyStatsArray.map((d) => ({ ...d, probability2: stats2?.dailyStatsArray.find((x) => x.day === d.day)?.probability })), [stats, stats2]);
@@ -1047,6 +1051,25 @@ export function DetailedStatsTab({
           </button>
           </>)}
         </div>
+
+        {/* 제외할 기간: 비교보다 먼저. 고른 기간의 방송은 빼고 나머지로만 계산 */}
+        {showCustom && <div className="w-full min-w-0 space-y-2" data-testid="stats-exclude">
+          {excludes.map((x, i) => (
+            <div key={i} className="flex items-center gap-2 min-w-0">
+              <span className="shrink-0 text-xs font-bold text-rose-500">제외</span>
+              <input type="date" value={x.start} min={firstDateStr} max={x.end} onChange={(e) => e.target.value && setExcludes(excludes.map((y, j) => j === i ? { ...y, start: e.target.value } : y))}
+                className="flex-1 w-full min-w-0 box-border bg-zinc-50 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 rounded-xl px-3 py-2 text-zinc-900 dark:text-white text-sm" />
+              <span className="text-zinc-400 shrink-0">~</span>
+              <input type="date" value={x.end} min={x.start} onChange={(e) => e.target.value && setExcludes(excludes.map((y, j) => j === i ? { ...y, end: e.target.value } : y))}
+                className="flex-1 w-full min-w-0 box-border bg-zinc-50 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 rounded-xl px-3 py-2 text-zinc-900 dark:text-white text-sm" />
+              <button type="button" aria-label="제외 기간 지우기" onClick={() => setExcludes(excludes.filter((_, j) => j !== i))} className="shrink-0 p-1.5 rounded-xl bg-zinc-100 hover:bg-zinc-200 dark:bg-zinc-800 dark:hover:bg-zinc-700 text-zinc-500 cursor-pointer"><X className="w-4 h-4" /></button>
+            </div>
+          ))}
+          <button type="button" data-testid="stats-exclude-add" onClick={() => setExcludes([...excludes, { start: startDate, end: startDate }])}
+            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap bg-zinc-100 hover:bg-zinc-200 dark:bg-zinc-800 dark:hover:bg-zinc-700 text-zinc-600 dark:text-zinc-300 cursor-pointer">
+            <span className="leading-none">+</span> 제외할 기간
+          </button>
+        </div>}
 
         {/* 비교: + 로 기간 하나 더 → 아래 분석 위에 색을 달리해 겹쳐 보여 줌 */}
         {(showCustom || !!range2) && <div className="w-full min-w-0">

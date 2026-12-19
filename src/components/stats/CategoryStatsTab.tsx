@@ -684,7 +684,7 @@ export function CategoryStatsTab({
               가장 많이 플레이한 게임 카테고리 순위표
             </h4>
             <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">
-              카테고리별 플레이 횟수, 총 방송 시간, 대표 게임 목록이에요. (게임 클릭 시 해당 방송일 달력으로 이동)
+              카테고리별 플레이 횟수, 총 방송 시간, 대표 게임 목록이에요. (게임 클릭 시 검색 탭에서 그 게임 영상 보기)
             </p>
           </div>
 
@@ -770,7 +770,7 @@ export function CategoryStatsTab({
                   className="px-3 sm:px-5 lg:px-6 py-3.5 sm:py-4 cursor-pointer hover:text-zinc-900 dark:hover:text-white transition-colors"
                 >
                   <div className="flex items-center gap-1">
-                    대표 플레이 게임 (클릭 시 달력 이동)
+                    대표 플레이 게임 (클릭 시 검색 이동)
                     <ArrowUpDown className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
                   </div>
                 </th>
@@ -897,9 +897,7 @@ export function CategoryStatsTab({
                               <span className="text-[length:calc(9px*var(--fs,1))] sm:text-[length:calc(10px*var(--fs,1))] font-bold text-zinc-900 dark:text-white">
                                 {g.count}
                               </span>
-                              {g.count > 1
-                                ? <Search className="w-2.5 h-2.5 opacity-40 group-hover/btn:opacity-100 shrink-0" />
-                                : g.latestDate && <Calendar className="w-2.5 h-2.5 opacity-40 group-hover/btn:opacity-100 shrink-0" />}
+                              <Search className="w-2.5 h-2.5 opacity-40 group-hover/btn:opacity-100 shrink-0" />
                             </button>
                           ))}
                           

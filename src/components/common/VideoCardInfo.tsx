@@ -4,6 +4,7 @@ import { ItemMenu } from './ItemMenu';
 import { GameTitle } from './GameTitle';
 import { YoutubeLogo, PlaySquare } from './MediaIcons';
 import { useVideoMeta, toKstDate, formatRelativeTime } from '../../hooks/useVideoDuration';
+import { formatTo12Hour, parseTimeTo24, formatDuration as formatHours } from '../../utils';
 import { withResume } from '../../utils/watchHistory';
 
 /**
@@ -47,6 +48,16 @@ export function VideoCardInfo({ id, title, sub, logs, card, onTitle, hideGames }
 
   const url = found?.it?.url || `https://www.youtube.com/watch?v=${id}`;
   const isLive = found?.kind === 'live';
+  // 생방송: 몇 시 시작 · 몇 시 방종 · 몇 시간 동안 (기록에 시각이 있을 때만)
+  const airing = useMemo(() => {
+    const l = found?.log;
+    if (!isLive || !l || !/\d/.test(String(l.time || ''))) return '';
+    const st = parseTimeTo24(l.time);
+    let end = l.endTime && /\d/.test(String(l.endTime)) ? formatTo12Hour(l.endTime) : '';
+    const dur = Number(l.durationHours) > 0 ? Number(l.durationHours) : 0;
+    if (!end && dur) { const tm = st.hour * 60 + st.minute + Math.round(dur * 60); end = formatTo12Hour(`${Math.floor(tm / 60) % 24}:${String(tm % 60).padStart(2, '0')}`); }
+    return [`${formatTo12Hour(l.time)} 시작`, end ? `${end} 방종` : '', dur ? `${formatHours(dur)} 방송` : ''].filter(Boolean).join(' · ');
+  }, [isLive, found]);
   const shown = games.length > 2 && !all ? games.slice(0, 2) : games;
 
   return (
@@ -65,6 +76,7 @@ export function VideoCardInfo({ id, title, sub, logs, card, onTitle, hideGames }
           {found?.log?.date && !isLive && !card && <><span aria-hidden className="mx-1">·</span><span>생방일 {found.log.date}</span></>}
         </p>
       ) : sub ? <p className="mt-1 text-[length:calc(12px*var(--fs,1))] text-zinc-500 tabular-nums">{sub}</p> : null}
+      {airing && !card && <p className="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400 tabular-nums">{airing}</p>}
 
       {games.length > 0 && !hideGames && (
         <div className="mt-3 flex flex-wrap items-center gap-1.5">
