@@ -1403,6 +1403,7 @@ export async function aiVideoDetail(db: any, id: string) {
     scenes: (fit.scenes as Scene[]).map((s: Scene) => ({ t: s.t, d: s.d, ...(s.q ? { q: s.q } : {}), k: s.k, ...(s.u ? { vague: true } : {}) })),
     games: games.map((g: any) => ({ name: g.name, ko: g.ko, genre: g.genre, about: g.about, tags: g.tags, horror: g.horror })),
     keywords: d.keywords || [], mood: d.mood || [],
+    ...(d.src?.id ? { src: d.src } : {}),
     ...(Array.isArray(d.ranges) && d.ranges.length ? { ranges: d.ranges } : {}),
   };
 }

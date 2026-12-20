@@ -50,6 +50,21 @@ const logGames = (l: any): string[] => [...(l.games || []).map((g: any) => g?.na
 const fmt = (s: number | null) => (s == null ? '' : `${Math.floor(s / 3600) ? `${Math.floor(s / 3600)}:` : ''}${String(Math.floor((s % 3600) / 60)).padStart(Math.floor(s / 3600) ? 2 : 1, '0')}:${String(Math.floor(s % 60)).padStart(2, '0')}`);
 const STRONG = (m: any) => m.matched >= 4 && m.ratio >= 0.3;
 
+/** 쇼츠가 이미 연결된 생방송·편집 영상의 몇 분 몇 초 부분인지 찾아 ai_video/{쇼츠}.src 에 저장 (대사 비교만 · AI 호출 없음) */
+async function saveShortSource(db: any, id: string, current: any[]) {
+  const ref = db.collection('ai_video').doc(id);
+  const cur = (await ref.get()).data() || {};
+  if (cur.srcAt && Date.now() - Date.parse(cur.srcAt) < 14 * 864e5) return { skipped: 'checked' };
+  const mine = (await scripts(db, [id]))[id] || [];
+  if (mine.length < 5) return { skipped: 'no script' };
+  const cand = current.flatMap((l) => [...(l.vods || []).map((v: any) => ({ vid: ytId(v), kind: 'live' })), ...(l.edited || []).filter((v: any) => !v?.isCompilation && !v?.compilationId).map((v: any) => ({ vid: ytId(v), kind: 'video' }))])
+    .filter((x) => x.vid && x.vid !== id);
+  const sc = await scripts(db, cand.map((x) => x.vid));
+  const best = cand.filter((x) => sc[x.vid]).map((x) => ({ ...x, m: matchScripts(mine, sc[x.vid]) })).filter((x) => STRONG(x.m)).sort((x, y) => y.m.ratio - x.m.ratio)[0];
+  await ref.set({ srcAt: new Date().toISOString(), src: best ? { id: best.vid, kind: best.kind, from: best.m.from, to: best.m.to, ratio: Math.round(best.m.ratio * 100) } : null }, { merge: true });
+  return { src: best ? best.vid : null };
+}
+
 /** 분석이 끝난 영상 하나에 대해 (편집본·쇼츠면 맞는 생방송을, 생방송이면 맞는 편집본·쇼츠를) 찾아 추천 */
 export async function suggestLinks(db: any, id: string, me: any) {
   if (!me || me.comp) return { skipped: 'comp' };
@@ -78,6 +93,7 @@ export async function suggestLinks(db: any, id: string, me: any) {
   if (kind !== 'live') {
     const current = where(id).filter((l) => !(l.vods || []).some((x: any) => ytId(x) === id));
     const isBad = current.some((l) => (l.vods || []).some((v: any) => bad.includes(`${id}|${ytId(v)}`) || bad.includes(`${ytId(v)}|${id}`)));
+    if (kind === 'short' && current.length) { try { await saveShortSource(db, id, current); } catch { /* 다음에 */ } }
     if (current.length && !isBad) return { skipped: 'linked' };
     const pub = Date.parse(me.publishedAt || '');
     if (!Number.isFinite(pub)) return { skipped: 'no date' };

@@ -685,6 +685,9 @@ function ShortsInfo({ id, title, logs, onPick, onSeek }: { id: string; title: st
   );
 }
 
+/** 초 → 1:23 · 1:02:03 */
+const hms = (t: number) => { const s = Math.max(0, Math.floor(t)); const h = Math.floor(s / 3600); const m = Math.floor((s % 3600) / 60); const x = s % 60; return h ? `${h}:${String(m).padStart(2, '0')}:${String(x).padStart(2, '0')}` : `${m}:${String(x).padStart(2, '0')}`; };
+
 /** 자세히 보기 판 아래쪽: 이 쇼츠(또는 몰아보기)의 AI 요약 · 없으면 아무것도 안 보임 */
 function SheetSummary({ id, onSeek }: { id: string; onSeek: (t: number) => void }) {
   const [d, setD] = useState<any>(null);
@@ -695,6 +698,12 @@ function SheetSummary({ id, onSeek }: { id: string; onSeek: (t: number) => void 
   return (
     <section className="mx-3 mt-4 rounded-2xl border border-purple-100 dark:border-purple-900/50 bg-purple-50/40 dark:bg-purple-950/20 p-4">
       <p className="mb-2 text-[length:calc(13px*var(--fs,1))] font-black text-purple-700 dark:text-purple-300">AI 영상 요약</p>
+      {d.src?.id && Number.isFinite(d.src.from) && (
+        <button type="button" onClick={(e) => openAiCard(d.src.id, d.src.kind === 'live' ? '생방송' : '원본 영상', e.currentTarget, `${d.src.kind === 'live' ? '생방송' : '영상'} ${hms(d.src.from)} 부분`, { start: d.src.from })}
+          className="mb-3 w-full text-left rounded-xl bg-white/70 dark:bg-zinc-900/60 px-3 py-2.5 text-[length:calc(12.5px*var(--fs,1))] font-bold text-purple-700 dark:text-purple-300 cursor-pointer active:opacity-70">
+          이 쇼츠는 {d.src.kind === 'live' ? '생방송' : '영상'} <span className="tabular-nums underline">{hms(d.src.from)}</span> 부분이에요 ›
+        </button>
+      )}
       {comp ? <CompilationSummary data={d} onSeek={(t) => onSeek(t)} onSearch={(q) => goSearch(q)} /> : <SummaryBody d={d} onSeek={onSeek} onSearch={(q) => goSearch(q)} />}
     </section>
   );

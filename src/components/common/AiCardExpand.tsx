@@ -471,7 +471,8 @@ function CardLayer({ logs, level }: { logs?: Record<string, any>; level: number 
            <motion.div className={`dark absolute inset-0 overflow-hidden bg-black text-white flex ${to.wide ? 'flex-row' : 'flex-col'}`} style={{ y: dragY, scale: dragScale, borderRadius: to.pc ? 24 : dragRadius, transformOrigin: '50% 0%', ...(to.pc ? { background: '#0c0c0e', boxShadow: '0 30px 80px -20px rgba(0,0,0,.8), 0 0 0 1px rgba(255,255,255,.08)' } : {}) }}>
             {to.wide && <button type="button" data-tour="card-close" onClick={close} className="absolute z-30 right-[calc(env(safe-area-inset-right,0px)+10px)] top-2.5 w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 text-white flex items-center justify-center cursor-pointer" aria-label="닫기"><X className="w-4 h-4" /></button>}
             {/* 넓은 화면: 영상·자막을 왼쪽 칸으로 묶음 (좁은 화면에선 그대로 위에서 아래로) */}
-            <div className={to.wide ? 'relative w-[64%] shrink-0 flex flex-col justify-center bg-black pl-[env(safe-area-inset-left,0px)]' : 'contents'}>
+            <div className={to.pc ? 'flex flex-1 min-w-0 min-h-0' : 'contents'}><div className={to.pc ? 'flex flex-col flex-1 min-w-0 min-h-0' : 'contents'}>
+            <div className={to.wide ? (to.pc ? 'relative w-full shrink-0 flex flex-col justify-center bg-black' : 'relative w-[58%] shrink-0 flex flex-col justify-center bg-black pl-[env(safe-area-inset-left,0px)]') : 'contents'}>
             {/* 상태 표시줄 칸 + 맨 위: 바로 재생 */}
             {/* 맨 위 막대: 상태 표시줄 아래 손잡이 + 닫기 — 영상 위에는 아무것도 안 덮음 (유튜브 자막·설정 버튼이 눌리게) */}
             {!to.wide && <div data-video-drag className="shrink-0 bg-black relative flex items-end justify-center cursor-grab" style={{ height: `calc(env(safe-area-inset-top) + ${BAR_H}px)` }}>
@@ -589,7 +590,7 @@ function CardLayer({ logs, level }: { logs?: Record<string, any>; level: number 
                     )}
                   </AnimatePresence>
                 </div>}
-                {!t.compilation && !t.embed && (
+                {!to.pc && !t.compilation && !t.embed && (
                   <div className="-mx-1.5">
                     <SimilarVideos part="similar" id={t.id} title={data?.title || t.title} logs={logs} ai={ready ? data : null} onPick={(id, title, el) => openInner(id, title, undefined, el)} onShorts={(items, i, games) => {
                       // 쇼츠 보기: 연결된 쇼츠를 다 보고 나면 추천 쇼츠로 이어서 (영상은 멈춤)
@@ -601,6 +602,17 @@ function CardLayer({ logs, level }: { logs?: Record<string, any>; level: number 
                 </div>}
               </div>
             </motion.div>
+            </div>
+            </div>
+            {/* PC: 유튜브처럼 오른쪽에 추천 영상 (왼쪽은 영상 · 제목 · 댓글 · 요약) */}
+            {to.pc && t && !t.compilation && !t.embed && (
+              <div className="w-[400px] shrink-0 overflow-y-auto overscroll-contain px-4 pt-12 pb-6 border-l border-white/10" data-no-swipe>
+                <SimilarVideos part="similar" id={t.id} title={data?.title || t.title} logs={logs} ai={ready ? data : null} onPick={(id, title, el) => openInner(id, title, undefined, el)} onShorts={(items, i, games) => {
+                  try { frame.current?.contentWindow?.postMessage(JSON.stringify({ event: 'command', func: 'pauseVideo', args: [] }), '*'); } catch { /* */ }
+                  setShortsView({ items: [...items, ...recommendShorts(logs, games, items.map((x) => x.url))], i });
+                }} />
+              </div>
+            )}
             </div>
            </motion.div>
           </motion.div>
