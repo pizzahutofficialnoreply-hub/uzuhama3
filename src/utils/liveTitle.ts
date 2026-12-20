@@ -12,8 +12,18 @@ export function isGenericLiveTitle(t: string): boolean {
     .replace(/[\s!?.,·~\-_()[\]{}|:'"]+/g, '');
   return rest.length === 0;
 }
-export function liveTitle(title: string | undefined | null, date: string | undefined | null): string {
+/** 방송 기록의 게임 이름들 → '게임A' · '게임A, 게임B' · '게임A 외 2개' */
+export function gamesLabel(log: any): string {
+  const names: string[] = (Array.isArray(log?.games) ? log.games : []).map((g: any) => String(g?.name || '').trim()).filter(Boolean);
+  if (!names.length && log?.game) names.push(...String(log.game).split(/[,，]/).map((x) => x.trim()).filter(Boolean));
+  const uniq = [...new Set(names)];
+  if (!uniq.length) return '';
+  return uniq.length <= 2 ? uniq.join(', ') : `${uniq[0]} 외 ${uniq.length - 1}개`;
+}
+/** games: 방제가 없는 생방송에 날짜 대신 쓸 게임 이름 (날짜는 카드 아래에 따로 나옴) */
+export function liveTitle(title: string | undefined | null, date: string | undefined | null, games?: string): string {
   const t = String(title || '').trim();
   if (t && !isGenericLiveTitle(t)) return t;
+  if (games) return games;
   return date ? `${String(date).slice(0, 10).replace(/-/g, '.')} 생방송` : '생방송';
 }

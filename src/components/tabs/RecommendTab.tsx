@@ -2,7 +2,7 @@ import { shortEditMap } from '../../utils/shortEdits';
 import { videoGames } from '../../utils/videoGames';
 import { josa } from '../../utils/josa';
 import { chooseSheet } from '../../utils/ui';
-import { liveTitle } from '../../utils/liveTitle';
+import { liveTitle, gamesLabel } from '../../utils/liveTitle';
 import { ChevronRight } from 'lucide-react';
 import { VideoSwipe } from '../common/VideoSwipe';
 import { useAiDone } from '../common/AiSummaryHost';
@@ -1770,7 +1770,7 @@ export function RecommendTab({
         out.push({
           id, videoUrl: url, isLive: true, parentLog: log, allBroadcastDates: [log.date],
           liveEdits: (editsByDate.get(log.date) || []).map(({ url: u, title }) => ({ url: u, title })),
-          videoTitle: liveTitle(t, log.date),
+          videoTitle: liveTitle(t, log.date, gamesLabel(log)),
           games: Array.isArray(log.games) ? log.games : [], category: log.category, createdAt: log.date,
         });
       });
@@ -2267,13 +2267,24 @@ export function RecommendTab({
     const seen = new Set<string>();
     const take = (v: any) => { const k = idOf(v); if (!k || seen.has(k)) return false; seen.add(k); return true; };
     const datesOf = (v: any) => [v.parentLog?.date, ...(Array.isArray(v.allBroadcastDates) ? v.allBroadcastDates : [])].filter(Boolean);
+    // 크리스마스: 이브~당일에 한 방송 + '크리스마스' 분위기로 찾히는 영상 (공포는 뺌). 그 밖의 긴 영상은 섞지 않음
+    if (season.key === '성탄절') {
+      const xmasRe = /크리스마스|성탄|산타|메리|christmas|xmas|트리|루돌프|눈사람|캐럴/i;
+      const horrorRe = /공포|호러|무서|귀신|소름|오싹|horror|스릴러/i;
+      const isHorror = (v: any) => { const d = docOf(v); return horrorRe.test(d.title + ' ' + d.games + ' ' + d.genres.join(' ') + ' ' + d.moods.join(' ')); };
+      const eve = (v: any) => datesOf(v).some((d: string) => { const md = String(d).slice(5, 10); return md === '12-24' || md === '12-25'; });
+      const mood = (v: any) => { const d = docOf(v); return xmasRe.test(d.title + ' ' + d.meta + ' ' + d.moods.join(' ') + ' ' + d.extra); };
+      const pool = [...liveVideos, ...allVideos].filter((v) => !isHorror(v));
+      const byDate = (a: any, b: any) => String(datesOf(b)[0] || '').localeCompare(String(datesOf(a)[0] || ''));
+      return [...pool.filter(eve).sort(byDate).filter(take).slice(0, 6), ...pool.filter(mood).sort(byDate).filter(take)].slice(0, 10);
+    }
     const past = [...liveVideos, ...allVideos].filter((v) => datesOf(v).some((d: string) => isSeasonDate(d, season)))
       .sort((a, b) => String(datesOf(b)[0] || '').localeCompare(String(datesOf(a)[0] || '')));
     const hours = (v: any) => (v.isCompilation ? 6 : Number(v.parentLog?.durationHours) || 0);
     const long = [...allVideos.filter((v) => v.isCompilation), ...liveVideos.filter((v) => hours(v) >= 2.5)]
       .sort((a, b) => hours(b) - hours(a));
     return [...past.filter(take).slice(0, 5), ...long.filter(take)].slice(0, 10);
-  }, [season, liveVideos, allVideos]);
+  }, [season, liveVideos, allVideos, docOf]);
 
   // 추천 탭 위쪽: 추천 쇼츠·추천 라이브 (관심 기록이 없으면 최근 것부터)
   // 탭에 들어올 때 한 번만 계산 (보는 중에 순서가 바뀌지 않게)
@@ -2509,7 +2520,7 @@ export function RecommendTab({
           {season && seasonItems.length > 0 && (
             <section>
               <h3 className="px-1 text-[length:calc(17px*var(--fs,1))] font-black text-zinc-900 dark:text-white">{season.emoji} {season.title}</h3>
-              <p className="px-1 mt-0.5 mb-2 text-[length:calc(11px*var(--fs,1))] text-zinc-500 dark:text-zinc-400">예전 {season.key === '성탄절' ? '크리스마스' : season.key} 방송과 길게 볼 수 있는 몰아보기·생방송 다시보기를 모았어요.</p>
+              <p className="px-1 mt-0.5 mb-2 text-[length:calc(11px*var(--fs,1))] text-zinc-500 dark:text-zinc-400">{season.key === '성탄절' ? '크리스마스 이브·당일에 한 방송과 크리스마스 분위기 영상을 모았어요. (공포 제외)' : `예전 ${season.key} 방송과 길게 볼 수 있는 몰아보기·생방송 다시보기를 모았어요.`}</p>
               <div className="flex flex-col gap-1 -mx-2.5 sm:mx-0">
                 {seasonItems.map((v) => (
                   <VideoListRow key={`season-${v.id}`} videoId={extractYoutubeId(v.videoUrl) || v.id} title={v.videoTitle || `${v.parentLog?.date} 생방송`} href={v.videoUrl}
@@ -2836,7 +2847,7 @@ export function RecommendTab({
       {season && seasonItems.length > 0 && (subTab === 'home' || subTab === 'recommend') && currentPage === 1 && !searchTerm.trim() && (
         <section className="mb-6">
           <h3 className="px-1 text-sm font-black text-zinc-900 dark:text-white flex items-center gap-1.5">{season.emoji} {season.title} <span className="text-xs font-semibold text-zinc-400">이동하면서 보기 좋은 긴 영상</span></h3>
-          <p className="px-1 mt-0.5 mb-2 text-[length:calc(11px*var(--fs,1))] text-zinc-500 dark:text-zinc-400">예전 {season.key === '성탄절' ? '크리스마스' : season.key} 방송과 길게 볼 수 있는 몰아보기·생방송 다시보기를 모았어요.</p>
+          <p className="px-1 mt-0.5 mb-2 text-[length:calc(11px*var(--fs,1))] text-zinc-500 dark:text-zinc-400">{season.key === '성탄절' ? '크리스마스 이브·당일에 한 방송과 크리스마스 분위기 영상을 모았어요. (공포 제외)' : `예전 ${season.key} 방송과 길게 볼 수 있는 몰아보기·생방송 다시보기를 모았어요.`}</p>
           <div className="flex flex-col gap-1 bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-[24px] p-1.5 sm:p-2">
             {seasonItems.map((v) => (
               <VideoListRow
