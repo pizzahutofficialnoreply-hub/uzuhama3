@@ -137,6 +137,26 @@ export function presets(firstDate: string) {
   return list;
 }
 
+/** 비교 기간 고르기용: 올해 · 최근 30일 · 최근 1년 · 최근 5년 · 전체 (연도는 따로 목록) */
+export function simplePresets(firstDate: string) {
+  const t = new Date();
+  const first = firstDate || '2016-01-01';
+  const list: { key: string; label: string; r: Range }[] = [
+    { key: 'ty', label: '올해', r: { start: `${t.getFullYear()}-01-01`, end: today() } },
+    { key: '30', label: '최근 30일', r: { start: format(subDays(t, 30), 'yyyy-MM-dd'), end: today() } },
+    { key: '1y', label: '최근 1년', r: { start: format(subYears(t, 1), 'yyyy-MM-dd'), end: today() } },
+    { key: '5y', label: '최근 5년', r: { start: format(subYears(t, 5), 'yyyy-MM-dd') < first ? first : format(subYears(t, 5), 'yyyy-MM-dd'), end: today() } },
+    { key: 'all', label: '전체', r: { start: first, end: today() } },
+  ];
+  return list;
+}
+export function yearRanges(firstDate: string) {
+  const y = new Date().getFullYear();
+  const out: { year: number; r: Range }[] = [];
+  for (let yy = y; yy >= Number((firstDate || '2016').slice(0, 4)); yy--) out.push({ year: yy, r: { start: `${yy}-01-01`, end: `${yy}-12-31` } });
+  return out;
+}
+
 function RangePicker({ label, color, value, onChange, firstDate }: { label: string; color: string; value: Range; onChange: (r: Range) => void; firstDate: string }) {
   const ps = useMemo(() => presets(firstDate), [firstDate]);
   const cur = ps.find((p) => p.r.start === value.start && p.r.end === value.end)?.key || '';

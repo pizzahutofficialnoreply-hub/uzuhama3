@@ -80,8 +80,8 @@ function finalRect(): Rect {
   //  - 휴대폰 가로: 화면 꽉 채움 / PC: 가운데 큰 창 (위아래 여백)
   if (vw >= 700 && vw > vh * 1.15) {
     const pc = vh >= 520;
-    const width = pc ? Math.min(1240, vw - 64) : vw;
-    const height = pc ? Math.min(vh - 48, Math.round(width * 0.62)) : vh;
+    const width = pc ? Math.min(1560, vw - 48) : vw;
+    const height = pc ? Math.min(vh - 32, Math.round(width * 0.64)) : vh;
     return { top: pc ? Math.round((vh - height) / 2) : 0, left: (vw - width) / 2, width, height, wide: true, pc };
   }
   const width = vw < 640 ? vw : Math.min(640, vw - 48);
@@ -471,7 +471,7 @@ function CardLayer({ logs, level }: { logs?: Record<string, any>; level: number 
            <motion.div className={`dark absolute inset-0 overflow-hidden bg-black text-white flex ${to.wide ? 'flex-row' : 'flex-col'}`} style={{ y: dragY, scale: dragScale, borderRadius: to.pc ? 24 : dragRadius, transformOrigin: '50% 0%', ...(to.pc ? { background: '#0c0c0e', boxShadow: '0 30px 80px -20px rgba(0,0,0,.8), 0 0 0 1px rgba(255,255,255,.08)' } : {}) }}>
             {to.wide && <button type="button" data-tour="card-close" onClick={close} className="absolute z-30 right-[calc(env(safe-area-inset-right,0px)+10px)] top-2.5 w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 text-white flex items-center justify-center cursor-pointer" aria-label="닫기"><X className="w-4 h-4" /></button>}
             {/* 넓은 화면: 영상·자막을 왼쪽 칸으로 묶음 (좁은 화면에선 그대로 위에서 아래로) */}
-            <div className={to.wide ? 'relative w-[58%] shrink-0 flex flex-col justify-center bg-black pl-[env(safe-area-inset-left,0px)]' : 'contents'}>
+            <div className={to.wide ? 'relative w-[64%] shrink-0 flex flex-col justify-center bg-black pl-[env(safe-area-inset-left,0px)]' : 'contents'}>
             {/* 상태 표시줄 칸 + 맨 위: 바로 재생 */}
             {/* 맨 위 막대: 상태 표시줄 아래 손잡이 + 닫기 — 영상 위에는 아무것도 안 덮음 (유튜브 자막·설정 버튼이 눌리게) */}
             {!to.wide && <div data-video-drag className="shrink-0 bg-black relative flex items-end justify-center cursor-grab" style={{ height: `calc(env(safe-area-inset-top) + ${BAR_H}px)` }}>

@@ -82,6 +82,8 @@ export function ShortsPlayer({ items, startIndex, onClose, allLogs, autoNext = f
   const [drag, setDrag] = useState(0);
   const [animating, setAnimating] = useState(false);
   const [muted, setMuted] = useState(true);
+  // 사용자가 직접 소리를 켠 상태(= 브라우저가 소리를 허용함): 다음 쇼츠가 꺼진 채 나오면 다시 켬
+  const wantSound = useRef(false);
   // 소리 켜기를 휴대폰이 막았는지 (아이폰은 영상 화면을 직접 눌러야 소리가 켜짐) → 그땐 다음 한 번 누르기를 영상으로 바로 보냄
   const unmuteAt = useRef(0);
   const [passThrough, setPassThrough] = useState(false);
@@ -159,7 +161,10 @@ export function ShortsPlayer({ items, startIndex, onClose, allLogs, autoNext = f
         // 휴대폰이 막아서 멈추면 아래(state 2)에서 다시 끄고 이어 재생
         try { if (localStorage.getItem(SOUND_KEY) !== '0') { unmuteAt.current = Date.now(); command('unMute'); command('setVolume', [100]); command('playVideo'); } } catch { /* */ }
       }
-      if (d?.event === 'infoDelivery' && typeof d.info?.muted === 'boolean') setMuted(d.info.muted);
+      if (d?.event === 'infoDelivery' && typeof d.info?.muted === 'boolean') {
+        if (d.info.muted && wantSound.current) { command('unMute'); command('setVolume', [100]); } // 쇼츠가 바뀌며 플레이어가 꺼진 채로 보고해도 사용자가 켜 둔 소리는 유지
+        else setMuted(d.info.muted);
+      }
       if (d?.event === 'infoDelivery' && (typeof d.info?.currentTime === 'number' || typeof d.info?.duration === 'number')) {
         setTm((p) => ({ cur: typeof d.info.currentTime === 'number' ? d.info.currentTime : p.cur, dur: typeof d.info.duration === 'number' && d.info.duration > 0 ? d.info.duration : p.dur }));
       }
@@ -170,7 +175,7 @@ export function ShortsPlayer({ items, startIndex, onClose, allLogs, autoNext = f
       }
       if (state === 1) { setPaused(false); setSwitching(false); hideCaptions(); speedRef.current.reapply(); }
       if (state === 2) {
-        if (Date.now() - unmuteAt.current < 1800) {
+        if (!wantSound.current && Date.now() - unmuteAt.current < 1800) {
           // 소리 켜기가 막혀 멈춘 것 → 소리 끄고 그대로 이어 재생 + 아이폰은 영상 화면을 직접 누르게
           unmuteAt.current = 0;
           command('mute'); command('playVideo'); setMuted(true);
@@ -302,6 +307,7 @@ export function ShortsPlayer({ items, startIndex, onClose, allLogs, autoNext = f
     setPaused((p) => !p);
   };
   const toggleMute = () => {
+    wantSound.current = muted; // 지금 꺼져 있었으면 켜는 것
     if (muted) { unmuteAt.current = Date.now(); command('unMute'); command('setVolume', [100]); command('playVideo'); }
     else command('mute');
     try { localStorage.setItem(SOUND_KEY, muted ? '1' : '0'); } catch { /* */ }
@@ -386,7 +392,7 @@ export function ShortsPlayer({ items, startIndex, onClose, allLogs, autoNext = f
   const translate = `translateY(calc(${-index * 100}% + ${drag}px))`;
 
   const stop = { onTouchStart: (e: React.TouchEvent) => e.stopPropagation(), onTouchMove: (e: React.TouchEvent) => e.stopPropagation(), onTouchEnd: (e: React.TouchEvent) => e.stopPropagation() };
-  const STAGE = 'relative h-full w-full max-w-[min(100vw,calc(100dvh*9/16))] overflow-hidden';
+  const STAGE = 'relative h-full w-full max-w-[min(100vw,calc(100dvh*9/16))] overflow-hidden md:overflow-visible';
   return createPortal(
     <>
     {/* 아래 판: 검은 바탕 + 썸네일 줄 · 그 위(z+1)에 같이 쓰는 플레이어 · 맨 위(z+2)에 누르기·버튼 */}
@@ -485,7 +491,7 @@ export function ShortsPlayer({ items, startIndex, onClose, allLogs, autoNext = f
             const btn = 'pointer-events-auto flex flex-col items-center gap-1 cursor-pointer active:opacity-70';
             const ic = 'w-9 h-9 rounded-full bg-black/35 backdrop-blur-md flex items-center justify-center';
                         return (
-              <div className="absolute right-2 bottom-[calc(max(1rem,env(safe-area-inset-bottom))+24px)] flex flex-col items-center gap-3 pointer-events-none">
+              <div className="absolute right-2 md:right-[-64px] bottom-[calc(max(1rem,env(safe-area-inset-bottom))+24px)] flex flex-col items-center gap-3 pointer-events-none">
                 {cur.liveUrl && (
                   <button type="button" data-lp={extractYoutubeId(cur.liveUrl) || undefined} data-lp-title={`${cur.caption || ''} 생방송`.trim()} onClick={() => openVideo(cur.liveUrl!, `${cur.caption || ''} 생방송`.trim(), '생방송')} className={btn} aria-label="생방송 보기">
                     <span className={ic}><PlaySquare className="w-5 h-5" /></span>

@@ -101,7 +101,7 @@ import { initBgm } from './utils/bgm';
 import { initKeyboardFill } from './utils/keyboardFill';
 import { BgmAsk } from './components/common/BgmAsk';
 import { startShake } from './utils/shake';
-import { isBetaSite, withBetaNotice } from './utils/channel';
+import { isBetaSite, withBetaNotice, mainUpdateNoticeVisible } from './utils/channel';
 import { BetaWelcome, betaWelcomeSeen } from './components/BetaWelcome';
 import { REVEAL_EVENT } from './utils/revealVideo';
 import { ShakeSheet } from './components/common/ShakeSheet';
@@ -1021,7 +1021,7 @@ function MainApp() {
       {(() => {
         if (dismissedSystemNotice) return null;
         
-        const activeModalNotices = withBetaNotice(data.system?.noticeList, data.system).filter((n: any) => isBetaSite() || !String(n?.id || '').startsWith('auto-')).map(n => (newBuild && String(n.id).startsWith('auto-patch')
+        const activeModalNotices = withBetaNotice(data.system?.noticeList, data.system).filter((n: any) => isBetaSite() || !String(n?.id || '').startsWith('auto-') || mainUpdateNoticeVisible(String(n.id))).map(n => (newBuild && String(n.id).startsWith('auto-patch')
           ? { ...n, links: [{ title: '새로고침해서 새 버전 쓰기', url: RELOAD_LINK }, ...(n.links || [])] }
           : n)).filter(n => {
           if (!n.active) return false;
@@ -1176,7 +1176,7 @@ function MainApp() {
             >
               <SettingsIcon className={cn("w-4 h-4", isSettingsOpen ? "text-purple-600 dark:text-purple-400" : "text-zinc-700 dark:text-zinc-300")} />
               <span className="hidden sm:inline-block ml-1.5 text-xs font-bold">
-                {isSettingsOpen ? "설정 닫기" : "설정"}
+                설정
               </span>
             </button>
           </div>
@@ -1185,7 +1185,7 @@ function MainApp() {
 
       {/* 헤더 바로 밑 위치 띠 공지 (점검 예고는 노란색, 점검 완료는 초록색, 기본 공지는 보라색 유지) */}
       {(() => {
-        const bannerNotices = withBetaNotice(data.system?.noticeList, data.system).filter((n: any) => isBetaSite() || !String(n?.id || '').startsWith('auto-')).filter(
+        const bannerNotices = withBetaNotice(data.system?.noticeList, data.system).filter((n: any) => isBetaSite() || !String(n?.id || '').startsWith('auto-') || mainUpdateNoticeVisible(String(n.id))).filter(
           n => n.active && (n.type === 'small' || n.type === 'both' || !n.type || (n.type !== 'big' && (data.system?.noticeType === 'small' || data.system?.noticeType === 'both')))
         ).map(n => (newBuild && String(n.id).startsWith('auto-patch')
           // 새 버전이 나왔는데 아직 예전 화면이면: 공지에 새로고침 버튼

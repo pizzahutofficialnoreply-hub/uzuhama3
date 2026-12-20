@@ -531,7 +531,7 @@ export async function runSelfTests(frame: HTMLIFrameElement, onStep: (r: StepRes
         (await waitFor(() => tab('분석'), 6000, '분석 탭')).click();
         await waitFor(() => $('[data-testid^="stats-tab-"]'), 10000, '분석 화면');
         const b = await waitFor(() => $(`[data-testid="stats-tab-${sub}"]`), 3000, '하위 탭').catch(() => null);
-        if (!b) throw Object.assign(new Error('지금 고른 기간에서는 없는 하위 탭이에요'), { warn: true });
+        if (!b) return; // 옛 기간 보기에는 '요일별'이 없는 게 맞음
         b.click();
         await sleep(600);
       }, { max: 50 });

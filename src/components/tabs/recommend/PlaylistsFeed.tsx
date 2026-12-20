@@ -240,7 +240,7 @@ export function HomePlaylists({ logs, onOpen, onMore, onNavigateToCalendar }: { 
       <button type="button" onClick={onMore} className="px-1 mb-2.5 inline-flex items-center gap-1 text-[length:calc(17px*var(--fs,1))] font-black text-zinc-900 dark:text-white cursor-pointer active:opacity-60">
         재생목록<ChevronRight className="w-5 h-5 text-zinc-400" />
       </button>
-      <div className="space-y-5">
+      <div className="space-y-5 lg:space-y-0 lg:grid lg:grid-cols-3 xl:grid-cols-4 lg:gap-4">
         {list.map((p) => (
           <div key={p.id} data-ai-card={p.id}>
             <button type="button" onClick={(e) => open(p, (e.currentTarget as HTMLElement).closest('[data-ai-card]'))} className="block w-full text-left cursor-pointer active:opacity-80">

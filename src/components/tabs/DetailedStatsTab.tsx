@@ -62,7 +62,7 @@ import { Download, FileText, AlertCircle, X, HelpCircle, CalendarRange } from 'l
 import { motion, AnimatePresence } from 'motion/react';
 import { BroadcastHeatmap } from '../stats/BroadcastHeatmap';
 import { CategoryStatsTab } from '../stats/CategoryStatsTab';
-import { presets as comparePresets, type Range as CmpRange } from '../stats/CompareStats';
+import { simplePresets, yearRanges, type Range as CmpRange } from '../stats/CompareStats';
 /** 지금 기간 = 기존 색, 비교 기간 = 주황 */
 const COLOR_A = '#7791c1';
 const COLOR_B = '#f59e0b';
@@ -332,6 +332,7 @@ export function DetailedStatsTab({
   const [activeSubTab, setActiveSubTab] = useState<'trend' | 'day' | 'category'>('trend');
   // 비교: 날짜 옆 + 로 기간 하나를 더 고르면 지금 분석 위에 덧씌워 비교
   const [range2, setRange2] = useState<CmpRange | null>(null);
+  const [cmpMode, setCmpMode] = useState<'pick' | 'custom'>('pick');
   const compare = false;
   const selectSub = (t: 'trend' | 'day' | 'category') => setActiveSubTab(t);
   // 요약 탭 카드에서 '분석 탭의 ○○로' 이동 (하위 탭 + 기간)
@@ -1088,7 +1089,13 @@ export function DetailedStatsTab({
             <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 sm:gap-4 text-sm min-w-0" data-testid="stats-compare-range">
               <div className="flex items-center gap-1.5 min-w-0 shrink-0">
               <div className="flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0 hide-scrollbar min-w-0 flex-1" data-no-swipe>
-                {comparePresets(firstDateStr).map((p) => {
+                {(['pick', 'custom'] as const).map((m) => (
+                  <button key={m} type="button" aria-pressed={cmpMode === m} onClick={() => setCmpMode(m)}
+                    className={cn('px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap cursor-pointer', cmpMode === m ? 'bg-zinc-900 text-white dark:bg-white dark:text-zinc-900' : 'bg-zinc-100 hover:bg-zinc-200 dark:bg-zinc-800 dark:hover:bg-zinc-700 text-zinc-600 dark:text-zinc-300')}>
+                    {m === 'pick' ? '선택' : '직접 날짜'}
+                  </button>
+                ))}
+                {cmpMode === 'pick' && simplePresets(firstDateStr).map((p) => {
                   const on = p.r.start === range2.start && p.r.end === range2.end;
                   return (
                     <button key={p.key} type="button" aria-pressed={on} onClick={() => setRange2(p.r)}
@@ -1098,16 +1105,27 @@ export function DetailedStatsTab({
                     </button>
                   );
                 })}
+                {cmpMode === 'pick' && (
+                  <select aria-label="연도로 고르기" value={yearRanges(firstDateStr).find((y) => y.r.start === range2.start && y.r.end === range2.end)?.year ?? ''}
+                    onChange={(e) => { const y = yearRanges(firstDateStr).find((x) => String(x.year) === e.target.value); if (y) setRange2(y.r); }}
+                    className="shrink-0 px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-300 border-0 cursor-pointer">
+                    <option value="" className="text-zinc-900 bg-white dark:text-zinc-100 dark:bg-zinc-900">연도</option>
+                    {yearRanges(firstDateStr).map((y) => <option key={y.year} value={y.year} className="text-zinc-900 bg-white dark:text-zinc-100 dark:bg-zinc-900">{y.year}년</option>)}
+                  </select>
+                )}
               </div>
                 <button type="button" onClick={() => setRange2(null)} className="shrink-0 px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-zinc-100 hover:bg-zinc-200 dark:bg-zinc-800 dark:hover:bg-zinc-700 text-zinc-500 inline-flex items-center gap-1 cursor-pointer" aria-label="비교 끄기"><X className="w-3.5 h-3.5" />비교 끄기</button>
               </div>
               <div className="flex items-center gap-2 w-full sm:w-auto min-w-0">
                 <span className="shrink-0 w-2.5 h-2.5 rounded-full" style={{ background: COLOR_B }} title="비교 기간" aria-label="비교 기간" />
+                {cmpMode === 'pick' && <span className="text-xs text-zinc-500 tabular-nums">{range2.start} ~ {range2.end}</span>}
+                {cmpMode === 'custom' && <>
                 <input type="date" value={range2.start} min={firstDateStr} onChange={(e) => e.target.value && setRange2({ ...range2, start: e.target.value })}
                   className="flex-1 w-full min-w-0 max-w-full box-border bg-zinc-50 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 rounded-xl px-3 sm:px-3.5 py-2 text-zinc-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-zinc-400 text-sm" aria-label="비교 기간 시작일" />
                 <span className="text-zinc-400 shrink-0">~</span>
                 <input type="date" value={range2.end} min={range2.start} onChange={(e) => e.target.value && setRange2({ ...range2, end: e.target.value })}
                   className="flex-1 w-full min-w-0 max-w-full box-border bg-zinc-50 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 rounded-xl px-3 sm:px-3.5 py-2 text-zinc-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-zinc-400 text-sm" aria-label="비교 기간 종료일" />
+                </>}
               </div>
             </div>
           )}

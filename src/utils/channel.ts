@@ -64,11 +64,22 @@ function updateNotice(): any | null {
     if (Date.now() - first > UPDATE_DAYS * 86400000) return null;
     const pts = (Array.isArray(n.highlights) ? n.highlights : []).slice(0, 5).map((h: string) => `- ${h}`).join('\n');
     return {
-      id: `update-${n.version}`, title: `v${n.version} 업데이트`, prefix: '[업데이트]', type: 'small', date: n.date || today, active: true, dismissMode: 'permanent',
+      id: `auto-patch-${n.version}`, title: `v${n.version} 업데이트`, prefix: '[업데이트]', type: 'small', date: n.date || today, active: true, dismissMode: 'permanent',
       content: `새 버전이 나왔어요.${pts ? `\n\n${pts}` : ''}`,
       links: [{ title: '패치노트 보기', url: `/patch-v${n.version}` }],
     };
   } catch { return null; }
+}
+/** 정식 사이트에서 서버가 만든 업데이트 공지(auto-patch-1.3.1)는 '+' 없는 버전만, 이 기기가 처음 본 때부터 1일 동안 (베타와 같은 내용) */
+export function mainUpdateNoticeVisible(id: string): boolean {
+  const m = /^auto-patch-(\d+(?:\.\d+)+)$/.exec(String(id || ''));
+  if (!m || typeof localStorage === 'undefined') return false;
+  try {
+    const key = `uzuhama_update_seen_${m[1]}`;
+    let first = Number(localStorage.getItem(key) || 0);
+    if (!first) { first = Date.now(); localStorage.setItem(key, String(first)); }
+    return Date.now() - first <= UPDATE_DAYS * 86400000;
+  } catch { return false; }
 }
 export function withBetaNotice<T extends { id?: string }>(list: T[] | undefined, system?: any): T[] {
   let l = (list || []).map((n: any) => withPreface(n, system)) as T[];

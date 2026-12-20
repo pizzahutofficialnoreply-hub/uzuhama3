@@ -241,6 +241,39 @@ export function YearRecapModal({ initialYear, logs, fetchLogs, onClose }: { init
   }, [list.length, watching]);
   const bg = BG[Math.min(i, list.length - 1) % BG.length];
 
+  // PC(넓은 화면): 한 장씩 넘기지 않고 모든 장을 한 화면에 펼쳐서 보여 줌
+  const [wide, setWide] = useState(() => typeof window !== 'undefined' && window.matchMedia('(min-width: 1024px)').matches);
+  useEffect(() => {
+    const mq = window.matchMedia('(min-width: 1024px)');
+    const on = () => setWide(mq.matches);
+    mq.addEventListener('change', on);
+    return () => mq.removeEventListener('change', on);
+  }, []);
+  if (wide) {
+    return createPortal(
+      <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className={`fixed inset-0 ${watching ? 'z-[300]' : 'z-[395]'} flex flex-col bg-zinc-100 dark:bg-zinc-950`} data-no-dock="true" role="dialog" aria-modal="true" aria-label={`${year} 우주하마 결산`}>
+        <div className="shrink-0 flex items-center justify-between px-8 py-4 border-b border-zinc-200 dark:border-zinc-800 bg-white/80 dark:bg-zinc-900/80 backdrop-blur">
+          <select value={year} onChange={(e) => { setYear(Number(e.target.value)); setI(0); }} aria-label="결산할 해"
+            className="h-9 px-3 rounded-full bg-zinc-100 dark:bg-zinc-800 text-zinc-900 dark:text-white text-[length:calc(14px*var(--fs,1))] font-bold border-0 focus:outline-none">
+            {[...new Set([initialYear, ...years])].sort((a, b) => b - a).map((y) => <option key={y} value={y} className="text-zinc-900 bg-white dark:text-zinc-100 dark:bg-zinc-900">{y}년 결산</option>)}
+          </select>
+          <button type="button" onClick={onClose} className="w-10 h-10 rounded-full bg-zinc-100 dark:bg-zinc-800 text-zinc-800 dark:text-white flex items-center justify-center cursor-pointer" aria-label="닫기"><X className="w-5 h-5" /></button>
+        </div>
+        <div className="flex-1 overflow-y-auto px-8 py-6">
+          {loading ? <div className="text-center py-20"><Sub>기록을 불러오는 중…</Sub></div> : (
+            <div className="mx-auto max-w-[1500px] grid gap-6" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(380px, 1fr))' }}>
+              {list.map((sl, k) => (
+                <motion.div key={`${year}-${sl.key}`} animate={{ backgroundColor: BG[k % BG.length] }} className="rounded-[28px] overflow-hidden px-7 py-10 min-h-[520px] flex items-center select-none">
+                  <div className="w-full">{sl.body}</div>
+                </motion.div>
+              ))}
+            </div>
+          )}
+        </div>
+      </motion.div>,
+      document.body,
+    );
+  }
   return createPortal(
     <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className={`fixed inset-0 ${watching ? 'z-[300]' : 'z-[395]'} flex items-center justify-center bg-black/80`} data-no-dock="true" role="dialog" aria-modal="true" aria-label={`${year} 우주하마 결산`} data-testid="recap">
       <motion.div ref={cardRef} animate={{ backgroundColor: bg }} transition={{ duration: 0.4 }} className="relative w-full h-full sm:h-[min(92vh,760px)] sm:max-w-[420px] sm:rounded-[28px] overflow-hidden select-none"
@@ -253,7 +286,7 @@ export function YearRecapModal({ initialYear, logs, fetchLogs, onClose }: { init
           <div className="flex items-center justify-between">
             <select value={year} onChange={(e) => { setYear(Number(e.target.value)); setI(0); }} aria-label="결산할 해"
               className="h-8 px-2.5 rounded-full bg-black/25 text-white text-[length:calc(12.5px*var(--fs,1))] font-bold border-0 focus:outline-none">
-              {[...new Set([initialYear, ...years])].sort((a, b) => b - a).map((y) => <option key={y} value={y} className="text-black">{y}년 결산</option>)}
+              {[...new Set([initialYear, ...years])].sort((a, b) => b - a).map((y) => <option key={y} value={y} className="text-zinc-900 bg-white dark:text-zinc-100 dark:bg-zinc-900">{y}년 결산</option>)}
             </select>
             <span className="flex items-center gap-2 relative" data-no-share="true">
               <button type="button" onClick={() => setMenu((v) => !v)} aria-expanded={menu} className="w-9 h-9 rounded-full bg-black/25 text-white flex items-center justify-center cursor-pointer" aria-label="더 보기"><MoreHorizontal className="w-5 h-5" /></button>

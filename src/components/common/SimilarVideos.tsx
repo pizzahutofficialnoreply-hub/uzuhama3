@@ -1,5 +1,5 @@
 import { PlaylistRow } from './PlaylistRow';
-import React, { useMemo, useRef } from 'react';
+import React, { useMemo, useRef, useState, useEffect } from 'react';
 import { liveTitle } from '../../utils/liveTitle';
 import { VideoCardInfo } from './VideoCardInfo';
 import type { BroadcastLog } from '../../types';
@@ -85,7 +85,7 @@ export function SimilarVideos({ id, title, logs, ai, onPick, onShorts, part }: {
       if ((per.get(k) || 0) >= 3) continue;
       per.set(k, (per.get(k) || 0) + 1);
       out.push(c);
-      if (out.length >= 10) break;
+      if (out.length >= 40) break; // 처음엔 10개만 보이고 내리면 더 (아래 shown)
     }
     return out;
   }, [id, title, logs, ai]);
@@ -120,6 +120,14 @@ export function SimilarVideos({ id, title, logs, ai, onPick, onShorts, part }: {
   }, [id, logs]);
   const linkedIds = new Set(linked.map((x) => x.id));
   const rest = list.filter((c) => !linkedIds.has(c.id));
+  const [shown, setShown] = useState(10);
+  const moreRef = useRef<HTMLDivElement | null>(null);
+  useEffect(() => {
+    const el = moreRef.current; if (!el || shown >= rest.length) return;
+    const io = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) setShown((n) => n + 10); }, { rootMargin: '300px' });
+    io.observe(el);
+    return () => io.disconnect();
+  }, [shown, rest.length]);
   const shorts = linked.filter((x) => x.kind === 'short');
   const lives = linked.filter((x) => x.kind === 'live');
   const edits = linked.filter((x) => x.kind === 'video');
@@ -158,7 +166,8 @@ export function SimilarVideos({ id, title, logs, ai, onPick, onShorts, part }: {
       {showRest && rest.length > 0 && (
         <section className="mt-6" aria-label="추천 영상">
           <h3 className="mb-2.5 text-[length:calc(13px*var(--fs,1))] font-black text-zinc-900 dark:text-white">추천 영상</h3>
-          <div className="space-y-3">{rest.map((c) => <Card key={c.id} c={c} onPick={onPick} logs={logs} />)}</div>
+          <div className="space-y-3">{rest.slice(0, shown).map((c) => <Card key={c.id} c={c} onPick={onPick} logs={logs} />)}</div>
+          {shown < rest.length && <div ref={moreRef} className="h-8" aria-hidden />}
         </section>
       )}
     </>

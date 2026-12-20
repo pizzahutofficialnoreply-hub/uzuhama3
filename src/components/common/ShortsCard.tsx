@@ -165,7 +165,7 @@ export function ShortsShelf({ items, playerItems }: { items: { url: string; titl
 export function ShortsGrid({ items }: { items: { url: string; title?: string; caption?: string; liveUrl?: string; editUrl?: string; interest?: InterestItem }[] }) {
   const [playerAt, setPlayerAt] = useState<number | null>(null);
   return (
-    <div className="grid grid-cols-3 gap-1.5 sm:gap-3">
+    <div className="grid grid-cols-3 sm:grid-cols-4 lg:grid-cols-6 gap-1.5 sm:gap-3">
       {items.map((s, i) => (
         <ShortsCard key={`${s.url}-${i}`} url={s.url} title={s.title} caption={s.caption} liveUrl={s.liveUrl} editUrl={s.editUrl} interest={s.interest} onPlay={() => setPlayerAt(i)} className="w-full" />
       ))}
