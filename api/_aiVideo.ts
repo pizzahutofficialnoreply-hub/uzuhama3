@@ -25,7 +25,7 @@ const DAILY_SEC = Number(process.env.AI_VIDEO_DAILY_SEC || 7 * 3600);
 const DAILY_CALLS = Number(process.env.AI_VIDEO_DAILY_CALLS || 1200);
 const QUEUE_TTL = 12 * 3600 * 1000;
 // 무료 한도는 모델마다 따로라서, 하나가 하루 한도에 걸리면 다음 모델로 (좋은 것부터 → 가벼운 것)
-const FLASH = ['gemini-3.8-flash', 'gemini-3.7-flash', 'gemini-3.6-flash', 'gemini-3.5-flash', 'gemini-flash-latest'];
+const FLASH = ['gemini-3.8-flash', 'gemini-3.7-flash', 'gemini-3.6-flash', 'gemini-3.5-flash', 'gemini-flash-latest', 'gemini-4-argon']; // 4-argon: 무료 한도가 없으면 한도 0 으로 알려 주고 하루 쉼
 const LITE = ['gemini-3.5-flash-lite', 'gemini-3.1-flash-lite', 'gemini-flash-lite-latest'];
 // 무료로 버티기 (기본): 무료 한도가 Flash 는 하루 20번, Flash-Lite 는 하루 500번이라 Lite 부터 (Flash 는 Lite 를 다 쓴 뒤에)
 // 결제해서 한도가 넉넉하면 Vercel 환경 변수 AI_VIDEO_PREFER=flash → 정확한 Flash 부터
@@ -35,7 +35,7 @@ const LITE_A = [...LITE.filter((m) => m !== (process.env.GEMINI_SCRIPT_MODEL || 
 const MODELS = [...new Set([process.env.GEMINI_VIDEO_MODEL, ...(PREFER_FLASH ? [...FLASH, ...LITE_A] : [...LITE_A, ...FLASH])].filter(Boolean))] as string[];
 /** 분석 방식 버전: 바뀌면 예전 방식(가벼운 모델·낮은 화질)으로 본 영상을 다시 봄 */
 const PV = 4; // 4: 생방송 노가리·오팬무 // 3: 한 말·함께한 사람도 기록
-const TEXT_MODELS = [...new Set([process.env.GEMINI_VIDEO_MODEL, 'gemini-3.8-flash', 'gemini-3.7-flash', 'gemini-3.6-flash', 'gemini-3.5-flash', 'gemini-flash-latest', 'gemini-3.5-flash-lite', 'gemini-flash-lite-latest', 'gemini-3.1-flash-lite'].filter(Boolean))] as string[];
+const TEXT_MODELS = [...new Set([process.env.GEMINI_VIDEO_MODEL, 'gemini-3.8-flash', 'gemini-3.7-flash', 'gemini-3.6-flash', 'gemini-3.5-flash', 'gemini-flash-latest', 'gemini-4-argon', 'gemini-3.5-flash-lite', 'gemini-flash-lite-latest', 'gemini-3.1-flash-lite'].filter(Boolean))] as string[];
 // ↑ 끝의 셋: 영상 보기에 쓰는 가벼운 모델 — 위 모델이 다 한도면 정리(이야기·게임)도 이걸로 (전엔 정리 단계만 계속 막혀 영상이 '다 봄'이 안 됐음)
 
 type QItem = { id: string; title: string; publishedAt: string; kind?: 'video' | 'short' | 'live'; duration?: number; live?: string; logDate?: string; games?: string[]; gameLinks?: Record<string, string>; comp?: boolean };
@@ -291,6 +291,10 @@ function coolModel(model: string, msg: string) {
   } else if (isBusy(msg)) {
     modelCool[model] = Date.now() + 5 * 60000;
     modelWhy[model] = 'busy';
+  } else if (/PERMISSION_DENIED|\b403\b/.test(msg)) {
+    // 이 모델은 이 키로 못 씀: 다른 모델로 넘어가고 6시간 뒤에 다시 시도
+    modelCool[model] = Date.now() + 6 * 3600000;
+    modelWhy[model] = 'denied';
   } else if (/not found|404|no longer available|unsupported|invalid model/i.test(msg)) {
     // 없어진 모델: 하루 동안 다시 부르지 않음 (매번 실패하며 횟수만 씀)
     modelCool[model] = nextQuotaReset();
@@ -333,7 +337,7 @@ async function gen(parts: any[], json: boolean, timeoutMs: number, models = MODE
       lastErr = e;
       const msg = String(e?.message || e);
       if (isTimeout(msg)) { if (_nextOnTimeout) { modelCool[model] = Date.now() + 10 * 60000; modelWhy[model] = 'busy'; continue; } throw e; } // 시간 초과는 보통 다른 모델로 바꿔도 같음
-      if (!/not found|404|unsupported|invalid model/i.test(msg) && !isRate(msg) && !isBusy(msg)) throw e;
+      if (!/not found|404|unsupported|invalid model|PERMISSION_DENIED|\b403\b/i.test(msg) && !isRate(msg) && !isBusy(msg)) throw e;
       // 구글 검색 붙인 호출의 한도(검색 한도는 따로)는 모델을 쉬게 하지 않고 바로 돌려줌 → 검색 없이 다시
       if (_noCool && isRate(msg)) throw e;
       coolModel(model, msg);
