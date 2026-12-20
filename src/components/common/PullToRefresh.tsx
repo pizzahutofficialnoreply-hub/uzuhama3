@@ -1,4 +1,5 @@
 import { markAiCacheStale } from '../../utils/aiCache';
+import { hapticPattern } from '../../utils/haptics';
 import { useEffect, useRef, useState } from 'react';
 import { motion } from 'motion/react';
 
@@ -65,7 +66,7 @@ export default function PullToRefresh({ onRefresh, force = false }: { onRefresh:
       busyRef.current = true;
       setBusy(true);
       setPull(56);
-      try { (navigator as any).vibrate?.(8); } catch { /* */ }
+      hapticPattern('release');
       // 설정의 '새로고침'과 똑같이: 페이지를 다시 불러옴 (빙글 도는 표시를 잠깐 보여 준 뒤)
       markAiCacheStale();
       try { sessionStorage.removeItem('rec_shuffleSeed'); } catch { /* */ }

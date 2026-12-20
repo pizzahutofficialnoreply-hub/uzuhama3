@@ -50,7 +50,7 @@ export function AdminSecurityCard() {
           <p className="text-xs font-bold text-zinc-700 dark:text-zinc-200 flex-1">기억된 기기 (코드 없이 들어가는 기기 · 30일)</p>
           {(devices || []).length > 1 && <button type="button" onClick={() => revoke('all', '')} className="text-[length:calc(11px*var(--fs,1))] font-bold text-red-500 cursor-pointer">모두 지우기</button>}
         </div>
-        <p className="text-[length:calc(10.5px*var(--fs,1))] text-zinc-500 break-keep">기기는 브라우저마다 따로예요. 같은 아이폰이라도 사파리와 홈 화면 앱은 각각 한 번씩 코드를 넣어야 해요.</p>
+        <p className="text-[length:calc(10.5px*var(--fs,1))] text-zinc-500 break-keep">기기는 브라우저와 설치한 앱마다 따로 등록해요.</p>
         {devices === null ? <p className="text-[length:calc(11px*var(--fs,1))] text-zinc-400">불러오는 중…</p> : devices.length === 0 ? <p className="text-[length:calc(11px*var(--fs,1))] text-zinc-400">없어요. 코드를 넣을 때 '이 기기 기억하기'를 켜 두면 여기 생겨요.</p> : (
           <ul className="space-y-1.5">
             {devices.map((d) => {

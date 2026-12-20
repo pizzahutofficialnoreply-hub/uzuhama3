@@ -105,7 +105,7 @@ import { isBetaSite, withBetaNotice } from './utils/channel';
 import { BetaWelcome, betaWelcomeSeen } from './components/BetaWelcome';
 import { REVEAL_EVENT } from './utils/revealVideo';
 import { ShakeSheet } from './components/common/ShakeSheet';
-import { triggerHaptic } from './utils/haptics';
+import { triggerHaptic, hapticPattern } from './utils/haptics';
 // 채널 영상 목록을 앱 켤 때 미리 꺼내 둠 (검색 탭을 열 때 순서가 한 번 바뀌어 보이지 않게)
 import './hooks/useChannelVideos';
 
@@ -227,7 +227,7 @@ function MainApp() {
   // 흔들면 먼저 '뭔가 이상했나요?' 판 → '문제 알려 주기'를 누르면 의견 보내기 창
   //  (아이폰은 흔들기가 '누르기'로 치지 않아 이때 진동은 못 줌 · 안드로이드는 진동)
   const [shakeOpen, setShakeOpen] = useState(false);
-  useEffect(() => startShake(() => { triggerHaptic([20, 40, 20]); setShakeOpen(true); }), []);
+  useEffect(() => startShake(() => { hapticPattern('shake'); setShakeOpen(true); }), []);
 
   const closeFeedback = (isFromPopEvent = false) => {
     setShowFeedbackModal(false);

@@ -89,7 +89,6 @@ function NotionAwareLink({ href, notes, onOpen, children }: { href: string; note
   return (
     <a
       href={notionUrl}
-      title="누르면 사이트에서, 길게 누르면 노션에서 열어요"
       onClick={(e) => { e.preventDefault(); if (long.current) return; onOpen(target); }}
       onPointerDown={start}
       onPointerUp={stop}

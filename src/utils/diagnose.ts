@@ -166,3 +166,12 @@ export function shrinkImage(file: File, max = 1280, quality = 0.72): Promise<str
     img.src = url;
   });
 }
+
+/** 기기 이름 입력 예시: 이 기기 종류의 가장 최신 기종 (관리자 설정 우선, 없으면 기본값) */
+export const DEFAULT_LATEST = { iphone: 'iPhone 17 Pro', galaxy: 'Galaxy S26 Ultra' };
+export function deviceExample(latest?: { latestIphone?: string; latestGalaxy?: string }): string {
+  const ua = typeof navigator !== 'undefined' ? navigator.userAgent : '';
+  if (/iPhone|iPad|iPod/.test(ua)) return (latest?.latestIphone || '').trim() || DEFAULT_LATEST.iphone;
+  if (/Android/.test(ua) && /SM-|Samsung/i.test(ua)) return (latest?.latestGalaxy || '').trim() || DEFAULT_LATEST.galaxy;
+  return '';
+}

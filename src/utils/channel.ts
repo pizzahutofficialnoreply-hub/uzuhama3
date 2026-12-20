@@ -43,8 +43,37 @@ export const BETA_NOTICE = {
   dismissMode: 'permanent' as const,
   links: [{ title: '베타 패치노트 보기', url: '/patch' }],
 };
+/**
+ * 업데이트 안내: 관리자가 낸 버전 패치노트(1.3.1 처럼 +가 없는 것)는, 이 기기가 그 버전을 처음 본 때부터 1일 동안 공지로 보여 줌
+ * (기기마다 따로 · 패치노트 목록은 앱 버전 계산이 저장해 두는 캐시를 읽음 · X로 닫으면 그 기기에선 끝)
+ */
+const UPDATE_DAYS = 1;
+function updateNotice(): any | null {
+  if (typeof localStorage === 'undefined') return null;
+  try {
+    const notes = JSON.parse(localStorage.getItem('uzuhama_patch_notes_v3') || '[]');
+    const today = new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10);
+    const cmp = (x: string, y: string) => x.localeCompare(y, undefined, { numeric: true });
+    const n = (Array.isArray(notes) ? notes : [])
+      .filter((x: any) => x && x.category !== 'dev' && /^\d+(\.\d+)+$/.test(String(x.version || '')) && x.version !== '0.0.0' && onThisSite(x) && (!x.date || x.date <= today))
+      .sort((a: any, b: any) => cmp(String(b.version), String(a.version)))[0];
+    if (!n) return null;
+    const key = `uzuhama_update_seen_${n.version}`;
+    let first = Number(localStorage.getItem(key) || 0);
+    if (!first) { first = Date.now(); localStorage.setItem(key, String(first)); }
+    if (Date.now() - first > UPDATE_DAYS * 86400000) return null;
+    const pts = (Array.isArray(n.highlights) ? n.highlights : []).slice(0, 5).map((h: string) => `- ${h}`).join('\n');
+    return {
+      id: `update-${n.version}`, title: `v${n.version} 업데이트`, prefix: '[업데이트]', type: 'small', date: n.date || today, active: true, dismissMode: 'permanent',
+      content: `새 버전이 나왔어요.${pts ? `\n\n${pts}` : ''}`,
+      links: [{ title: '패치노트 보기', url: `/patch-v${n.version}` }],
+    };
+  } catch { return null; }
+}
 export function withBetaNotice<T extends { id?: string }>(list: T[] | undefined, system?: any): T[] {
-  const l = (list || []).map((n: any) => withPreface(n, system)) as T[];
+  let l = (list || []).map((n: any) => withPreface(n, system)) as T[];
+  const up = updateNotice();
+  if (up && !l.some((n) => n?.id === up.id)) l = [up as unknown as T, ...l];
   if (!isBetaSite() || l.some((n) => n?.id === BETA_NOTICE.id)) return l;
   return [BETA_NOTICE as unknown as T, ...l];
 }

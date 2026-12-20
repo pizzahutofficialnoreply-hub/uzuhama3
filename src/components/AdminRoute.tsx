@@ -1,4 +1,5 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
+import { hapticPattern } from '../utils/haptics';
 import { useNavigate } from 'react-router-dom';
 import { onAuthStateChanged, signOut, User } from 'firebase/auth';
 import { auth } from '../lib/firebase';
@@ -35,6 +36,8 @@ export function AdminRoute() {
   const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
   const [loading, setLoading] = useState(true);
   const [taps, setTaps] = useState(0);
+  const lastTap = useRef(0);
+  const hold = useRef<number>(0);
   const [knock, setKnock] = useState(false);
   const [error, setError] = useState('');
   const navigate = useNavigate();
@@ -83,8 +86,14 @@ export function AdminRoute() {
   if (!hasAdminAccess && !isAdminUser(user) && !adminSeenHere() && !knock) {
     return (
       <div className="min-h-screen bg-zinc-50 dark:bg-black flex flex-col items-center justify-center p-6 text-center">
-        <button type="button" onClick={() => { const n = taps + 1; setTaps(n); if (n >= 5) setKnock(true); }} className="text-6xl font-black text-zinc-300 dark:text-zinc-700 select-none cursor-default" aria-label="404">404</button>
-        <p className="mt-3 text-sm font-bold text-zinc-700 dark:text-zinc-300">페이지를 찾을 수 없어요</p>
+        <button type="button" onClick={() => { const now = Date.now(); const n = now - lastTap.current > 1500 ? 1 : taps + 1; lastTap.current = now; setTaps(n); }} className="text-6xl font-black text-zinc-300 dark:text-zinc-700 select-none cursor-default" aria-label="404">404</button>
+        <p
+          className="mt-3 text-sm font-bold text-zinc-700 dark:text-zinc-300 select-none"
+          onPointerDown={() => { if (taps >= 5 && Date.now() - lastTap.current < 6000) hold.current = window.setTimeout(() => { hapticPattern('lock'); setKnock(true); }, 1500); }}
+          onPointerUp={() => { if (hold.current) window.clearTimeout(hold.current); }}
+          onPointerLeave={() => { if (hold.current) window.clearTimeout(hold.current); }}
+          onPointerCancel={() => { if (hold.current) window.clearTimeout(hold.current); }}
+        >페이지를 찾을 수 없어요</p>
         <button type="button" onClick={() => navigate('/')} className="mt-6 px-5 py-2.5 rounded-xl bg-zinc-100 dark:bg-zinc-800 text-xs font-bold text-zinc-700 dark:text-zinc-200 cursor-pointer">메인으로</button>
       </div>
     );

@@ -585,7 +585,7 @@ export function SettingsView({
                     <div className="flex items-center justify-between py-1">
                       <div>
                         <p className="text-sm font-medium text-zinc-800 dark:text-zinc-200 font-hanna font-pro">새 영상 알림</p>
-                        <p className="text-xs text-zinc-500 dark:text-zinc-400">새 편집 영상이 올라와 방송 기록에 연결되면 알림 · 누르면 그 영상 카드로</p>
+                        <p className="text-xs text-zinc-500 dark:text-zinc-400">새 편집 영상이 방송 기록에 연결되면 알림</p>
                       </div>
                       <button type="button" role="switch" aria-checked={isOn('notifyNewVideo')} disabled={pushLoading} onClick={() => handleTogglePush('notifyNewVideo')}
                         className={cn("w-10 h-6 flex items-center rounded-full p-0.5 transition-colors shrink-0", isOn('notifyNewVideo') ? "bg-purple-600" : "bg-zinc-300 dark:bg-zinc-700")}>
@@ -922,7 +922,7 @@ export function SettingsView({
                     <div className="flex items-center justify-between pt-3.5">
                       <div>
                         <p className="text-sm font-medium text-zinc-800 dark:text-zinc-200 font-hanna font-pro">누를 때 진동</p>
-                        <p className="text-xs text-zinc-500 dark:text-zinc-400">버튼·탭을 누르면 '톡' (아이폰은 가벼운 한 번, 시스템 햅틱이 켜져 있어야 해요)</p>
+                        <p className="text-xs text-zinc-500 dark:text-zinc-400">버튼과 탭을 누를 때 진동</p>
                       </div>
                       <button type="button" role="switch" aria-checked={prefs.haptics !== false} onClick={() => setPref('haptics', prefs.haptics === false)}
                         className={cn("w-10 h-6 flex items-center rounded-full p-0.5 transition-colors shrink-0 cursor-pointer", prefs.haptics !== false ? "bg-purple-600" : "bg-zinc-300 dark:bg-zinc-700")}>
@@ -948,7 +948,7 @@ export function SettingsView({
                       <div className="flex items-center justify-between pt-3.5">
                         <div>
                           <p className="text-sm font-medium text-zinc-800 dark:text-zinc-200 font-hanna font-pro">인트로 소리</p>
-                          <p className="text-xs text-zinc-500 dark:text-zinc-400">채널 인트로 노래와 함께 (아이폰은 소리가 막혀 있으면 조용히 나와요)</p>
+                          <p className="text-xs text-zinc-500 dark:text-zinc-400">채널 인트로 노래와 함께</p>
                         </div>
                         <button
                           type="button"
@@ -1021,7 +1021,7 @@ export function SettingsView({
               {activeSection === 'deviceInfo' && (
                 <motion.div key="settings-accordion-deviceInfo" initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} exit={{ opacity: 0, height: 0 }} transition={{ duration: 0.28, ease: [0.32, 0.72, 0, 1] }} className="overflow-hidden">
                   <div className="px-4 pb-4 pt-2 bg-white/50 dark:bg-black/30 border-t border-zinc-200/50 dark:border-zinc-800/50">
-                    <DeviceNameSetting />
+                    <DeviceNameSetting latest={system} />
                   </div>
                 </motion.div>
               )}
@@ -1525,7 +1525,7 @@ function SaveLocationRow() {
       <div className="flex items-center justify-between gap-3">
         <div className="min-w-0">
           <p className="text-sm font-medium text-zinc-800 dark:text-zinc-200 font-hanna font-pro">저장 버튼</p>
-          <p className="text-xs text-zinc-500 dark:text-zinc-400 break-keep">{def ? `누르면 묻지 않고 '${def.name}'에 저장해요` : '누를 때마다 저장할 재생목록을 물어봐요'}</p>
+          <p className="text-xs text-zinc-500 dark:text-zinc-400 break-keep">{def ? `'${def.name}'에 바로 저장` : '저장할 때마다 재생목록 선택'}</p>
         </div>
         <button type="button" onClick={() => setOpen(!open)} className="shrink-0 px-3 py-1.5 rounded-xl bg-zinc-100 dark:bg-zinc-800 text-xs font-bold cursor-pointer">{open ? '닫기' : '바꾸기'}</button>
       </div>

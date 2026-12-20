@@ -470,8 +470,8 @@ async function maybeHotfix(db: any, notes: Note[], ctx: AutoCtx) {
     const { points, ai } = hp;
     const kind: 'feature' | 'fix' = hp.kind;
     // 기준: 가장 높은 버전 (관리자가 새 버전을 냈으면 그 버전+1, 아니면 지난 자동 버전의 빌드 번호 +1)
-    // (메인만 낸 급한 수정 버전은 빼고: 베타는 베타 흐름대로 1.3.0+N …)
-    const base = [st.version, ...notes.filter((n) => n.category !== 'dev' && n.channel !== 'main' && VER_RE.test(n.version) && n.version !== '0.0.0').map((n) => n.version)]
+    // (메인에만 낸 버전도 포함: 베타는 메인보다 앞서 있어서 1.3.1 이 나가면 베타는 1.3.1+01 부터)
+    const base = [st.version, ...notes.filter((n) => n.category !== 'dev' && VER_RE.test(n.version) && n.version !== '0.0.0').map((n) => n.version)]
       .filter(Boolean).sort((a, b) => verCmp(String(b), String(a)))[0] || '1.0.0';
     const ver = bumpVersion(String(base), kind);
     const { md, hm, day } = kstParts(newest);

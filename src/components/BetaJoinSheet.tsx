@@ -32,9 +32,10 @@ export function BetaJoinSheet({ open, onClose }: { open: boolean; onClose: () =>
         <div className="fixed inset-0 z-[400] flex items-end sm:items-center justify-center">
           <motion.div className="absolute inset-0 bg-black/45" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={onClose} />
           <motion.div role="dialog" aria-modal="true" aria-label="베타 테스트 참여하기"
-            className="mb-in sheet-fill relative w-full sm:max-w-md max-h-[88dvh] overflow-y-auto overscroll-contain bg-white dark:bg-zinc-900 rounded-t-[28px] sm:rounded-[28px] p-5 pb-[calc(20px+env(safe-area-inset-bottom))] sm:pb-5 shadow-2xl"
+            className="mb-in sheet-fill relative w-full sm:max-w-md max-h-[88dvh] flex flex-col overflow-hidden bg-white dark:bg-zinc-900 rounded-t-[28px] sm:rounded-[28px] shadow-2xl"
             initial={{ y: '100%' }} animate={{ y: 0 }} exit={SHEET_EXIT} transition={SHEET_T}>
-            <SheetHandle onClose={onClose} />
+            <div className="shrink-0 px-5 pt-4"><SheetHandle onClose={onClose} /></div>
+            <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-5 pt-0 pb-[calc(20px+env(safe-area-inset-bottom))] sm:pb-5">
             <div className="flex flex-col items-center text-center">
               <span className="w-12 h-12 rounded-2xl bg-purple-100 dark:bg-purple-900/40 text-purple-600 dark:text-purple-300 flex items-center justify-center"><FlaskConical className="w-6 h-6" /></span>
               <p className="mt-3 text-[length:calc(18px*var(--fs,1))] font-black text-zinc-900 dark:text-white break-keep">베타 테스트에 참여할까요?</p>
@@ -60,6 +61,7 @@ export function BetaJoinSheet({ open, onClose }: { open: boolean; onClose: () =>
             <div className="mt-3 grid grid-cols-2 gap-2">
               <button type="button" onClick={onClose} className="py-3 rounded-2xl bg-zinc-100 dark:bg-zinc-800 text-[length:calc(14px*var(--fs,1))] font-bold text-zinc-700 dark:text-zinc-200 cursor-pointer">다음에</button>
               <button type="button" onClick={go} disabled={!ok} className="py-3 rounded-2xl bg-purple-600 disabled:bg-zinc-300 dark:disabled:bg-zinc-700 disabled:text-zinc-500 text-white text-[length:calc(14px*var(--fs,1))] font-bold cursor-pointer disabled:cursor-not-allowed inline-flex items-center justify-center gap-1.5 transition-colors">베타 열기<ExternalLink className="w-4 h-4" /></button>
+            </div>
             </div>
           </motion.div>
         </div>

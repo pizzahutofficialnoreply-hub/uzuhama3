@@ -14,6 +14,8 @@ interface TermsPolicySubTabProps {
   onUpdateSystemConfig?: (sys: Partial<SystemConfig>) => Promise<void>;
   onSave?: () => void;
   saving?: boolean;
+  /** 관리자 하위 탭의 하위 탭: 주어지면 그 부분만 그림 */
+  section?: string;
 }
 
 export const TermsPolicySubTab: React.FC<TermsPolicySubTabProps> = ({
@@ -21,7 +23,8 @@ export const TermsPolicySubTab: React.FC<TermsPolicySubTabProps> = ({
   handleChange,
   onUpdateSystemConfig,
   onSave,
-  saving = false
+  saving = false,
+  section,
 }) => {
   const todayStr = format(new Date(), 'yyyy-MM-dd');
   const defaultNormalEffective = format(addDays(new Date(), 7), 'yyyy-MM-dd');
@@ -128,8 +131,11 @@ export const TermsPolicySubTab: React.FC<TermsPolicySubTabProps> = ({
     }
   };
 
+  const show = (id: string) => !section || section === id;
+
   return (
     <div className="space-y-6">
+      {show('amend') && (<>
       {/* 1. 약관 개정안 발행 및 관리 */}
       <div className="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-2xl p-5 shadow-sm space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-zinc-100 dark:border-zinc-800">
@@ -270,6 +276,8 @@ export const TermsPolicySubTab: React.FC<TermsPolicySubTabProps> = ({
         )}
       </div>
 
+      {show('original') && (<>
+      </>)}
       {/* 2. 이용약관 및 개인정보처리방침 원문 전문 */}
       <div className="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-2xl p-5 shadow-sm space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -312,6 +320,7 @@ export const TermsPolicySubTab: React.FC<TermsPolicySubTabProps> = ({
         </div>
       </div>
 
+      </>)}
       {onSave && (
         <div className="flex justify-end pt-2">
           <button

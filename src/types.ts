@@ -283,6 +283,9 @@ export interface SystemConfig {
   /** 내 유튜브 재생목록에 바로 저장 (구글 OAuth 클라이언트 ID, 비우면 꺼짐) */
   youtubeOAuthClientId?: string;
   termsUpdate?: { version: number; summary: string; noticeDate: string; effectiveDate: string };
+  /** 기기 이름 예시에 쓰는 가장 최신 기종 (관리자가 1년에 한 번 갱신) */
+  latestIphone?: string;
+  latestGalaxy?: string;
   tutorialEnabled?: boolean; // 처음 방문자 사이트 둘러보기 표시 여부 (기본 true, 관리자가 전체 차단 가능)
   showLegacyCategoryAnalysis?: boolean; // ~2025 과거 데이터 카테고리 분석 표시 여부 (기본 true/토글 가능)
   absenceReasonOptions?: string[];

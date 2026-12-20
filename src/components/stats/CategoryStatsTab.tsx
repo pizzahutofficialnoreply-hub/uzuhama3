@@ -891,7 +891,7 @@ export function CategoryStatsTab({
                                 else if (g.latestDate && onNavigateToCalendar) onNavigateToCalendar(g.latestDate);
                               }}
                               className="inline-flex items-center gap-1.5 text-[length:calc(10px*var(--fs,1))] sm:text-xs px-2 py-1 rounded-lg bg-zinc-100 dark:bg-zinc-800 hover:bg-zinc-200 dark:hover:bg-zinc-700 text-zinc-700 dark:text-zinc-300 font-medium border border-zinc-200 dark:border-zinc-700 truncate max-w-[140px] sm:max-w-[180px] transition-colors cursor-pointer group/btn"
-                              title={`${g.name} (${g.count}회) - 누르면 검색 탭에서 이 게임 영상 보기`}
+                              title={`${g.name} (${g.count}회) `}
                             >
                               <span className="truncate">{g.name}</span>
                               <span className="text-[length:calc(9px*var(--fs,1))] sm:text-[length:calc(10px*var(--fs,1))] font-bold text-zinc-900 dark:text-white">

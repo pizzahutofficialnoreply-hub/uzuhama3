@@ -73,7 +73,7 @@ export function DeviceLinkPanel() {
     if (!await confirmSheet({ title: '이 기기를 연결할까요?', message: '연결한 기기끼리 검색 기록·시청 기록·재생목록이 맞춰져요. 이 기기의 기록은 그대로 두고 합쳐요.', confirmText: '연결 허용', cancelText: '안 할래요', danger: false })) return;
     await joinWithCode(input); setInput('');
   });
-  const btn = 'inline-flex items-center justify-center gap-1.5 h-9 px-3.5 rounded-xl text-xs font-bold cursor-pointer disabled:opacity-50';
+  const btn = 'inline-flex items-center justify-center gap-1.5 min-h-9 px-3.5 py-1.5 rounded-xl text-[length:calc(12px*var(--fs,1))] font-bold cursor-pointer disabled:opacity-50 whitespace-nowrap';
 
   return (
     <div className="space-y-3">
@@ -82,7 +82,7 @@ export function DeviceLinkPanel() {
       </p>
 
       {link ? (
-        <div className="rounded-2xl bg-emerald-500/10 border border-emerald-500/30 p-3 space-y-2">
+        <div className="min-w-0 overflow-hidden rounded-2xl bg-emerald-500/10 border border-emerald-500/30 p-3 space-y-2">
           <p className="text-sm font-bold text-emerald-700 dark:text-emerald-300 flex items-center gap-1.5"><Check className="w-4 h-4" /> 이 기기는 연결돼 있어요</p>
           {/* 연결된 기기: 기종 · OS (이 기기 표시) — 각 기기가 자기 이름을 올려서 양쪽에 똑같이 보임 */}
           {devices.length > 0 && (
@@ -111,22 +111,22 @@ export function DeviceLinkPanel() {
         </div>
       ) : null}
 
-      <div className="grid gap-3 sm:grid-cols-2">
-        <div className="rounded-2xl bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 p-3 space-y-2">
+      <div className="grid gap-3 sm:grid-cols-2 min-w-0">
+        <div className="min-w-0 overflow-hidden rounded-2xl bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 p-3 space-y-2">
           <p className="text-[length:calc(13px*var(--fs,1))] font-bold text-zinc-900 dark:text-white">{link ? '다른 기기 더 연결하기' : '이 기기에서 연결 만들기'}</p>
           {!pair || left <= 0 ? (
             <button type="button" disabled={busy} onClick={makeCode} className={`${btn} w-full bg-purple-600 text-white`}>{busy ? <Loader2 className="w-4 h-4 animate-spin" /> : null} QR·연결 코드 만들기</button>
           ) : (
             <div className="text-center space-y-2">
-              <img src={pair.qr} alt="기기 연결 QR" className="mx-auto w-44 h-44 rounded-xl bg-white p-1" />
-              <p className="font-mono text-xl font-black tracking-[0.2em] text-zinc-900 dark:text-white select-all">{pair.code.slice(0, 4)}-{pair.code.slice(4)}</p>
+              <img src={pair.qr} alt="기기 연결 QR" className="mx-auto w-full max-w-[11rem] aspect-square rounded-xl bg-white p-1" />
+              <p className="font-mono text-[length:calc(18px*var(--fs,1))] font-black tracking-[0.1em] text-zinc-900 dark:text-white select-all break-all">{pair.code.slice(0, 4)}-{pair.code.slice(4)}</p>
               <p className="text-[length:calc(11px*var(--fs,1))] text-zinc-500 tabular-nums">{Math.floor(left / 60)}:{String(left % 60).padStart(2, '0')} 안에 다른 기기에서 써 주세요</p>
               <button type="button" onClick={() => { try { navigator.clipboard.writeText(pair.code); setCopied(true); setTimeout(() => setCopied(false), 1500); } catch { /* */ } }} className={`${btn} bg-zinc-100 dark:bg-zinc-800`}>{copied ? <Check className="w-3.5 h-3.5 text-emerald-500" /> : <Copy className="w-3.5 h-3.5" />} 코드 복사</button>
             </div>
           )}
-          <p className="text-[length:calc(10.5px*var(--fs,1))] text-zinc-400 leading-snug break-keep">다른 기기 카메라로 QR을 찍거나, 그 기기의 설정 › 기기 연결에 코드를 넣어요. 아이폰 홈 화면 앱은 QR로 열면 사파리로 열려서, 앱에서는 코드를 넣어 주세요.</p>
+          <p className="text-[length:calc(10.5px*var(--fs,1))] text-zinc-400 leading-snug break-keep">다른 기기의 카메라로 QR을 찍거나, 그 기기의 설정 › 기기 연결에 코드를 입력하세요.</p>
         </div>
-        <div className="rounded-2xl bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 p-3 space-y-2">
+        <div className="min-w-0 overflow-hidden rounded-2xl bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 p-3 space-y-2">
           <p className="text-[length:calc(13px*var(--fs,1))] font-bold text-zinc-900 dark:text-white">다른 기기의 코드 넣기</p>
           <div className="flex gap-1.5">
             <input value={input} onChange={(e) => setInput(e.target.value.toUpperCase())} onKeyDown={(e) => { if (e.key === 'Enter') join(); }} placeholder="ABCD-1234" maxLength={9} autoCapitalize="characters" autoComplete="off" className="flex-1 min-w-0 h-9 px-3 rounded-xl bg-zinc-50 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 font-mono text-sm tracking-widest" />

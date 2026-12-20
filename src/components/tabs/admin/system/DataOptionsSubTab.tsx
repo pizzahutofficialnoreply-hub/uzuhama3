@@ -46,6 +46,17 @@ export const DataOptionsSubTab: React.FC<DataOptionsSubTabProps> = ({
         
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
+            <label className="block text-xs font-bold text-zinc-700 dark:text-zinc-300 mb-1">최신 아이폰 기종</label>
+            <input type="text" value={systemEdit.latestIphone || ''} onChange={e => handleChange('latestIphone', e.target.value)} placeholder="예: iPhone 17 Pro"
+              className="w-full bg-zinc-50 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 rounded-xl px-3 py-2 text-xs" />
+          </div>
+          <div>
+            <label className="block text-xs font-bold text-zinc-700 dark:text-zinc-300 mb-1">최신 갤럭시 기종</label>
+            <input type="text" value={systemEdit.latestGalaxy || ''} onChange={e => handleChange('latestGalaxy', e.target.value)} placeholder="예: Galaxy S26 Ultra"
+              className="w-full bg-zinc-50 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 rounded-xl px-3 py-2 text-xs" />
+          </div>
+          <p className="sm:col-span-2 text-[length:calc(11px*var(--fs,1))] text-zinc-500">설정 › 기기 이름 입력칸의 예시로 쓰여요. 1년에 한 번 새 기종으로 바꿔 주세요.</p>
+          <div>
             <label className="block text-xs font-bold text-zinc-700 dark:text-zinc-300 mb-1">앱 버전 (appVersion)</label>
             <input 
               type="text"

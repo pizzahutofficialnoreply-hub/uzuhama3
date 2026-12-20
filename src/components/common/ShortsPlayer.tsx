@@ -333,9 +333,9 @@ export function ShortsPlayer({ items, startIndex, onClose, allLogs, autoNext = f
     touchRef.current = { y: t.clientY, x: t.clientX, t: Date.now(), moved: false };
     setAnimating(false);
     if (longRef.current) window.clearTimeout(longRef.current);
-    // 가장자리(양옆 32%)를 꾹 → 2배속 / 가운데를 꾹 → 메뉴
+    // 가장자리(양옆 40%)를 꾹 → 2배속 / 가운데를 꾹 → 메뉴
     const r = stageRef.current?.getBoundingClientRect();
-    const edge = !!r && (t.clientX - r.left < r.width * 0.32 || r.right - t.clientX < r.width * 0.32);
+    const edge = !!r && (t.clientX - r.left < r.width * 0.4 || r.right - t.clientX < r.width * 0.4);
     longRef.current = window.setTimeout(() => {
       const st = touchRef.current;
       if (!st || st.moved) return;
@@ -436,7 +436,7 @@ export function ShortsPlayer({ items, startIndex, onClose, allLogs, autoNext = f
           {/* 소리 꺼져 있으면 가운데 크게 (누르면 소리 켜짐) */}
           {passThrough && muted && !menuOpen && (
             <div className="absolute left-1/2 top-[18%] -translate-x-1/2 w-max max-w-[86%] px-4 py-2 rounded-2xl bg-black/70 backdrop-blur-md text-[length:calc(13px*var(--fs,1))] font-bold text-center pointer-events-none break-keep">
-              아이폰은 영상을 직접 한 번 눌러야 소리가 켜져요 · 영상에 뜬 소리 버튼을 눌러 주세요
+              영상의 소리 버튼을 눌러 주세요
             </div>
           )}
           {passThrough && (

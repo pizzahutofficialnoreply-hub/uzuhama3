@@ -36,6 +36,25 @@ const SUBTAB_IDS: SystemSubTabId[] = ['overview', 'absence', 'notices', 'decor',
 /** 저장 버튼이 필요한 탭 (설정 값을 고치는 탭만) */
 const EDIT_TABS = new Set<SystemSubTabId>(['absence', 'notices', 'decor', 'maintenance', 'terms', 'data']);
 
+/** 하위 탭의 하위 탭: 긴 화면을 한 번에 하나씩 보여 줌 (고른 것은 이 탭을 다시 열어도 기억) */
+export function Nested({ k, items }: { k: string; items: [string, string, React.ReactNode][] }) {
+  const key = `uzuhama_admin_nested_${k}`;
+  const [cur, setCur] = useState<string>(() => { try { const v = sessionStorage.getItem(key); return items.some((i) => i[0] === v) ? (v as string) : items[0][0]; } catch { return items[0][0]; } });
+  const pick = (v: string) => { setCur(v); try { sessionStorage.setItem(key, v); } catch { /* */ } };
+  const active = items.find((i) => i[0] === cur) || items[0];
+  return (
+    <div className="space-y-5">
+      <div role="tablist" className="flex gap-1.5 overflow-x-auto no-scrollbar -mx-1 px-1 pb-0.5">
+        {items.map(([id, label]) => (
+          <button key={id} type="button" role="tab" aria-selected={active[0] === id} onClick={() => pick(id)}
+            className={`shrink-0 px-3.5 py-1.5 rounded-xl text-[length:calc(12.5px*var(--fs,1))] font-bold cursor-pointer transition-colors ${active[0] === id ? 'bg-purple-600 text-white' : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-300 hover:bg-zinc-200 dark:hover:bg-zinc-700'}`}>{label}</button>
+        ))}
+      </div>
+      {active[2]}
+    </div>
+  );
+}
+
 export function AdminSystemTab({ 
   data, 
   onUpdateSystemConfig 
@@ -93,6 +112,8 @@ export function AdminSystemTab({
     travelEnd: data.system?.travelEnd || '',
     recentVideoUploadDate: data.system?.recentVideoUploadDate || '',
     appVersion: data.system?.appVersion || '1.0.0',
+    latestIphone: data.system?.latestIphone || '',
+    latestGalaxy: data.system?.latestGalaxy || '',
     termsVersion: data.system?.termsVersion || 1,
     ...(data.system?.termsRevision ? { termsRevision: data.system.termsRevision } : {}),
     termsHistory: data.system?.termsHistory || [],
@@ -231,83 +252,75 @@ export function AdminSystemTab({
 
       <p className="-mt-3 px-2 text-[length:calc(12px*var(--fs,1))] text-zinc-500 dark:text-zinc-400 break-keep">{cur.desc}</p>
 
-      {/* 세부 서브탭 렌더링 */}
+      {/* 세부 서브탭 렌더링 (긴 화면은 하위 탭의 하위 탭으로 나눔) */}
       <div className="min-h-[500px] space-y-6">
-        {activeSubTab === 'overview' && (<>
-          <VisitStatsCard />
-          <ReadStatsCard />
-          <WeeklyReportCard />
-          <ClientErrorsCard />
-          <SelfTestCard />
-        </>)}
+        {activeSubTab === 'overview' && (
+          <Nested k="overview" items={[
+            ['visit', '방문자', <VisitStatsCard />],
+            ['reads', 'DB 읽기', <ReadStatsCard />],
+            ['weekly', '주간 리포트', <WeeklyReportCard />],
+            ['errors', '앱 오류', <ClientErrorsCard />],
+            ['selftest', '자체 점검', <SelfTestCard />],
+          ]} />
+        )}
 
         {activeSubTab === 'maintenance' && (
-          <MaintenanceSubTab 
-            systemEdit={systemEdit}
-            handleChange={handleChange}
-            onSave={handleSave}
-            saving={saving}
-          />
+          <Nested k="maintenance" items={[
+            ['master', '점검 켜기', <MaintenanceSubTab section="master" systemEdit={systemEdit} handleChange={handleChange} onSave={handleSave} saving={saving} />],
+            ['regular', '정기 점검', <MaintenanceSubTab section="regular" systemEdit={systemEdit} handleChange={handleChange} onSave={handleSave} saving={saving} />],
+            ['detail', '진행 항목', <MaintenanceSubTab section="detail" systemEdit={systemEdit} handleChange={handleChange} onSave={handleSave} saving={saving} />],
+            ['text', '점검 문구', <MaintenanceSubTab section="text" systemEdit={systemEdit} handleChange={handleChange} onSave={handleSave} saving={saving} />],
+            ['done', '완료 안내', <MaintenanceSubTab section="done" systemEdit={systemEdit} handleChange={handleChange} onSave={handleSave} saving={saving} />],
+            ['links', '링크', <MaintenanceSubTab section="links" systemEdit={systemEdit} handleChange={handleChange} onSave={handleSave} saving={saving} />],
+          ]} />
         )}
 
-        {activeSubTab === 'notices' && (<>
-          <NoticesSubTab 
-            systemEdit={systemEdit}
-            handleChange={handleChange}
-            onSave={handleSave}
-            saving={saving}
-          />
-          <PushNotificationSubTab />
-        </>)}
+        {activeSubTab === 'notices' && (
+          <Nested k="notices" items={[
+            ['mode', '노출 방식', <NoticesSubTab section="mode" systemEdit={systemEdit} handleChange={handleChange} onSave={handleSave} saving={saving} />],
+            ['list', '공지 목록', <NoticesSubTab section="list" systemEdit={systemEdit} handleChange={handleChange} onSave={handleSave} saving={saving} />],
+            ['preface', '일러두기', <NoticesSubTab section="preface" systemEdit={systemEdit} handleChange={handleChange} onSave={handleSave} saving={saving} />],
+            ['push', '웹 푸시', <PushNotificationSubTab />],
+          ]} />
+        )}
 
-        {activeSubTab === 'absence' && (<>
-          <AbsenceHealthSubTab 
-            systemEdit={systemEdit}
-            handleChange={handleChange}
-            onSave={handleSave}
-            saving={saving}
-          />
-          <TestModeCard />
-        </>)}
+        {activeSubTab === 'absence' && (
+          <Nested k="absence" items={[
+            ['absence', '휴방·날짜 지정', <AbsenceHealthSubTab systemEdit={systemEdit} handleChange={handleChange} onSave={handleSave} saving={saving} />],
+            ['test', '생방송 화면 테스트', <TestModeCard />],
+          ]} />
+        )}
 
         {activeSubTab === 'terms' && (
-          <TermsPolicySubTab 
-            systemEdit={systemEdit}
-            handleChange={handleChange}
-            onUpdateSystemConfig={onUpdateSystemConfig}
-            onSave={handleSave}
-            saving={saving}
-          />
+          <Nested k="terms" items={[
+            ['amend', '개정안', <TermsPolicySubTab section="amend" systemEdit={systemEdit} handleChange={handleChange} onUpdateSystemConfig={onUpdateSystemConfig} onSave={handleSave} saving={saving} />],
+            ['original', '원문', <TermsPolicySubTab section="original" systemEdit={systemEdit} handleChange={handleChange} onUpdateSystemConfig={onUpdateSystemConfig} onSave={handleSave} saving={saving} />],
+          ]} />
         )}
 
-        {activeSubTab === 'decor' && (<>
-          <DdayEventsCard value={(systemEdit.events as any) || []} onChange={(v) => handleChange('events', v)} />
-          <TitleDecorCard value={((systemEdit as any).titleDecor as any) || []} onChange={(v) => handleChange('titleDecor' as any, v)} />
-          <OnboardingSubTab
-            systemEdit={systemEdit}
-            handleChange={handleChange}
-            onSave={handleSave}
-            saving={saving}
-            onUpdateSystemConfig={onUpdateSystemConfig}
-          />
-        </>)}
+        {activeSubTab === 'decor' && (
+          <Nested k="decor" items={[
+            ['dday', 'D-DAY·기념일', <DdayEventsCard value={(systemEdit.events as any) || []} onChange={(v) => handleChange('events', v)} />],
+            ['title', '제목 꾸미기', <TitleDecorCard value={((systemEdit as any).titleDecor as any) || []} onChange={(v) => handleChange('titleDecor' as any, v)} />],
+            ['first', '서비스·첫 화면', <OnboardingSubTab systemEdit={systemEdit} handleChange={handleChange} onSave={handleSave} saving={saving} onUpdateSystemConfig={onUpdateSystemConfig} />],
+          ]} />
+        )}
 
-        {activeSubTab === 'automation' && (<>
-          <AutomationSubTab />
-          <DataCheckCard />
-          <SearchTuningCard />
-        </>)}
+        {activeSubTab === 'automation' && (
+          <Nested k="automation" items={[
+            ['auto', '자동화', <AutomationSubTab />],
+            ['check', '데이터 점검', <DataCheckCard />],
+            ['search', '검색 튜닝', <SearchTuningCard />],
+          ]} />
+        )}
 
-        {activeSubTab === 'data' && (<>
-          <AdminSecurityCard />
-          <BackupCard />
-          <DataOptionsSubTab 
-            systemEdit={systemEdit}
-            handleChange={handleChange}
-            onSave={handleSave}
-            saving={saving}
-          />
-        </>)}
+        {activeSubTab === 'data' && (
+          <Nested k="data" items={[
+            ['security', '관리자 보안', <AdminSecurityCard />],
+            ['backup', '백업', <BackupCard />],
+            ['options', '표시·데이터 설정', <DataOptionsSubTab systemEdit={systemEdit} handleChange={handleChange} onSave={handleSave} saving={saving} />],
+          ]} />
+        )}
       </div>
 
       {/* 전체 저장 플로팅 액션 바 (설정을 고치는 탭에서만) */}

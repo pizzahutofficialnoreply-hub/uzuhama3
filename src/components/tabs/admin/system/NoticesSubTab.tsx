@@ -14,13 +14,16 @@ interface NoticesSubTabProps {
   handleChange: (field: keyof SystemConfig, val: any) => void;
   onSave?: () => void;
   saving?: boolean;
+  /** 관리자 하위 탭의 하위 탭: 주어지면 그 부분만 그림 */
+  section?: string;
 }
 
 export const NoticesSubTab: React.FC<NoticesSubTabProps> = ({
   systemEdit,
   handleChange,
   onSave,
-  saving = false
+  saving = false,
+  section,
 }) => {
   const [editingNoticeId, setEditingNoticeId] = useState<string | null>(null);
   const [noticeForm, setNoticeForm] = useState<Partial<NoticeItem>>({ title: '', content: '', type: 'both', dismissMode: 'session' });
@@ -194,9 +197,12 @@ export const NoticesSubTab: React.FC<NoticesSubTabProps> = ({
     setDraggedNoticeIndex(null);
   };
 
+  const show = (id: string) => !section || section === id;
+
   return (
     <div className="space-y-6">
 
+      {show('mode') && (<>
       {/* 1. 기본 글로벌 공지 모드 설정 */}
       <div className="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-2xl p-5 shadow-sm">
         <h3 className="text-base font-bold text-zinc-900 dark:text-white mb-2">공통 공지사항 노출 방식</h3>
@@ -265,6 +271,8 @@ export const NoticesSubTab: React.FC<NoticesSubTabProps> = ({
         )}
       </div>
 
+      {show('list') && (<>
+      </>)}
       {/* 2. 팝업 & 배너 공지사항 목록 관리 */}
       <div className="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-2xl p-5 shadow-sm space-y-4">
         <div className="flex items-center justify-between">
@@ -576,6 +584,8 @@ export const NoticesSubTab: React.FC<NoticesSubTabProps> = ({
         </div>
       </div>
 
+      {show('preface') && (<>
+      </>)}
       {/* 3. 일러두기 (설정 - 정보 탭 안내문) 편집 */}
       <div className="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-2xl p-5 shadow-sm space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
@@ -613,6 +623,7 @@ export const NoticesSubTab: React.FC<NoticesSubTabProps> = ({
         />
       </div>
 
+      </>)}
       {onSave && (
         <div className="flex justify-end pt-2">
           <button

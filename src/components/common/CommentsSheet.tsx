@@ -339,7 +339,7 @@ export function CommentsSheet({ videoId, open, onClose, onSeek, zIndex = 420, fo
               return <div key={c.id} data-cid={c.id} className={c.id === activeId ? '-mx-2 px-2 py-2 rounded-2xl bg-sky-100/80 dark:bg-sky-500/15 transition-colors' : ''}>{th}</div>;
             })}
             {next && state === 'ok' && <div className="py-3 flex justify-center"><Loader2 className="w-5 h-5 animate-spin text-zinc-300" /></div>}
-            <p className="pt-2 pb-4 text-center text-[11px] text-zinc-400">YouTube 댓글 · ⋯ 을 누르면 YouTube에서 답글·좋아요</p>
+            <p className="pt-2 pb-4 text-center text-[11px] text-zinc-400">YouTube 댓글</p>
           </div>
         </motion.div>
       )}

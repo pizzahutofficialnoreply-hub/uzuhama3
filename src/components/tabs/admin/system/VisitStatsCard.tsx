@@ -6,12 +6,15 @@ const API_BASE = (import.meta.env.VITE_VERCEL_API_URL ||
   (typeof window !== 'undefined' && window.location.hostname.endsWith('vercel.app') ? '' : 'https://uzuhama.vercel.app')
 ).replace(/\/+$/, '');
 
-type Day = { day: string; total?: number; new?: number; back?: number; main?: number; beta?: number; app?: number; hours?: Record<string, number> };
+type Day = { day: string; total?: number; new?: number; back?: number; main?: number; beta?: number; main_new?: number; main_back?: number; beta_new?: number; beta_back?: number; app?: number; hours?: Record<string, number> };
+type Scope = 'all' | 'main' | 'beta';
+const SCOPES: [Scope, string][] = [['all', '전체'], ['main', '정식'], ['beta', '베타']];
 
 /** 방문자 수: 기기마다 하루 한 번 센 숫자 (처음 온 기기 · 다시 온 기기) — 최근 30일 */
 export function VisitStatsCard() {
   const [days, setDays] = useState<Day[] | null>(null);
   const [err, setErr] = useState('');
+  const [scope, setScope] = useState<Scope>('all');
   const load = async () => {
     setErr('');
     try {
@@ -23,7 +26,8 @@ export function VisitStatsCard() {
     } catch (e: any) { setErr(String(e?.message || e)); }
   };
   useEffect(() => { void load(); }, []);
-  const list = (days || []).filter((d, i, a) => d.total || a.slice(0, i).some((x) => x.total));
+  const scoped: Day[] | null = days && days.map((d) => (scope === 'all' ? d : { ...d, total: d[scope] || 0, new: d[`${scope}_new` as keyof Day] as number || 0, back: d[`${scope}_back` as keyof Day] as number || 0 }));
+  const list = (scoped || []).filter((d, i, a) => d.total || a.slice(0, i).some((x) => x.total));
   const max = Math.max(1, ...list.map((d) => d.total || 0));
   const sum = (k: keyof Day, n: number) => list.slice(-n).reduce((a, d) => a + (Number(d[k]) || 0), 0);
   const today = list[list.length - 1];
@@ -34,6 +38,11 @@ export function VisitStatsCard() {
         <Users className="w-4 h-4 text-purple-500" />
         <h3 className="font-bold text-sm text-zinc-900 dark:text-white">방문자 수</h3>
         <button type="button" onClick={() => void load()} className="ml-auto inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-zinc-100 dark:bg-zinc-800 text-xs font-semibold cursor-pointer"><RefreshCw className="w-3.5 h-3.5" /> 새로 보기</button>
+      </div>
+      <div className="flex gap-1">
+        {SCOPES.map(([k, l]) => (
+          <button key={k} type="button" onClick={() => setScope(k)} className={`px-3 py-1 rounded-lg text-xs font-semibold cursor-pointer ${scope === k ? 'bg-purple-600 text-white' : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-300'}`}>{l}</button>
+        ))}
       </div>
       <p className="text-[11px] text-zinc-500 break-keep">기기마다 하루 한 번만 세요 (한국 시간 기준 · 이름·기기 정보 없이 숫자만). 검색 로봇·자동 점검은 빼요.</p>
       {err && <p className="text-xs text-red-500">{err}</p>}

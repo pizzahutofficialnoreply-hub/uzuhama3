@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { hapticPattern } from '../utils/haptics';
 import { motion, AnimatePresence } from 'motion/react';
 import { X, Check, Pointer, Compass } from 'lucide-react';
 import type { Tab } from '../types';
@@ -766,6 +767,7 @@ export function Tutorial({ enabled, activeTab, onTabChange, onCloseSettings, aut
   const isAction = Boolean(step.action);
   const nudge = () => {
     setNudgeKey((k) => k + 1);
+    hapticPattern('shake');
   };
   // 직접 해 보는 단계: 강조된 구멍 밖만 막고(누르면 말풍선이 살짝 흔들림), 구멍 안은 실제 화면을 누를 수 있음
   const blockers = isAction && rect

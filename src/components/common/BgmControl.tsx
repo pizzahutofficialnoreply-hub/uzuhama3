@@ -45,7 +45,7 @@ export function BgmControl({ compact = false }: { compact?: boolean }) {
             <div className="mt-3 flex items-center justify-between gap-3">
               <div className="min-w-0">
                 <p className="text-[length:calc(13px*var(--fs,1))] font-medium text-zinc-800 dark:text-zinc-200">앱을 내려도 계속 듣기</p>
-                <p className="text-[length:calc(11px*var(--fs,1))] text-zinc-500 dark:text-zinc-400 break-keep">다른 앱을 쓰거나 화면을 꺼도 재생 · 아이폰은 이걸 켜면 음량 조절이 안 돼서 기기 볼륨으로 맞춰야 해요</p>
+                <p className="text-[length:calc(11px*var(--fs,1))] text-zinc-500 dark:text-zinc-400 break-keep">다른 앱을 쓰거나 화면을 꺼도 재생돼요. 켜 두면 음량은 기기 볼륨으로 맞춰요.</p>
               </div>
               {sw(s.bg, () => setBgm({ bg: !s.bg }), '앱을 내려도 계속 듣기')}
             </div>

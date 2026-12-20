@@ -1,4 +1,5 @@
 import { noteReads } from '../../../utils/readStats';
+import { Nested } from './AdminSystemTab';
 import { CleanupReview } from './CleanupReview';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { collection, doc, getCountFromServer, getDoc, getDocs, limit, onSnapshot, query, setDoc, where } from 'firebase/firestore';
@@ -158,13 +159,23 @@ export function AdminUnlinkedTab({ data, onUpdateLog }: { data: AppData; onUpdat
   );
 
   return (
-    <div className="space-y-4">
-      <CleanupReview data={data} onUpdateLog={onUpdateLog} />
-      <AutoLinkReview key={autoKey} data={data} onUpdateLog={onUpdateLog} />
-      <GameCheckPanel data={data} onSent={() => setAutoKey((k) => k + 1)} />
-      <SheetCheckPanel data={data} />
-      <ReportedIssues onFind={(id, k) => { setKind(k === 'short' ? 'short' : 'video'); setStatus('linked'); setQ(id); setPage(1); }} />
-      <DeadVideos logs={logs} onUpdateLog={onUpdateLog} />
+    <Nested k="unlinked" items={[
+      ['check', '자동 연결 확인', (
+        <div className="space-y-4">
+          <CleanupReview data={data} onUpdateLog={onUpdateLog} />
+          <AutoLinkReview key={autoKey} data={data} onUpdateLog={onUpdateLog} />
+          <GameCheckPanel data={data} onSent={() => setAutoKey((k) => k + 1)} />
+          <SheetCheckPanel data={data} />
+        </div>
+      )],
+      ['issues', '신고·죽은 영상', (
+        <div className="space-y-4">
+          <ReportedIssues onFind={(id, k) => { setKind(k === 'short' ? 'short' : 'video'); setStatus('linked'); setQ(id); setPage(1); }} />
+          <DeadVideos logs={logs} onUpdateLog={onUpdateLog} />
+        </div>
+      )],
+      ['manage', '영상·쇼츠 연동', (
+      <div className="space-y-4">
       <div className="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-2xl p-5 shadow-sm space-y-3">
         <h3 className="text-base font-bold text-zinc-900 dark:text-white flex items-center gap-2">
           <Link2 className="w-4 h-4 text-purple-600 dark:text-purple-400" /> 영상·쇼츠 연동
@@ -310,7 +321,9 @@ export function AdminUnlinkedTab({ data, onUpdateLog }: { data: AppData; onUpdat
         </div>
       )}
       <Pagination currentPage={page} totalPages={totalPages} onChange={setPage} />
-    </div>
+      </div>
+      )],
+    ]} />
   );
 }
 

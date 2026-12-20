@@ -130,7 +130,7 @@ export function HeaderTitle({ decor, events, className, previewDay }: { decor?: 
     return () => window.clearInterval(t);
   }, [themes.length]);
   const dark = typeof document !== 'undefined' && document.documentElement.classList.contains('dark');
-  const base = 'text-xl sm:text-[length:calc(25px*var(--fs,1))] font-extrabold tracking-tight truncate';
+  const base = 'text-xl sm:text-[length:calc(25px*var(--fs,1))] font-extrabold tracking-tight truncate whitespace-nowrap';
 
   // ?titleart=banner&titletext=10주년 으로 그림 미리 보기 (관리자 확인용)
   const pv = (() => { try { const q = new URLSearchParams(window.location.search); const k = q.get('titleart'); return k ? { kind: artFor('', k) as ArtKind, label: q.get('titletext') || '미리 보기', text: q.get('titletext') || undefined } : null; } catch { return null; } })();
@@ -143,7 +143,7 @@ export function HeaderTitle({ decor, events, className, previewDay }: { decor?: 
     const eggKind: EggKind | null = exam ? 'exam' : celebrates(art.kind) ? 'party' : null;
     const eggMsg = (art as any).message || (exam ? (art.label.startsWith('내일') ? '내일 수능, 다들 화이팅!!' : '수능 화이팅!!') : `${art.text || bannerText(art.label)} 축하해요!`);
     const icon = <EventArt kind={art.kind} label={art.label} text={art.text} image={(art as any).image} />;
-    const text = <span className="ea-title-text text-zinc-900 dark:text-white truncate" style={fontStyle}>{TITLE}</span>;
+    const text = <span className="ea-title-text text-zinc-900 dark:text-white truncate whitespace-nowrap" style={fontStyle}>{TITLE}</span>;
     return (
       <h1 className={cn(base, 'flex items-center gap-1.5 min-w-0 !overflow-visible', className)} title={art.label} aria-label={`우주하마 방송 예측 · ${art.label}`}>
         {eggKind && art.kind !== 'party' ? <EggTrigger kind={eggKind} message={eggMsg} sub={exam ? '찍은 것도 다 맞길!' : undefined} label={art.label} hero={exam ? undefined : <EventArt kind={art.kind} label={art.label} text={art.text} image={(art as any).image} />}>{icon}</EggTrigger> : icon}
@@ -170,7 +170,7 @@ export function HeaderTitle({ decor, events, className, previewDay }: { decor?: 
     <h1 className={cn(base, 'relative flex items-center gap-1 min-w-0', className)} title={th.label} aria-label={`우주하마 방송 예측 · ${th.label}`}>
       <span
         key={th.key}
-        className="title-decor-text inline-block truncate"
+        className="title-decor-text inline-block truncate whitespace-nowrap"
         style={{ ...fontStyle, backgroundImage: dark && th.fillDark ? th.fillDark : th.fill, WebkitBackgroundClip: 'text', backgroundClip: 'text', color: 'transparent', WebkitTextFillColor: 'transparent', filter: th.shadow ? `drop-shadow(${th.shadow.split(',')[0]})` : undefined }}
       >
         우주하마 방송 예측

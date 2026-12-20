@@ -33,6 +33,19 @@ export function triggerHaptic(duration: number | number[] = 12): void {
   }
 }
 
+/** 애니메이션에 맞춘 진동 모양 (안드로이드는 길이 패턴만 가능) */
+export const HAPTIC = {
+  /** 좌우로 부르르 떨릴 때 (애니메이션 5번 흔들림에 맞춤) */
+  shake: [14, 30, 14, 30, 14, 30, 10, 30, 8] as number[],
+  /** 고정·완료처럼 '딱' 들어맞을 때 */
+  lock: [18, 40, 10] as number[],
+  /** 당겨서 새로고침이 걸릴 때 */
+  release: [8, 25, 16] as number[],
+  /** 경고·실패 */
+  warn: [30, 50, 30] as number[],
+};
+export function hapticPattern(name: keyof typeof HAPTIC): void { triggerHaptic(HAPTIC[name]); }
+
 // 전역: 버튼·링크 등을 '톡' 눌렀을 때만 진동 (스크롤하려고 손가락을 댔다 끈 건 진동 안 함)
 export function setupGlobalHaptics(): () => void {
   if (typeof window === 'undefined') return () => {};

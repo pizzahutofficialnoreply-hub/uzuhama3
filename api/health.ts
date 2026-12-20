@@ -579,7 +579,7 @@ export default async function handler(req: any, res: any) {
       const hr = `h${new Date(Date.now() + 9 * 3600000).toISOString().slice(11, 13)}`;
       try {
         await db.collection('admin_data').doc(`visits_${kday()}`).set({
-          total: FieldValue.increment(1), [isNew ? 'new' : 'back']: FieldValue.increment(1), [ch]: FieldValue.increment(1),
+          total: FieldValue.increment(1), [isNew ? 'new' : 'back']: FieldValue.increment(1), [ch]: FieldValue.increment(1), [`${ch}_${isNew ? 'new' : 'back'}`]: FieldValue.increment(1),
           ...(body?.pwa === 1 ? { app: FieldValue.increment(1) } : {}), hours: { [hr]: FieldValue.increment(1) },
         }, { merge: true });
       } catch { /* */ }

@@ -128,8 +128,8 @@ export function FloatingBottomNav({
   //   왼쪽 버튼 접힘·검색창 늘어남도 같은 스프링으로 동시에
   // - 올라온 뒤: 높이는 고정. 스크롤로 화면(visualViewport)이 밀려도 그만큼 매 프레임 되돌려 키보드 바로 위에 붙어 있음
   // - 내려갈 때: 같은 스프링으로 함께 내려감
-  // iOS: 레이아웃 뷰포트는 그대로이고 visualViewport 만 줄어듦 → 줄어든 만큼 도크를 위로 이동
-  // Android(interactive-widget=resizes-content): 레이아웃 자체가 줄어 이동량 0 (fixed 도크가 자동으로 키보드 위)
+  // 보이는 영역만 줄어드는 기기: 줄어든 만큼 도크를 위로 이동
+  // 창 높이 자체가 줄어드는 기기(interactive-widget=resizes-content): 줄어든 만큼 되돌려 놓고 같은 스프링으로 올림
   const isIOSDevice = typeof navigator !== 'undefined' &&
     (/iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1));
   const KB_GAP = 10;
@@ -215,12 +215,12 @@ export function FloatingBottomNav({
     let tallest = window.innerHeight;
     let shrunk = false;
     let lastH = window.innerHeight;
-    // 아이폰이 키보드가 뜰 때 '창 높이' 자체를 먼저 줄이는 경우: 고정된 도크가 한 번에 최종 자리로 튐
+    // 키보드가 뜰 때 '창 높이' 자체가 먼저 줄어드는 기기: 고정된 도크가 한 번에 최종 자리로 튐
     // → 줄어든 만큼 되돌려 놓은 뒤 스프링으로 따라 올라오게 (내려갈 때도 반대로)
     const flip = (delta: number) => { kbY.jump(kbY.get() + delta); animate(kbY, 0, KB_SPRING); };
     const onWinResize = () => {
       const h = window.innerHeight;
-      if (isIOSDevice && (document.activeElement === inputRef.current || h > lastH) && Math.abs(h - lastH) > 120 && measureKeyboard() <= 40) {
+      if ((document.activeElement === inputRef.current || h > lastH) && Math.abs(h - lastH) > 120 && measureKeyboard() <= 40) {
         const d = lastH - h; // 줄었으면 +, 늘었으면 -
         flip(d);
         if (d > 0) setIsKeyboardUp(true);
@@ -247,7 +247,7 @@ export function FloatingBottomNav({
       window.removeEventListener('touchcancel', onTouchEnd);
       window.removeEventListener('resize', onWinResize);
     };
-  }, [isSearchActive, syncKeyboard, syncViewportShift, kbY, measureKeyboard, isIOSDevice]);
+  }, [isSearchActive, syncKeyboard, syncViewportShift, kbY, measureKeyboard]);
 
   const resetKeyboardState = useCallback((animated = true) => {
     if (keyboardUpTimerRef.current) clearTimeout(keyboardUpTimerRef.current);

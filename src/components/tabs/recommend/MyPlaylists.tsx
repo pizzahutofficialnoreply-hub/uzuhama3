@@ -53,7 +53,7 @@ export function MyPlaylists({ searchTerm, logs, onNavigateToCalendar }: { search
     return term ? null : (
       <div className="mb-6 px-4 py-3.5 rounded-2xl border border-dashed border-zinc-300 dark:border-zinc-700 text-xs text-zinc-500 dark:text-zinc-400 flex items-center gap-2">
         <Bookmark className="w-4 h-4 text-purple-500 shrink-0" />
-        <span className="flex-1">카드의 <b className="text-zinc-700 dark:text-zinc-200">⋮ › 저장</b>을 누르면 여기에 내 재생목록이 생겨요.</span>
+        <span className="flex-1">저장한 영상이 여기에 모여요.</span>
         <ImportButton />
       </div>
     );
@@ -108,7 +108,7 @@ function MyListCard({ list, isDefault, onOpen }: { list: MyList; isDefault: bool
           </button>
           {list.items.length > 0 && <ItemMenu id={list.id} kind="video" variant="list" noReport title={`${list.name} 재생목록`} shareText={() => shareTextOf(list)} className={CARD_MENU} />}
         </div>
-        <p className={CARD_SUB}>{isDefault ? '저장을 누르면 바로 여기에 담겨요' : `마지막 수정 ${new Date(list.updatedAt).toLocaleDateString('ko-KR')}`}</p>
+        <p className={CARD_SUB}>{isDefault ? '기본 재생목록' : `마지막 수정 ${new Date(list.updatedAt).toLocaleDateString('ko-KR')}`}</p>
         <div className="mt-auto pt-3">
           <button
             type="button"

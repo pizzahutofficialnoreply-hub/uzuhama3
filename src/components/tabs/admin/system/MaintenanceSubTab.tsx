@@ -22,13 +22,16 @@ interface MaintenanceSubTabProps {
   handleChange: (field: keyof SystemConfig, val: any) => void;
   onSave?: () => void;
   saving?: boolean;
+  /** 관리자 하위 탭의 하위 탭: 주어지면 그 부분만 그림 */
+  section?: string;
 }
 
 export const MaintenanceSubTab: React.FC<MaintenanceSubTabProps> = ({
   systemEdit,
   handleChange,
   onSave,
-  saving = false
+  saving = false,
+  section,
 }) => {
   const [newChangeItem, setNewChangeItem] = useState('');
   const [newHistoryTime, setNewHistoryTime] = useState('');
@@ -232,8 +235,11 @@ export const MaintenanceSubTab: React.FC<MaintenanceSubTabProps> = ({
   const isEndPassed = endStr && new Date(endStr).getTime() <= nowMs;
   const isCurrentlyScheduled = startStr && new Date(startStr).getTime() > nowMs;
 
+  const show = (id: string) => !section || section === id;
+
   return (
     <div className="space-y-6">
+      {show('master') && (<>
       {/* 1. 점검 마스터 토글 및 실시간 상태 카드 */}
       <div className="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-2xl p-5 shadow-sm">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-zinc-100 dark:border-zinc-800">
@@ -331,6 +337,8 @@ export const MaintenanceSubTab: React.FC<MaintenanceSubTabProps> = ({
         </div>
       </div>
 
+      {show('regular') && (<>
+      </>)}
       {/* 2. 정기 점검 (알람처럼 예약 설정: 매주 / 격주 / N주마다 요일 & 시간) */}
       <div className="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-2xl p-5 shadow-sm">
         <div className="flex items-center justify-between pb-3 border-b border-zinc-100 dark:border-zinc-800">
@@ -461,6 +469,8 @@ export const MaintenanceSubTab: React.FC<MaintenanceSubTabProps> = ({
         )}
       </div>
 
+      {show('detail') && (<>
+      </>)}
       {/* 3. [핵심] 점검 중 공지 상세 항목 사전 설정 (미리 설정) */}
       <div className="bg-white dark:bg-zinc-900 border border-purple-200 dark:border-purple-900/50 rounded-2xl p-5 shadow-sm space-y-5">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-purple-100 dark:border-purple-950">
@@ -677,6 +687,8 @@ export const MaintenanceSubTab: React.FC<MaintenanceSubTabProps> = ({
         </div>
       </div>
 
+      {show('text') && (<>
+      </>)}
       {/* 4. 점검 공지 제목 및 본문 (마크다운 편집 / 실시간 렌더링 미리보기 탭) */}
       <div className="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-2xl p-5 shadow-sm space-y-4">
         <div className="flex items-center justify-between">
@@ -792,6 +804,8 @@ export const MaintenanceSubTab: React.FC<MaintenanceSubTabProps> = ({
         )}
       </div>
 
+      {show('done') && (<>
+      </>)}
       {/* 5. 점검 완료 요약 공지 (완료 후 익일 0시까지 자동 표시) */}
       <div className="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-2xl p-5 shadow-sm space-y-4">
         <div className="flex items-center gap-2">
@@ -858,6 +872,8 @@ export const MaintenanceSubTab: React.FC<MaintenanceSubTabProps> = ({
         </div>
       </div>
 
+      {show('links') && (<>
+      </>)}
       {/* 6. 점검 공지 관련 링크 버튼 목록 */}
       <div className="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-2xl p-5 shadow-sm space-y-4">
         <div className="flex items-center justify-between">
@@ -922,6 +938,7 @@ export const MaintenanceSubTab: React.FC<MaintenanceSubTabProps> = ({
         )}
       </div>
 
+      </>)}
       {/* 하단 저장 버튼 */}
       {onSave && (
         <div className="flex justify-end pt-2">

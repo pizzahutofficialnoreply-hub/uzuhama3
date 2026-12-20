@@ -362,7 +362,6 @@ function SummaryView({ d, onSeek, onSearch, spoil = false, date, gameItems, skip
 
       {chapters.length > 0 ? (
         <Section icon={<BookOpen className="w-3.5 h-3.5" />} title="흐름 · 이야기별 요약">
-          <p className="text-[length:calc(11px*var(--fs,1))] text-zinc-400 -mt-1 break-keep">글을 누르면 그 사이에 있었던 일을 정확한 시간과 함께 볼 수 있어요.</p>
           <ol className="relative space-y-2.5 pl-4 before:absolute before:left-[5px] before:top-2 before:bottom-2 before:w-px before:bg-zinc-200 dark:before:bg-zinc-700">
             {chapters.map((c, i) => (
               <Flow key={i} from={c.from} to={chapters[i + 1]?.from ?? c.to} shownTo={c.to} title={c.title} game={c.game} summary={c.summary} scenes={scenes} spoil={spoil && i > 0} dot onSeek={onSeek} onSearch={onSearch} />

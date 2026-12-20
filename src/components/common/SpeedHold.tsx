@@ -8,7 +8,7 @@
  */
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ChevronsRight, ArrowDown, Lock } from 'lucide-react';
-import { triggerHaptic, iosHaptic } from '../../utils/haptics';
+import { triggerHaptic, iosHaptic, hapticPattern } from '../../utils/haptics';
 
 type Hint = null | 'lock' | 'release-lock' | 'end' | 'release-end';
 const PULL_PX = 60;
@@ -40,7 +40,7 @@ export function useSpeedHold(command: (func: string, args?: any[]) => void) {
     if (!st.current) return false;
     st.current = null;
     const h = hintRef.current;
-    if (h === 'release-lock') setLocked(true);
+    if (h === 'release-lock') { setLocked(true); hapticPattern('lock'); }
     else if (h === 'release-end' || !lockedRef.current) { setLocked(false); command('setPlaybackRate', [1]); setRate(1); }
     setHint(null);
     return true;
