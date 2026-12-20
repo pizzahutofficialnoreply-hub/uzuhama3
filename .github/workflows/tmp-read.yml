@@ -1,8 +1,0 @@
-name: tmp-read
-on: workflow_dispatch
-jobs:
-  r:
-    runs-on: ubuntu-latest
-    steps:
-      - run: |
-          curl -s -L -m 60 "https://uzuhama.web.app/api/videos/search-index?ai=status&cb=$RANDOM" | sed 's#https\?://[^" ]*vercel[^" ]*#[hidden]#g' | head -c 3000 | sed 's/^/RES /'
