@@ -1232,22 +1232,6 @@ export function SettingsView({
             </button>
           )}
 
-          <a 
-            href="https://hushed-sailboat-ece.notion.site/d176b75d9cf94efbb96f5e5168bbe18a?source=copy_link"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="w-full flex items-center justify-between p-3.5 sm:p-4 text-left hover:bg-zinc-100/80 dark:hover:bg-zinc-800/50 transition-colors"
-          >
-            <div className="flex items-center gap-3">
-              <BookOpen className="w-5 h-5 text-zinc-600 dark:text-zinc-300" />
-              <div>
-                <span className="text-sm font-semibold text-zinc-900 dark:text-white">사이트 안내</span>
-                <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">우주하마 방송 통계 안내 및 가이드 문서</p>
-              </div>
-            </div>
-            <ExternalLink className="w-4 h-4 text-zinc-400" />
-          </a>
-
           {/* 우주하마 공식 채널 링크 */}
           <div>
             <button 
@@ -1327,97 +1311,6 @@ export function SettingsView({
                         <ExternalLink className="w-3.5 h-3.5 text-purple-400" />
                       </a>
                     )}
-                  </div>
-                </motion.div>
-              )}
-            </AnimatePresence>
-          </div>
-
-          {/* 데이터 안내 및 주의사항 (경고문) */}
-          <div>
-            <button 
-              type="button"
-              onClick={() => setActiveSection(activeSection === 'disclaimer' ? null : 'disclaimer')}
-              data-settings-section="disclaimer"
-              className="w-full flex items-center justify-between p-3.5 sm:p-4 text-left hover:bg-zinc-100/80 dark:hover:bg-zinc-800/50 transition-colors"
-            >
-              <div className="flex items-center gap-3">
-                <AlertCircle className="w-5 h-5 text-zinc-600 dark:text-zinc-300" />
-                <span className="text-sm font-semibold text-zinc-900 dark:text-white">데이터 · 예측 · AI 안내</span>
-              </div>
-              <ChevronRight className={cn("w-4 h-4 text-zinc-400 transition-transform duration-200", activeSection === 'disclaimer' && "rotate-90")} />
-            </button>
-
-            <AnimatePresence initial={false}>
-              {activeSection === 'disclaimer' && (
-                <motion.div 
-                  key="settings-accordion-disclaimer"
-                  initial={{ opacity: 0, height: 0 }}
-                  animate={{ opacity: 1, height: 'auto' }}
-                  exit={{ opacity: 0, height: 0 }}
-                  transition={{ duration: 0.28, ease: [0.32, 0.72, 0, 1] }}
-                  className="overflow-hidden"
-                >
-                  <div className="px-4 pb-4 pt-2 text-xs text-zinc-600 dark:text-zinc-400 leading-relaxed bg-white/50 dark:bg-black/30 border-t border-zinc-200/50 dark:border-zinc-800/50 space-y-2">
-                    <p>※ 본 데이터는 <b>{firstYear}년 이후</b> 방송 데이터만 포함하며, 실제 방송 일정과 다를 수 있는 통계적 예측치예요.</p>
-                    <p>※ 본 사이트는 사용자 설정(테마, 알림 설정 등) 유지를 위해 브라우저 로컬 저장소를 일부 사용해요.</p>
-                    <p>※ 치지직 및 유튜브 데이터는 공용 API 및 공식 채널 공개 정보를 바탕으로 정기 수집/분석돼요.</p>
-                    <p>※ 유튜브 영상·썸네일·제목은 <b>YouTube API 서비스</b>로 가져와요. 이용하시면 <a href="https://www.youtube.com/t/terms" target="_blank" rel="noopener noreferrer" className="underline">YouTube 서비스 약관</a>과 <a href="https://policies.google.com/privacy" target="_blank" rel="noopener noreferrer" className="underline">Google 개인정보처리방침</a>이 함께 적용돼요.</p>
-                    <p>※ 유튜브 계정을 연결했다면 <a href="https://myaccount.google.com/permissions" target="_blank" rel="noopener noreferrer" className="underline">Google 계정 › 보안 › 서드 파티 연결</a>에서 언제든 연결을 끊을 수 있어요.</p>
-                    <p className="font-bold text-zinc-800 dark:text-zinc-200">※ 본 서비스는 우주하마 본인, 치지직(CHZZK), YouTube·Google과 어떠한 제휴 관계도 없는 비공식·비영리 팬 프로젝트예요. YouTube는 Google LLC의 상표예요.</p>
-                    <p>※ <b>AI 영상 요약 · AI 검색 · 패치노트 요약</b>은 Google Gemini가 영상과 글을 보고 정리한 내용이에요.</p>
-                    <p className="font-bold text-zinc-800 dark:text-zinc-200">※ AI는 실수할 수 있어요. 중요한 내용은 영상에서 직접 확인해 주세요.</p>
-                    <p>※ 틀린 요약은 ⋮ › 신고 › 'AI 영상 요약이 틀려요'로 알려 주시면 고칠게요. AI 검색은 설정 › 보기·정렬·검색 › 검색 도우미에서 끌 수 있어요.</p>
-                  </div>
-                </motion.div>
-              )}
-            </AnimatePresence>
-          </div>
-
-
-
-          {/* 폰트 출처 및 라이선스 안내 */}
-          <div>
-            <button
-              type="button"
-              onClick={() => setActiveSection(activeSection === 'fontLicense' ? null : 'fontLicense')}
-              data-settings-section="fontLicense"
-              className="w-full flex items-center justify-between p-3.5 sm:p-4 text-left hover:bg-zinc-100/80 dark:hover:bg-zinc-800/50 transition-colors"
-            >
-              <div className="flex items-center gap-3">
-                <Type className="w-5 h-5 text-zinc-600 dark:text-zinc-300" />
-                <span className="text-sm font-semibold text-zinc-900 dark:text-white">폰트 출처 및 라이선스</span>
-              </div>
-              <ChevronRight className={cn("w-4 h-4 text-zinc-400 transition-transform duration-200", activeSection === 'fontLicense' && "rotate-90")} />
-            </button>
-
-            <AnimatePresence initial={false}>
-              {activeSection === 'fontLicense' && (
-                <motion.div 
-                  key="settings-accordion-font-license"
-                  initial={{ opacity: 0, height: 0 }}
-                  animate={{ opacity: 1, height: 'auto' }}
-                  exit={{ opacity: 0, height: 0 }}
-                  transition={{ duration: 0.28, ease: [0.32, 0.72, 0, 1] }}
-                  className="overflow-hidden"
-                >
-                  <div className="px-4 pb-4 pt-2 text-xs text-zinc-600 dark:text-zinc-400 leading-relaxed bg-white/50 dark:bg-black/30 border-t border-zinc-200/50 dark:border-zinc-800/50 space-y-2">
-                    <p className="font-bold text-zinc-900 dark:text-zinc-100 text-sm">배달의민족 한나체 Pro & 한나체 Air</p>
-                    <p>• <b>서체 제공:</b> (주)우아한형제들 (Woowa Brothers Corp.)</p>
-                    <p>• <b>사용 영역:</b> 제목/헤드라인 (한나체 Pro), 본문/줄글 (한나체 Air)</p>
-                    <p>• <b>라이선스:</b> SIL Open Font License (OFL-1.1) / 무료 이용</p>
-                    <p>• <b>라이선스 전문 요약:</b> 배달의민족 한나체의 지적재산권은 (주)우아한형제들에 있어요. 개인 및 기업 사용자를 포함한 모든 사용자에게 무료로 제공되며 자유롭게 수정하고 재배포할 수 있어요. (단, 폰트 파일 자체를 유료로 판매하는 행위는 금지돼요.)</p>
-                    <div className="pt-1">
-                      <a 
-                        href="https://www.woowahan.com/#/fonts" 
-                        target="_blank" 
-                        rel="noreferrer" 
-                        className="inline-flex items-center gap-1 text-purple-600 dark:text-purple-400 font-semibold hover:underline"
-                      >
-                        <span>우아한형제들 글꼴 공식 사이트 방문</span>
-                        <ExternalLink className="w-3.5 h-3.5" />
-                      </a>
-                    </div>
                   </div>
                 </motion.div>
               )}

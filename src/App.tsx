@@ -801,8 +801,7 @@ function MainApp() {
         return true;
       }
       if (rawPath.includes('폰트') || rawPath.includes('라이선스') || pathLower.includes('font')) {
-        setSettingsInitialSection('fontLicense');
-        setIsSettingsOpen(true);
+        window.open('/licenses', '_blank');
         return true;
       }
       if (rawPath.includes('약관') || pathLower.includes('terms')) {
