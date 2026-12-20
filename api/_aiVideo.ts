@@ -957,7 +957,7 @@ async function runAiVideoStepInner(db: any, opts: { kind?: string } = {}): Promi
           const skipChunk = !smaller && tries >= 2;
           await ref.set({ ...base, pos: skipChunk ? end : pos, segSec: smaller ? Math.max(MIN_SEG_SEC, Math.floor(segSec / 2)) : segSec, tries: skipChunk || smaller ? 0 : tries, status: 'partial', ...(skipChunk ? { skipped: [...(cur?.skipped || []), [start, end]].slice(-50) } : {}) }, { merge: true });
         } else {
-          await ref.set({ ...base, tries, status: /Video unavailable|private video|INVALID_ARGUMENT|PERMISSION_DENIED|not supported/i.test(msg) && tries >= 2 ? 'skip' : 'error' }, { merge: true });
+          await ref.set({ ...base, tries, status: (/PERMISSION_DENIED|Video unavailable|private video/i.test(msg) || (/INVALID_ARGUMENT|not supported/i.test(msg) && tries >= 2)) ? 'skip' : 'error' } // 이 영상은 AI 가 볼 수 없는 것(403)이라 한 번에 건너뛰고 다음 영상으로 (두 번씩 2시간 기다리지 않게), { merge: true });
         }
         await release({ lastError: msg, calls: calls + 1 });
         return { error: msg, id: item.id };

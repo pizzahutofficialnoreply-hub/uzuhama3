@@ -406,7 +406,7 @@ export function CommentsPreview({ videoId, onOpen, className = '', time = -1, pl
   const cur = due;
   const c = cur ? cur.c : list?.[i % Math.max(1, n)];
   const body = cur ? cur.text : c?.text || '';
-  const mm = cur ? `${Math.floor(cur.t / 60)}:${String(cur.t % 60).padStart(2, '0')}` : '';
+  const mm = cur ? (cur.t >= 3600 ? `${Math.floor(cur.t / 3600)}:${String(Math.floor((cur.t % 3600) / 60)).padStart(2, '0')}:${String(cur.t % 60).padStart(2, '0')}` : `${Math.floor(cur.t / 60)}:${String(cur.t % 60).padStart(2, '0')}`) : '';
   return (
     <button type="button" onClick={() => onOpen(c?.id || '')} className={`w-full text-left rounded-2xl bg-zinc-100 dark:bg-zinc-800/70 px-3.5 py-3 cursor-pointer active:opacity-80 ${className}`} aria-label="댓글 보기">
       <div className="flex items-center gap-2">
