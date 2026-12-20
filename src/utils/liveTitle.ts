@@ -24,6 +24,6 @@ export function gamesLabel(log: any): string {
 export function liveTitle(title: string | undefined | null, date: string | undefined | null, games?: string): string {
   const t = String(title || '').trim();
   if (t && !isGenericLiveTitle(t)) return t;
-  if (games) return games;
+  if (games) return `${games} 생방송`;
   return date ? `${String(date).slice(0, 10).replace(/-/g, '.')} 생방송` : '생방송';
 }

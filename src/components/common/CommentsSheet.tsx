@@ -288,7 +288,7 @@ export function CommentsSheet({ videoId, open, onClose, onSeek, zIndex = 420, fo
     if (order === 'time') return items;
     const ok = items.filter((c) => !isOffensive(c.text));
     if (order === 'relevance') return ok;
-    return ok.filter((c) => tagTime(c.text) >= 0).sort((a, b) => tagTime(a.text) - tagTime(b.text) || b.likes - a.likes);
+    return ok.filter((c) => tagTime(c.text) >= 0).sort((a, b) => tagTime(b.text) - tagTime(a.text) || b.likes - a.likes); // 큰 시간이 위, 0:00 이 맨 아래
   }, [items, order]);
   // 시간순: 시간표시 댓글이 모일 때까지 몇 쪽 더 받아 옴 (최대 400개)
   useEffect(() => {
@@ -297,8 +297,8 @@ export function CommentsSheet({ videoId, open, onClose, onSeek, zIndex = 420, fo
   // 시간순: 재생 위치에 맞는 댓글 강조 + 따라가기 (사용자가 만지는 중엔 멈춤)
   const activeId = useMemo(() => {
     if (order !== 'tag' || time < 0) return '';
-    let id = '';
-    for (const c of shown) { if (tagTime(c.text) <= time + 1) id = c.id; else break; }
+    let id = ''; let best = -1;
+    for (const c of shown) { const t = tagTime(c.text); if (t <= time + 1 && t > best) { best = t; id = c.id; } }
     return id;
   }, [order, time, shown]);
   const touched = useRef(0);
@@ -388,25 +388,23 @@ export function CommentsPreview({ videoId, onOpen, className = '', time = -1, pl
         }
       }
       tls.sort((a, b) => a.t - b.t);
-      setTl(tls.length >= 3 ? tls : []);
+      setTl(tls);
       setList(top); setTotal(p.total);
       if (p.error && !top.length) setOff(true);
     }).catch(() => { if (alive) setOff(true); });
     return () => { alive = false; };
   }, [videoId]);
-  const useTl = tl.length >= 3;
-  const n = useTl ? tl.length : list?.length || 0;
-  const follow = useTl && playing && time >= 0;
+  const n = list?.length || 0;
+  // 평소엔 베스트 댓글이 돌아가고, 시간 댓글은 그 시각 10초 전에 바로 나왔다가 지나면 사라짐
+  const due = playing && time >= 0 ? [...tl].reverse().find((x) => time >= x.t - 10 && time <= x.t + 5) || null : null;
   useEffect(() => {
-    if (n < 2 || follow) return;
+    if (n < 2 || due) return;
     const h = window.setInterval(() => setI((x) => (x + 1) % n), 4200);
     return () => window.clearInterval(h);
-  }, [n, follow]);
+  }, [n, due]);
   if (off) return null;
-  let idx = i;
-  if (follow) { idx = 0; for (let k = 0; k < tl.length; k++) { if (tl[k].t <= time + 1) idx = k; else break; } }
-  const cur = useTl ? tl[idx % n] : null;
-  const c = cur ? cur.c : list?.[i];
+  const cur = due;
+  const c = cur ? cur.c : list?.[i % Math.max(1, n)];
   const body = cur ? cur.text : c?.text || '';
   const mm = cur ? `${Math.floor(cur.t / 60)}:${String(cur.t % 60).padStart(2, '0')}` : '';
   return (

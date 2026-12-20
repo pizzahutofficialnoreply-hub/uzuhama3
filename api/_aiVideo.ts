@@ -963,8 +963,11 @@ async function runAiVideoStepInner(db: any, opts: { kind?: string } = {}): Promi
         return { error: msg, id: item.id };
       }
       const scenes = [...(cur?.scenes || []), ...r.scenes].sort((a: Scene, b: Scene) => a.t - b.t).slice(0, 1200);
-      const games = [...(cur?.games || [])];
-      [...(item.games || []).map((n) => ({ name: n, ko: n })), ...r.games].forEach((g: any) => { if (!games.some((x: any) => slug(x.name) === slug(g.name) || slug(x.ko || '') === slug(g.name))) games.push(g); });
+      // 방송 기록에 게임이 연결돼 있으면 그 게임만 (AI 가 화면에서 짐작한 다른 이름으로 새 게임이 생기지 않게)
+      const linked = (item.games || []).filter(Boolean);
+      const isLinked = (g: any) => linked.some((n) => slug(n) === slug(g.name) || slug(n) === slug(g.ko || ''));
+      const games = [...(cur?.games || [])].filter((g: any) => !linked.length || isLinked(g));
+      [...linked.map((n) => ({ name: n, ko: n })), ...(linked.length ? [] : r.games)].forEach((g: any) => { if (!games.some((x: any) => slug(x.name) === slug(g.name) || slug(x.ko || '') === slug(g.name))) games.push(g); });
       const next = {
         id: item.id, title: item.title, kind: item.kind, publishedAt: item.publishedAt, duration: dur, desc, tl,
         segSec, pos: whole ? dur : end, seg: (cur?.parts?.length || 0) + 1, segTotal: (cur?.parts?.length || 0) + 1 + (whole ? 0 : Math.ceil(Math.max(0, dur - end) / segSec)),
@@ -1684,11 +1687,13 @@ export async function aiVerify(db: any, q: string) {
 - 귀신·괴물은 화면에 실제로 보여야 함 (소리·그림자·착각·"귀신인가?" 하는 말만으로는 아님)
 - 갑툭튀·점프스케어는 무언가 갑자기 튀어나와 놀라게 하는 순간
 있으면 원본 영상 기준 정확한 시작 시각과 무슨 장면인지 한 문장. 없으면 found 를 false.
-JSON 으로만: {"found":true,"moments":[{"t":"MM:SS 또는 H:MM:SS","d":"한 문장"}]}`;
+- 시각은 그 장면이 시작되는 순간으로, 실제와 5초 넘게 어긋나면 안 됨. 확실하지 않으면 넣지 말고 found 를 false.
+- 검색어의 핵심 요소(누가·무엇을·어떤 상황)가 하나라도 빠지면 맞는 장면이 아님.
+JSON 으로만: {"found":true,"moments":[{"t":"MM:SS 또는 H:MM:SS","d":"한 문장","c":0~1 확신 정도}]}`;
     try {
-      const { text, model } = await gen([...parts, { text: prompt }], true, 45000, MODELS, { _nextOnTimeout: true });
+      const { text, model } = await gen([...parts, { text: prompt }], true, 45000, [...new Set([...FLASH, ...MODELS])], { _nextOnTimeout: true }); // 확인은 정확한 모델부터
       const out = parseJson(text);
-      let moments = (Array.isArray(out.moments) ? out.moments : []).map((m: any) => ({ t: toSec(m?.t), d: String(m?.d || '').slice(0, 140) })).filter((m: any) => Number.isFinite(m.t) && m.d);
+      let moments = (Array.isArray(out.moments) ? out.moments : []).map((m: any) => ({ t: toSec(m?.t), d: String(m?.d || '').slice(0, 140), c: Number(m?.c ?? 1) })).filter((m: any) => Number.isFinite(m.t) && m.d && !(m.c < 0.7));
       // 클립 기준으로 답했으면 원본 기준으로
       if (!whole && wins.length && moments.length && moments.every((m: any) => m.t < wins[0][0])) moments = moments.map((m: any) => ({ ...m, t: m.t + wins[0][0] }));
       return { id: c.id, title: c.title, kind: c.kind, found: out.found !== false && moments.length > 0, moments: moments.slice(0, 3).map((m: any) => ({ ...m, t: Math.round(m.t) })), model };

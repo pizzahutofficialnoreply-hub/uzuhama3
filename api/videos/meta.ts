@@ -167,7 +167,13 @@ async function comments(req: any, res: any) {
     const items = vid
       ? (j.items || []).map((t: any) => ({ ...c(t?.snippet?.topLevelComment?.snippet, t?.snippet?.topLevelComment?.id || t.id), replyCount: Number(t?.snippet?.totalReplyCount) || 0,
           // 첫 답글 하나는 바로 보이게 (유튜브처럼) · 나머지는 '답글 더보기'
-          first: (t?.replies?.comments || []).slice(-1).map((x: any) => c(x?.snippet, x.id))[0] || null }))
+          first: (() => {
+            // 원댓글에 바로 단 답글 (답글에 단 답글은 '@이름' 으로 시작하니 건너뜀)
+            const rs: any[] = t?.replies?.comments || [];
+            const direct = rs.find((x) => !/^\s*(<a[^>]*>)?\s*@/.test(String(x?.snippet?.textDisplay || '')));
+            const pick = direct;
+            return pick ? c(pick.snippet, pick.id) : null;
+          })() }))
       : (j.items || []).map((x: any) => c(x?.snippet, x.id)).reverse();
     res.setHeader('Cache-Control', 'public, s-maxage=1800, stale-while-revalidate=86400');
     return res.status(200).json({ items, next: j.nextPageToken || '', ...(total != null ? { total } : {}) });
