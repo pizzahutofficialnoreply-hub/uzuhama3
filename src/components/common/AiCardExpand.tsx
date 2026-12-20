@@ -91,6 +91,13 @@ function finalRect(): Rect {
 const WIDE_FROM = { x: 0, y: 24, scale: 0.96, opacity: 0, clipPath: 'inset(0px 0px 0px 0px round 0px)' };
 const WIDE_OPEN = { x: 0, y: 0, scale: 1, opacity: 1, clipPath: 'inset(0px 0px 0px 0px round 0px)' };
 
+/** PC: 팝업이 아니라 '창'처럼 — 누른 카드 자리에서 창이 그대로 커지며(가운데 기준) 열리고, 닫을 땐 그 카드로 줄어듦 */
+function pcFrom(f: Rect, to: Rect) {
+  const s = Math.min(1, Math.max(0.12, f.width / to.width));
+  return { x: f.left + f.width / 2 - (to.left + (to.width * s) / 2), y: f.top + f.height / 2 - (to.top + (to.height * s) / 2), scale: s, opacity: 0.2, clipPath: 'inset(0px 0px 0px 0px round 0px)' };
+}
+const PC_T = { duration: 0.46, ease: [0.22, 0.8, 0.2, 1] } as const;
+
 /** 카드 자리(from)를 펼친 화면(to) 기준의 변환으로: 폭을 맞춰 같은 비율로 줄이고 위(상태 표시줄 칸)·아래는 잘라서 원래 카드 모양 */
 function fromTransform(f: Rect, to: Rect, safeTop: number, radius = 24) {
   const s = Math.max(0.05, f.width / to.width);
@@ -180,6 +187,8 @@ function CardLayer({ logs, level }: { logs?: Record<string, any>; level: number 
   const dragRadius = useTransform(dragY, [0, 120], [0, 28]);
   const shadeOpacity = useTransform(dragY, [0, 400], [1, 0.25]);
   const scrollEl = useRef<HTMLDivElement | null>(null);
+  /** PC: 영상 · 제목 · 댓글 · 요약을 한 칸에 묶어 통째로 스크롤 (영상도 같이 올라감) */
+  const colRef = useRef<HTMLDivElement | null>(null);
   // 카드 안(따로 스크롤되는 칸)에서는 아이폰이 '늦게 불러오기(lazy)' 그림을 제때 안 불러와 썸네일이 비는 일이 있어서 바로 불러옴
   useEffect(() => {
     const root = scrollEl.current;
@@ -229,7 +238,7 @@ function CardLayer({ logs, level }: { logs?: Record<string, any>; level: number 
         setParentT((p: any) => p || { ...prev, fromShorts: true });
         setT({ ...e.detail, from: prev.from, src: prev.src });
         setData(null); setPlay({ t: typeof e.detail?.start === 'number' ? e.detail.start : 0 }); setBodyReady(true);
-        window.setTimeout(() => scrollEl.current?.scrollTo({ top: 0 }), 0);
+        window.setTimeout(() => { scrollEl.current?.scrollTo({ top: 0 }); colRef.current?.scrollTo({ top: 0 }); }, 0);
         return;
       }
       // 썸네일 자리에서 재생 중이던 같은 영상을 다시 펼치면 재생은 그대로
@@ -305,6 +314,14 @@ function CardLayer({ logs, level }: { logs?: Record<string, any>; level: number 
         L.style.transform = `translate(${x}px, ${y}px)`;
         L.style.width = `${r.width}px`; L.style.height = `${r.height}px`;
         L.style.borderRadius = radius;
+        // PC: 영상이 스크롤 칸 밖(위·아래)으로 나가면 잘라서 창 바깥으로 안 튀어나오게
+        const col = t ? colRef.current : null;
+        if (col) {
+          const c = col.getBoundingClientRect();
+          const top = Math.max(0, c.top - r.top), bottom = Math.max(0, r.bottom - c.bottom);
+          L.style.clipPath = top || bottom ? `inset(${top}px 0px ${bottom}px 0px)` : '';
+          L.style.visibility = top >= r.height || bottom >= r.height ? 'hidden' : '';
+        } else { L.style.clipPath = ''; L.style.visibility = ''; }
       }
       raf = requestAnimationFrame(tick);
     };
@@ -413,7 +430,7 @@ function CardLayer({ logs, level }: { logs?: Record<string, any>; level: number 
     if (!parentT) return;
     const p = parentT; setParentT(null);
     setT(p); setData(null); setPlay({ t: 0 }); setBodyReady(true);
-    scrollEl.current?.scrollTo({ top: 0, behavior: 'smooth' });
+    scrollEl.current?.scrollTo({ top: 0, behavior: 'smooth' }); colRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
   };
   const toggleSpoil = () => setSpoil((v) => { try { localStorage.setItem(SPOIL_KEY, v ? '0' : '1'); } catch { /* */ } return !v; });
   const ready = data?.found && !data.pending && !data.compilation;
@@ -460,9 +477,9 @@ function CardLayer({ logs, level }: { logs?: Record<string, any>; level: number 
           </motion.div>
           <motion.div
             role="dialog" aria-modal="true" aria-label={`${t.title} · 펼쳐 보기`} data-testid="ai-card"
-            initial={to.wide ? WIDE_FROM : fromTransform(t.from, to, safeTop + BAR_H)}
-            animate={to.wide ? (closing ? WIDE_FROM : WIDE_OPEN) : closing ? fromTransform(back.current || t.from, to, safeTop + BAR_H) : OPEN_SHAPE}
-            transition={closing ? CLOSE_T : OPEN_T}
+            initial={to.pc ? pcFrom(t.from, to) : to.wide ? WIDE_FROM : fromTransform(t.from, to, safeTop + BAR_H)}
+            animate={to.pc ? (closing ? pcFrom(back.current || t.from, to) : WIDE_OPEN) : to.wide ? (closing ? WIDE_FROM : WIDE_OPEN) : closing ? fromTransform(back.current || t.from, to, safeTop + BAR_H) : OPEN_SHAPE}
+            transition={to.pc ? { ...PC_T, duration: closing ? 0.36 : PC_T.duration } : closing ? CLOSE_T : OPEN_T}
             onAnimationComplete={finish}
             style={{ top: to.top, left: to.left, width: to.width, height: to.height, transformOrigin: '0 0', willChange: 'transform, clip-path' }}
             className="fixed"
@@ -471,7 +488,7 @@ function CardLayer({ logs, level }: { logs?: Record<string, any>; level: number 
            <motion.div className={`dark absolute inset-0 overflow-hidden bg-black text-white flex ${to.wide ? 'flex-row' : 'flex-col'}`} style={{ y: dragY, scale: dragScale, borderRadius: to.pc ? 24 : dragRadius, transformOrigin: '50% 0%', ...(to.pc ? { background: '#0c0c0e', boxShadow: '0 30px 80px -20px rgba(0,0,0,.8), 0 0 0 1px rgba(255,255,255,.08)' } : {}) }}>
             {to.wide && <button type="button" data-tour="card-close" onClick={close} className="absolute z-30 right-[calc(env(safe-area-inset-right,0px)+10px)] top-2.5 w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 text-white flex items-center justify-center cursor-pointer" aria-label="닫기"><X className="w-4 h-4" /></button>}
             {/* 넓은 화면: 영상·자막을 왼쪽 칸으로 묶음 (좁은 화면에선 그대로 위에서 아래로) */}
-            <div className={to.pc ? 'flex flex-1 min-w-0 min-h-0' : 'contents'}><div className={to.pc ? 'flex flex-col flex-1 min-w-0 min-h-0' : 'contents'}>
+            <div className={to.pc ? 'flex flex-1 min-w-0 min-h-0' : 'contents'}><div ref={to.pc ? colRef : undefined} data-no-swipe={to.pc ? true : undefined} className={to.pc ? 'relative flex-1 min-w-0 min-h-0 overflow-y-auto overscroll-contain' : 'contents'}>
             <div className={to.wide ? (to.pc ? 'relative w-full shrink-0 flex flex-col justify-center bg-black' : 'relative w-[58%] shrink-0 flex flex-col justify-center bg-black pl-[env(safe-area-inset-left,0px)]') : 'contents'}>
             {/* 상태 표시줄 칸 + 맨 위: 바로 재생 */}
             {/* 맨 위 막대: 상태 표시줄 아래 손잡이 + 닫기 — 영상 위에는 아무것도 안 덮음 (유튜브 자막·설정 버튼이 눌리게) */}
@@ -494,14 +511,14 @@ function CardLayer({ logs, level }: { logs?: Record<string, any>; level: number 
               </div>
             )}
             </div>
-            <div className="relative flex-1 min-h-0">
+            <div className={to.pc ? 'relative' : 'relative flex-1 min-h-0'}>
             {/* 영상과 아래 내용 사이: 영상 아랫부분이 비치는 빛 + 밑으로 지나가는 내용은 흐리게 (한 덩어리로 이어 보이게) */}
             {/* 영상 바로 아래: 밑으로 지나가는 내용을 실시간으로 흐리게 (위로 갈수록 더 흐리고 어둡게, 단계 없이 이어지게) */}
             {!to.wide && <div className="ai-card-seam pointer-events-none absolute inset-x-0 top-0 z-10 h-11" aria-hidden>
               <span className="seam-l1" /><span className="seam-l2" /><span className="seam-l3" />
             </div>}
-            <motion.div ref={scrollEl} onClickCapture={(e) => { const el = e.target as HTMLElement; lastTap.current = (el.closest?.('[data-thumb]') || el.closest?.('button, a') || el) as HTMLElement; }} className="absolute inset-0 overflow-y-auto overscroll-contain" initial={{ opacity: 0.35 }} animate={{ opacity: closing ? 0 : 1 }} transition={{ duration: closing ? 0.14 : 0.24 }}>
-              <div className={to.wide ? 'pl-5 pr-[calc(env(safe-area-inset-right,0px)+20px)] pt-12 pb-[calc(env(safe-area-inset-bottom,0px)+20px)]' : 'px-5 pt-16 pb-[calc(env(safe-area-inset-bottom,0px)+20px)]'}>
+            <motion.div ref={scrollEl} onClickCapture={(e) => { const el = e.target as HTMLElement; lastTap.current = (el.closest?.('[data-thumb]') || el.closest?.('button, a') || el) as HTMLElement; }} className={to.pc ? 'relative' : 'absolute inset-0 overflow-y-auto overscroll-contain'} initial={{ opacity: 0.35 }} animate={{ opacity: closing ? 0 : 1 }} transition={{ duration: closing ? 0.14 : 0.24 }}>
+              <div className={to.pc ? 'px-6 pt-5 pb-8' : to.wide ? 'pl-5 pr-[calc(env(safe-area-inset-right,0px)+20px)] pt-12 pb-[calc(env(safe-area-inset-bottom,0px)+20px)]' : 'px-5 pt-16 pb-[calc(env(safe-area-inset-bottom,0px)+20px)]'}>
                 {parentT && (
                   <button type="button" onClick={backToParent} className="press-row -ml-2 mb-2 inline-flex items-center gap-1 px-2 py-1.5 rounded-xl text-[length:calc(13px*var(--fs,1))] font-bold text-purple-700 dark:text-purple-300 cursor-pointer">
                     <ChevronLeft className="w-4 h-4" />{parentT.fromShorts ? '이전 영상으로' : parentT.compilation ? '몰아보기 목록으로' : '목록으로'}
@@ -512,16 +529,17 @@ function CardLayer({ logs, level }: { logs?: Record<string, any>; level: number 
                   {t.sub && <p className="mt-1 text-[length:calc(12px*var(--fs,1))] text-zinc-500 tabular-nums">{t.sub}</p>}
                 </>) : <VideoCardInfo key={t.id} id={t.id} title={data?.title || t.title} sub={t.sub} logs={logs} hideGames={!t.compilation && !t.embed} />}
                 {/* 유튜브 댓글 (베타): 인기 댓글이 돌아가며 보임 · 누르면 아래에서 댓글 창이 올라오고 그 댓글이 맨 위로 · 영상은 위에서 계속 · 댓글 속 시간을 누르면 그 시간으로 */}
-                {bodyReady && commentsEnabled() && !t.embed && (
+                {bodyReady && commentsEnabled() && !t.embed && !to.pc && (
                   <CommentsPreview key={`cm-${t.id}`} videoId={t.id} time={now} playing={isPlaying} className="mt-3" onOpen={(fid) => { setCommentsFocus(fid); setCommentsOpen(true); }} />
                 )}
                 {bodyReady && <div className="mb-in">
 
                 {/* 이 방송의 게임(편집본은 '이 영상의 게임') — '이 영상의 생방송'보다 위: 게임 화면 썸네일 카드 + 그 아래 AI 게임 요약(결과·이야기)을 옮겨 옴 · 몰아보기 제외 */}
+                <div className={to.pc && !t.compilation && !t.embed && cardGames.length > 0 ? 'mt-5 grid grid-cols-2 gap-6 items-start' : 'contents'}>
                 {!t.compilation && !t.embed && cardGames.length > 0 && (
-                  <div className="mt-5 mb-5">
+                  <div className={to.pc ? 'min-w-0' : 'mt-5 mb-5'}>
                     <p className="mb-2 text-[length:calc(13px*var(--fs,1))] font-black text-zinc-900 dark:text-white">{findVideo(t.id, logs)?.kind === 'video' ? '이 영상의 게임' : '이 방송의 게임'}</p>
-                    <div className="space-y-3">{cardGames.map((g: any, i: number) => (
+                    <div className={to.pc ? 'grid grid-cols-1 gap-3' : 'space-y-3'}>{cardGames.map((g: any, i: number) => (
                       <div key={`${g.name}-${i}`}>
                         <GameLinkCard name={g.name} link={g.link} category={g.category} />
                         {data?.found && !data.compilation && <GameStoryBits d={data} name={g.name} link={g.link} spoil={spoil} onSearch={(q) => { closeAllCards(); goSearch(q); }} />}
@@ -531,13 +549,14 @@ function CardLayer({ logs, level }: { logs?: Record<string, any>; level: number 
                 )}
                 {/* 연결된 생방송·쇼츠를 AI 요약보다 먼저 (유튜브로 보기는 위 제목 칸에 그대로) */}
                 {!t.compilation && !t.embed && (
-                  <div className={cardGames.length > 0 ? '' : '-mt-2'}>
+                  <div className={to.pc ? 'min-w-0' : cardGames.length > 0 ? '' : '-mt-2'}>
                     <SimilarVideos part="linked" id={t.id} title={data?.title || t.title} logs={logs} onPick={(id, title, el) => openInner(id, title, undefined, el)} onShorts={(items, i, games) => {
                       try { frame.current?.contentWindow?.postMessage(JSON.stringify({ event: 'command', func: 'pauseVideo', args: [] }), '*'); } catch { /* */ }
                       setShortsView({ items: [...items, ...recommendShorts(logs, games, items.map((x) => x.url))], i });
                     }} />
                   </div>
                 )}
+                </div>
                 {/* 몰아보기·재생목록: 들어 있는 영상(연결된 것)을 먼저, 그다음 AI 요약 */}
                 {t.compilation && isLaugh ? (
                   <div className="-mx-1.5"><CompLives id={t.id} logs={logs} ranges={data?.ranges} onPick={(id, title, el) => openInner(id, title, undefined, el)} onSeek={(s) => seek(s)} /></div>
@@ -590,6 +609,9 @@ function CardLayer({ logs, level }: { logs?: Record<string, any>; level: number 
                     )}
                   </AnimatePresence>
                 </div>}
+                {to.pc && bodyReady && commentsEnabled() && !t.embed && (
+                  <div className="mt-8"><CommentsSheet inline videoId={t.id} open onClose={() => {}} time={now} onSeek={(x) => seek(x)} /></div>
+                )}
                 {!to.pc && !t.compilation && !t.embed && (
                   <div className="-mx-1.5">
                     <SimilarVideos part="similar" id={t.id} title={data?.title || t.title} logs={logs} ai={ready ? data : null} onPick={(id, title, el) => openInner(id, title, undefined, el)} onShorts={(items, i, games) => {

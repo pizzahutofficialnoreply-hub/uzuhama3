@@ -235,8 +235,8 @@ function Thread({ c, vid, order, clean, onSeek }: { c: C & { first?: C | null };
   return <Tree head={<Row c={c} vid={vid} onSeek={onSeek} />} stem={17} top={40} pad={48} nodes={nodes} />;
 }
 
-export function CommentsSheet({ videoId, open, onClose, onSeek, zIndex = 420, focusId = '', time = -1 }: { videoId: string; open: boolean; onClose: () => void; onSeek?: (t: number) => void; zIndex?: number; /** 미리보기에서 누른 댓글: 맨 위로 올려 보여줌 */ focusId?: string; /** 지금 재생 위치(초): 시간순에서 따라가며 강조 */ time?: number }) {
-  useBackToClose(open, onClose);
+export function CommentsSheet({ videoId, open, onClose, onSeek, zIndex = 420, focusId = '', time = -1, inline = false }: { videoId: string; open: boolean; onClose: () => void; onSeek?: (t: number) => void; zIndex?: number; /** 미리보기에서 누른 댓글: 맨 위로 올려 보여줌 */ focusId?: string; /** 지금 재생 위치(초): 시간순에서 따라가며 강조 */ time?: number; /** 창이 아니라 카드 안 본문에 펼친 채로 붙임 (PC) */ inline?: boolean }) {
+  useBackToClose(open && !inline, onClose);
   const [order, setOrder] = useState<'relevance' | 'time' | 'tag'>('relevance');
   const srv = order === 'time' ? 'time' : 'relevance'; // 서버에는 인기순/최신순 두 가지만
   useEffect(() => { if (open && focusId) setOrder('relevance'); }, [open, focusId]);
@@ -272,13 +272,14 @@ export function CommentsSheet({ videoId, open, onClose, onSeek, zIndex = 420, fo
   useEffect(() => {
     if (!open) return;
     setItems([]); setNext('');
-    scroller.current?.scrollTo({ top: 0 });
+    if (!inline) scroller.current?.scrollTo({ top: 0 });
     void fetchPage('', srv, true);
   }, [open, srv, videoId, fetchPage]);
 
+  const sentinel = useRef<HTMLDivElement>(null);
   const onScroll = () => {
     const el = scroller.current;
-    if (!el || !next || busy.current) return;
+    if (inline || !el || !next || busy.current) return;
     if (el.scrollTop + el.clientHeight > el.scrollHeight - 400) void fetchPage(next, srv, false);
   };
   // 불러온 뒤에도 이미 바닥 근처면 바로 다음 쪽
@@ -301,11 +302,57 @@ export function CommentsSheet({ videoId, open, onClose, onSeek, zIndex = 420, fo
     for (const c of shown) { const t = tagTime(c.text); if (t <= time + 1 && t > best) { best = t; id = c.id; } }
     return id;
   }, [order, time, shown]);
+  // 펼친 채(inline)일 땐 바깥 칸이 스크롤 → 맨 아래 표시가 보이면 다음 쪽
+  useEffect(() => {
+    const el = sentinel.current;
+    if (!inline || !el || !next || state !== 'ok') return;
+    const io = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting) && !busy.current) void fetchPage(next, srv, false); }, { rootMargin: '500px' });
+    io.observe(el);
+    return () => io.disconnect();
+  }, [inline, next, state, srv, items.length, fetchPage]);
   const touched = useRef(0);
   useEffect(() => {
-    if (!activeId || Date.now() - touched.current < 4000) return;
+    if (inline || !activeId || Date.now() - touched.current < 4000) return;
     scroller.current?.querySelector(`[data-cid="${CSS.escape(activeId)}"]`)?.scrollIntoView({ block: 'center', behavior: 'smooth' });
   }, [activeId]);
+
+  const orderTabs = (
+          <div className={inline ? 'pt-2 pb-2.5 flex gap-2 border-b border-zinc-100 dark:border-zinc-800' : 'px-4 pt-2 pb-2.5 flex gap-2 border-b border-zinc-100 dark:border-zinc-800'}>
+            {([['relevance', '인기순'], ['tag', '시간순'], ['time', '최신순']] as const).map(([k, l]) => (
+              <button key={k} type="button" onClick={() => setOrder(k)} aria-pressed={order === k}
+                className={`px-3.5 py-1.5 rounded-lg text-sm font-bold cursor-pointer ${order === k ? 'bg-zinc-900 text-white dark:bg-white dark:text-zinc-900' : 'bg-zinc-100 text-zinc-800 dark:bg-zinc-800 dark:text-zinc-200'}`}>{l}</button>
+            ))}
+          </div>
+  );
+  const listBody = (
+    <>
+            {state === 'loading' && <div className="py-10 flex justify-center"><Loader2 className="w-6 h-6 animate-spin text-zinc-400" /></div>}
+            {state === 'disabled' && <p className="py-10 text-center text-sm text-zinc-500">이 영상은 댓글을 막아 두었어요.</p>}
+            {state === 'error' && <p className="py-10 text-center text-sm text-zinc-500">댓글을 불러오지 못했어요. 잠시 뒤 다시 열어 주세요.</p>}
+            {state === 'ok' && !shown.length && !(order === 'tag' && next) && <p className="py-10 text-center text-sm text-zinc-500">{order === 'tag' ? '시간이 적힌 댓글이 아직 없어요.' : '아직 댓글이 없어요.'}</p>}
+            {shown.map((c) => {
+              const th = <Thread c={c} vid={videoId} order={order === 'time' ? 'time' : 'relevance'} clean={order !== 'time'} onSeek={onSeek} />;
+              if (c.id === focusId) return <motion.div key={c.id} data-cid={c.id} initial={{ backgroundColor: 'rgba(96,165,250,0.22)' }} animate={{ backgroundColor: 'rgba(96,165,250,0)' }} transition={{ duration: 2.2 }} className="-mx-2 px-2 py-2 rounded-2xl">{th}</motion.div>;
+              return <div key={c.id} data-cid={c.id} className={c.id === activeId ? '-mx-2 px-2 py-2 rounded-2xl bg-sky-100/80 dark:bg-sky-500/15 transition-colors' : ''}>{th}</div>;
+            })}
+            {next && state === 'ok' && <div className="py-3 flex justify-center"><Loader2 className="w-5 h-5 animate-spin text-zinc-300" /></div>}
+    </>
+  );
+  if (inline) {
+    return (
+      <section className="font-pro [--cm-line:#d4d4d8] dark:[--cm-line:#3f3f46]" aria-label="댓글" data-testid="comments-inline" onPointerDownCapture={(e) => e.stopPropagation()}>
+        <div className="flex items-center gap-2 pb-2">
+          <h2 className="text-lg font-black text-zinc-900 dark:text-white">댓글</h2>
+          {total != null && <span className="text-sm text-zinc-500 tabular-nums">{total.toLocaleString()}</span>}
+        </div>
+        {orderTabs}
+        <div ref={scroller} className="py-4 space-y-6">
+          {listBody}
+          <div ref={sentinel} className="h-px" />
+        </div>
+      </section>
+    );
+  }
 
   return createPortal(
     <AnimatePresence>
@@ -322,23 +369,9 @@ export function CommentsSheet({ videoId, open, onClose, onSeek, zIndex = 420, fo
             {total != null && <span className="text-sm text-zinc-500 tabular-nums">{total.toLocaleString()}</span>}
             <button type="button" onClick={onClose} aria-label="닫기" className="ml-auto p-1.5 rounded-full hover:bg-zinc-100 dark:hover:bg-zinc-800 cursor-pointer"><X className="w-5 h-5 text-zinc-700 dark:text-zinc-200" /></button>
           </div>
-          <div className="px-4 pt-2 pb-2.5 flex gap-2 border-b border-zinc-100 dark:border-zinc-800">
-            {([['relevance', '인기순'], ['tag', '시간순'], ['time', '최신순']] as const).map(([k, l]) => (
-              <button key={k} type="button" onClick={() => setOrder(k)} aria-pressed={order === k}
-                className={`px-3.5 py-1.5 rounded-lg text-sm font-bold cursor-pointer ${order === k ? 'bg-zinc-900 text-white dark:bg-white dark:text-zinc-900' : 'bg-zinc-100 text-zinc-800 dark:bg-zinc-800 dark:text-zinc-200'}`}>{l}</button>
-            ))}
-          </div>
+          {orderTabs}
           <div ref={scroller} onScroll={onScroll} className="flex-1 overflow-y-auto overscroll-contain px-4 py-4 space-y-6" onPointerDownCapture={(e) => e.stopPropagation()} onTouchMove={() => { touched.current = Date.now(); }} onWheel={() => { touched.current = Date.now(); }}>
-            {state === 'loading' && <div className="py-10 flex justify-center"><Loader2 className="w-6 h-6 animate-spin text-zinc-400" /></div>}
-            {state === 'disabled' && <p className="py-10 text-center text-sm text-zinc-500">이 영상은 댓글을 막아 두었어요.</p>}
-            {state === 'error' && <p className="py-10 text-center text-sm text-zinc-500">댓글을 불러오지 못했어요. 잠시 뒤 다시 열어 주세요.</p>}
-            {state === 'ok' && !shown.length && !(order === 'tag' && next) && <p className="py-10 text-center text-sm text-zinc-500">{order === 'tag' ? '시간이 적힌 댓글이 아직 없어요.' : '아직 댓글이 없어요.'}</p>}
-            {shown.map((c) => {
-              const th = <Thread c={c} vid={videoId} order={order === 'time' ? 'time' : 'relevance'} clean={order !== 'time'} onSeek={onSeek} />;
-              if (c.id === focusId) return <motion.div key={c.id} data-cid={c.id} initial={{ backgroundColor: 'rgba(96,165,250,0.22)' }} animate={{ backgroundColor: 'rgba(96,165,250,0)' }} transition={{ duration: 2.2 }} className="-mx-2 px-2 py-2 rounded-2xl">{th}</motion.div>;
-              return <div key={c.id} data-cid={c.id} className={c.id === activeId ? '-mx-2 px-2 py-2 rounded-2xl bg-sky-100/80 dark:bg-sky-500/15 transition-colors' : ''}>{th}</div>;
-            })}
-            {next && state === 'ok' && <div className="py-3 flex justify-center"><Loader2 className="w-5 h-5 animate-spin text-zinc-300" /></div>}
+            {listBody}
             <p className="pt-2 pb-4 text-center text-[11px] text-zinc-400">YouTube 댓글</p>
           </div>
         </motion.div>
