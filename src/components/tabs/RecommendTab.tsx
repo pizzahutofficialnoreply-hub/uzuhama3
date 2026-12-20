@@ -2269,11 +2269,11 @@ export function RecommendTab({
     const datesOf = (v: any) => [v.parentLog?.date, ...(Array.isArray(v.allBroadcastDates) ? v.allBroadcastDates : [])].filter(Boolean);
     // 크리스마스: 이브~당일에 한 방송 + '크리스마스' 분위기로 찾히는 영상 (공포는 뺌). 그 밖의 긴 영상은 섞지 않음
     if (season.key === '성탄절') {
-      const xmasRe = /크리스마스|성탄|산타|메리|christmas|xmas|트리|루돌프|눈사람|캐럴/i;
+      const xmasRe = /크리스마스|성탄절|성탄|산타|christmas|xmas|루돌프|캐럴/i; // '트리'·'메리'는 스트리머·아메리카에도 들어가서 뺌
       const horrorRe = /공포|호러|무서|귀신|소름|오싹|horror|스릴러/i;
       const isHorror = (v: any) => { const d = docOf(v); return horrorRe.test(d.title + ' ' + d.games + ' ' + d.genres.join(' ') + ' ' + d.moods.join(' ')); };
       const eve = (v: any) => datesOf(v).some((d: string) => { const md = String(d).slice(5, 10); return md === '12-24' || md === '12-25'; });
-      const mood = (v: any) => { const d = docOf(v); return xmasRe.test(d.title + ' ' + d.meta + ' ' + d.moods.join(' ') + ' ' + d.extra); };
+      const mood = (v: any) => { const d = docOf(v); return xmasRe.test(d.title + ' ' + d.moods.join(' ') + ' ' + d.extra) || (d.meta ? xmasRe.test(d.meta) : false); };
       const pool = [...liveVideos, ...allVideos].filter((v) => !isHorror(v));
       const byDate = (a: any, b: any) => String(datesOf(b)[0] || '').localeCompare(String(datesOf(a)[0] || ''));
       return [...pool.filter(eve).sort(byDate).filter(take).slice(0, 6), ...pool.filter(mood).sort(byDate).filter(take)].slice(0, 10);
