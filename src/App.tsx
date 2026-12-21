@@ -1429,9 +1429,9 @@ function MainApp() {
             {/* 구글 앱 심사: 홈에 사이트 목적 한 줄 + 방침 링크는 꼭 보여야 함 (자세한 Google 안내는 설정 › 일러두기) */}
             <p className="mx-auto max-w-xl break-keep">스트리머 우주하마의 방송 켜질 확률·방송 기록·영상 찾기를 보는 비공식 팬 사이트예요. 영상 정보는 <a href="https://www.youtube.com/" target="_blank" rel="noopener noreferrer" className="underline">YouTube</a>에서 가져오고, Google·YouTube 관련 안내는 <a href="app://설정/일러두기" className="underline">설정 › 일러두기</a>에 있어요.</p>
             <p className="mt-2">
-            <a href="/privacy" className="hover:underline" onClick={(e) => { e.preventDefault(); setPolicyType('privacy'); }}>개인정보처리방침</a>
+            <a href="/privacy" target="_blank" rel="noopener noreferrer" className="hover:underline">개인정보처리방침</a>
             <span className="mx-1.5">·</span>
-            <a href="/terms" className="hover:underline" onClick={(e) => { e.preventDefault(); setPolicyType('terms'); }}>이용약관</a>
+            <a href="/terms" target="_blank" rel="noopener noreferrer" className="hover:underline">이용약관</a>
             </p>
           </footer>
         )}
