@@ -80,9 +80,8 @@ function finalRect(): Rect {
   //  - 휴대폰 가로: 화면 꽉 채움 / PC: 가운데 큰 창 (위아래 여백)
   if (vw >= 700 && vw > vh * 1.15) {
     const pc = vh >= 520;
-    const width = pc ? Math.min(1560, vw - 48) : vw;
-    const height = pc ? Math.min(vh - 32, Math.round(width * 0.64)) : vh;
-    return { top: pc ? Math.round((vh - height) / 2) : 0, left: (vw - width) / 2, width, height, wide: true, pc };
+    // PC: 팝업이 아니라 유튜브처럼 화면 전체를 쓰는 '창' (가장자리에 영상이 딱 붙음)
+    return { top: 0, left: 0, width: vw, height: vh, wide: true, pc };
   }
   const width = vw < 640 ? vw : Math.min(640, vw - 48);
   return { top: 0, left: (vw - width) / 2, width, height: vh };
@@ -473,7 +472,7 @@ function CardLayer({ logs, level }: { logs?: Record<string, any>; level: number 
         <motion.div key="ai-card" className="fixed inset-0" style={{ zIndex: Z }} initial={{ opacity: 1 }} exit={{ opacity: 0, transition: { duration: 0 } }}>
           <motion.div className="absolute inset-0" initial={{ opacity: 0 }} animate={{ opacity: closing ? 0 : 1 }} transition={{ duration: closing ? 0.3 : 0.35 }} onClick={close}>
             {/* PC 큰 창: 뒤 화면이 살짝 비치게 (휴대폰은 꽉 채워 가림) */}
-            <motion.div className={`absolute inset-0 ${to.pc ? 'bg-black/70 backdrop-blur-sm' : 'bg-black'}`} style={{ opacity: shadeOpacity }} />
+            <motion.div className="absolute inset-0 bg-black" style={{ opacity: shadeOpacity }} />
           </motion.div>
           <motion.div
             role="dialog" aria-modal="true" aria-label={`${t.title} · 펼쳐 보기`} data-testid="ai-card"
@@ -485,10 +484,10 @@ function CardLayer({ logs, level }: { logs?: Record<string, any>; level: number 
             className="fixed"
             onTouchStart={onTouchStart} onTouchMove={onTouchMove} onTouchEnd={onTouchEnd} onTouchCancel={onTouchEnd}
           >
-           <motion.div className={`dark absolute inset-0 overflow-hidden bg-black text-white flex ${to.wide ? 'flex-row' : 'flex-col'}`} style={{ y: dragY, scale: dragScale, borderRadius: to.pc ? 24 : dragRadius, transformOrigin: '50% 0%', ...(to.pc ? { background: '#0c0c0e', boxShadow: '0 30px 80px -20px rgba(0,0,0,.8), 0 0 0 1px rgba(255,255,255,.08)' } : {}) }}>
+           <motion.div className={`dark absolute inset-0 overflow-hidden bg-black text-white flex ${to.wide ? 'flex-row' : 'flex-col'}`} style={{ y: dragY, scale: dragScale, borderRadius: to.pc ? 0 : dragRadius, transformOrigin: '50% 0%', ...(to.pc ? { background: '#0c0c0e' } : {}) }}>
             {to.wide && <button type="button" data-tour="card-close" onClick={close} className="absolute z-30 right-[calc(env(safe-area-inset-right,0px)+10px)] top-2.5 w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 text-white flex items-center justify-center cursor-pointer" aria-label="닫기"><X className="w-4 h-4" /></button>}
             {/* 넓은 화면: 영상·자막을 왼쪽 칸으로 묶음 (좁은 화면에선 그대로 위에서 아래로) */}
-            <div className={to.pc ? 'flex flex-1 min-w-0 min-h-0' : 'contents'}><div ref={to.pc ? colRef : undefined} data-no-swipe={to.pc ? true : undefined} className={to.pc ? 'relative flex-1 min-w-0 min-h-0 overflow-y-auto overscroll-contain' : 'contents'}>
+            <div ref={to.pc ? colRef : undefined} data-no-swipe={to.pc ? true : undefined} className={to.pc ? 'relative flex flex-1 min-w-0 min-h-0 items-start overflow-y-auto overscroll-contain' : 'contents'}><div style={to.pc ? { width: 'min(calc(100% - 400px), calc((100vh - 72px) * 16 / 9))' } : undefined} className={to.pc ? 'shrink-0 min-w-0' : 'contents'}>
             <div className={to.wide ? (to.pc ? 'relative w-full shrink-0 flex flex-col justify-center bg-black' : 'relative w-[58%] shrink-0 flex flex-col justify-center bg-black pl-[env(safe-area-inset-left,0px)]') : 'contents'}>
             {/* 상태 표시줄 칸 + 맨 위: 바로 재생 */}
             {/* 맨 위 막대: 상태 표시줄 아래 손잡이 + 닫기 — 영상 위에는 아무것도 안 덮음 (유튜브 자막·설정 버튼이 눌리게) */}
@@ -535,11 +534,11 @@ function CardLayer({ logs, level }: { logs?: Record<string, any>; level: number 
                 {bodyReady && <div className="mb-in">
 
                 {/* 이 방송의 게임(편집본은 '이 영상의 게임') — '이 영상의 생방송'보다 위: 게임 화면 썸네일 카드 + 그 아래 AI 게임 요약(결과·이야기)을 옮겨 옴 · 몰아보기 제외 */}
-                <div className={to.pc && !t.compilation && !t.embed && cardGames.length > 0 ? 'mt-5 grid grid-cols-2 gap-6 items-start' : 'contents'}>
+                <div className="contents">
                 {!t.compilation && !t.embed && cardGames.length > 0 && (
-                  <div className={to.pc ? 'min-w-0' : 'mt-5 mb-5'}>
+                  <div className="mt-5 mb-5">
                     <p className="mb-2 text-[length:calc(13px*var(--fs,1))] font-black text-zinc-900 dark:text-white">{findVideo(t.id, logs)?.kind === 'video' ? '이 영상의 게임' : '이 방송의 게임'}</p>
-                    <div className={to.pc ? 'grid grid-cols-1 gap-3' : 'space-y-3'}>{cardGames.map((g: any, i: number) => (
+                    <div className={to.pc ? 'grid grid-cols-2 gap-4 items-start' : 'space-y-3'}>{cardGames.map((g: any, i: number) => (
                       <div key={`${g.name}-${i}`}>
                         <GameLinkCard name={g.name} link={g.link} category={g.category} />
                         {data?.found && !data.compilation && <GameStoryBits d={data} name={g.name} link={g.link} spoil={spoil} onSearch={(q) => { closeAllCards(); goSearch(q); }} />}
@@ -549,7 +548,7 @@ function CardLayer({ logs, level }: { logs?: Record<string, any>; level: number 
                 )}
                 {/* 연결된 생방송·쇼츠를 AI 요약보다 먼저 (유튜브로 보기는 위 제목 칸에 그대로) */}
                 {!t.compilation && !t.embed && (
-                  <div className={to.pc ? 'min-w-0' : cardGames.length > 0 ? '' : '-mt-2'}>
+                  <div className={to.pc ? 'grid grid-cols-2 gap-6 items-start [&>section]:mt-0 [&>section[aria-label="연결된 쇼츠"]]:col-span-2' : cardGames.length > 0 ? '' : '-mt-2'}>
                     <SimilarVideos part="linked" id={t.id} title={data?.title || t.title} logs={logs} onPick={(id, title, el) => openInner(id, title, undefined, el)} onShorts={(items, i, games) => {
                       try { frame.current?.contentWindow?.postMessage(JSON.stringify({ event: 'command', func: 'pauseVideo', args: [] }), '*'); } catch { /* */ }
                       setShortsView({ items: [...items, ...recommendShorts(logs, games, items.map((x) => x.url))], i });
@@ -628,7 +627,7 @@ function CardLayer({ logs, level }: { logs?: Record<string, any>; level: number 
             </div>
             {/* PC: 유튜브처럼 오른쪽에 추천 영상 (왼쪽은 영상 · 제목 · 댓글 · 요약) */}
             {to.pc && t && !t.compilation && !t.embed && (
-              <div className="w-[400px] shrink-0 overflow-y-auto overscroll-contain px-4 pt-12 pb-6 border-l border-white/10" data-no-swipe>
+              <div className="flex-1 min-w-[380px] max-w-[560px] px-5 pt-14 pb-10">
                 <SimilarVideos part="similar" id={t.id} title={data?.title || t.title} logs={logs} ai={ready ? data : null} onPick={(id, title, el) => openInner(id, title, undefined, el)} onShorts={(items, i, games) => {
                   try { frame.current?.contentWindow?.postMessage(JSON.stringify({ event: 'command', func: 'pauseVideo', args: [] }), '*'); } catch { /* */ }
                   setShortsView({ items: [...items, ...recommendShorts(logs, games, items.map((x) => x.url))], i });

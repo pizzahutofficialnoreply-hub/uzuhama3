@@ -12,6 +12,8 @@ import { motion, AnimatePresence, useMotionValue, useTransform, useVelocity, ani
 
 // iOS 키보드·Liquid Glass 처럼 살짝 감기며 멈추는 스프링 (감쇠비 약 0.86)
 // 도크 블러 윗부분 페이드 (위 → 아래로 점점 진하게)
+/** 키보드가 올라온 동안: 보이는 영역(키보드 위)까지만 블러가 그려지므로, 끝을 칼로 자른 듯 끊지 않고 부드럽게 사라지게 */
+const DOCK_BLUR_MASK_KB = 'linear-gradient(to bottom, transparent 0px, rgba(0,0,0,0.45) 33px, rgba(0,0,0,0.92) 85px, #000 120px, #000 calc(100% - 44px), rgba(0,0,0,0.5) calc(100% - 20px), transparent 100%)';
 const DOCK_BLUR_MASK = 'linear-gradient(to bottom, transparent 0px, rgba(0,0,0,0.45) 33px, rgba(0,0,0,0.92) 85px, #000 120px)';
 
 const KB_SPRING = { type: 'spring' as const, stiffness: 300, damping: 30, mass: 1, restDelta: 0.5 };
@@ -432,11 +434,11 @@ export function FloatingBottomNav({
             className="absolute inset-x-0 -z-10 pointer-events-none"
             style={{
               top: -40,
-              height: '130vh',
+              height: isKeyboardUp ? 'calc(100% + 40px + 34px)' : '130vh',
               WebkitBackdropFilter: `blur(${Math.max(16, tabGlass.config.blurPx) + nudgePx}px)`,
               backdropFilter: `blur(${Math.max(16, tabGlass.config.blurPx) + nudgePx}px)`,
-              WebkitMaskImage: DOCK_BLUR_MASK,
-              maskImage: DOCK_BLUR_MASK,
+              WebkitMaskImage: isKeyboardUp ? DOCK_BLUR_MASK_KB : DOCK_BLUR_MASK,
+              maskImage: isKeyboardUp ? DOCK_BLUR_MASK_KB : DOCK_BLUR_MASK,
               background: `linear-gradient(to bottom, transparent 0px, ${isDark ? tabGlass.config.bottomFadeDark : tabGlass.config.bottomFadeLight} 140px)`,
             }}
           />
