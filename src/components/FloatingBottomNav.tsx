@@ -289,7 +289,11 @@ export function FloatingBottomNav({
 
   const handleSearchBlur = () => {
     setTimeout(() => {
-      if (document.activeElement !== inputRef.current) resetKeyboardState(true);
+      if (document.activeElement !== inputRef.current) {
+        resetKeyboardState(true);
+        // 아이폰: 키보드를 내린 뒤 보이는 영역이 어긋난 채 남아 페이지 끝까지 안 내려가거나 아래 버튼이 가려지는 일 → 한 번 맞춰 줌
+        [250, 700].forEach((ms) => setTimeout(() => { try { if (document.activeElement !== inputRef.current) window.scrollTo(window.scrollX, window.scrollY); } catch { /* */ } }, ms));
+      }
     }, 60);
   };
 
