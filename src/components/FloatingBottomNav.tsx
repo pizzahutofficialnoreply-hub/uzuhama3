@@ -219,14 +219,32 @@ export function FloatingBottomNav({
     let lastH = window.innerHeight;
     // 키보드가 뜰 때 '창 높이' 자체가 먼저 줄어드는 기기: 고정된 도크가 한 번에 최종 자리로 튐
     // → 줄어든 만큼 되돌려 놓은 뒤 스프링으로 따라 올라오게 (내려갈 때도 반대로)
-    const flip = (delta: number) => { kbY.jump(kbY.get() + delta); animate(kbY, 0, KB_SPRING); };
+    // (예전엔 창 크기 변화 이벤트의 순서·크기로 추정했는데, 기기·OS 마다 달라 갑자기 안 되는 일이 생김 →
+    //  이제는 도크가 실제로 화면에서 얼마나 튀었는지를 매 프레임 재서 그만큼 되돌리고 스프링으로 이어 줌)
+    let raf = 0; let skip = 0;
+    const el0 = dockRef.current; let lastEl = el0;
+    let lastTop = el0 ? el0.getBoundingClientRect().top : 0; let lastY = dockY.get();
+    const watch = () => {
+      const el = dockRef.current;
+      if (el) {
+        const top = el.getBoundingClientRect().top, y = dockY.get();
+        if (el !== lastEl) { lastEl = el; skip = 2; }
+        if (skip > 0) { skip -= 1; lastTop = top; lastY = y; }
+        else {
+          const jump = (top - lastTop) - (y - lastY); // 우리가 준 움직임을 뺀, 브라우저가 한 번에 옮긴 양
+          if (Math.abs(jump) > 40) {
+            kbY.jump(kbY.get() - jump);
+            animate(kbY, -appliedOffsetRef.current, KB_SPRING);
+            if (jump < 0) setIsKeyboardUp(true);
+            skip = 3; lastY = dockY.get();
+          } else { lastTop = top; lastY = y; }
+        }
+      }
+      raf = requestAnimationFrame(watch);
+    };
+    raf = requestAnimationFrame(watch);
     const onWinResize = () => {
       const h = window.innerHeight;
-      if ((document.activeElement === inputRef.current || h > lastH) && Math.abs(h - lastH) > 120 && measureKeyboard() <= 40) {
-        const d = lastH - h; // 줄었으면 +, 늘었으면 -
-        flip(d);
-        if (d > 0) setIsKeyboardUp(true);
-      }
       lastH = h;
       if (document.activeElement !== inputRef.current) { tallest = Math.max(tallest, h); shrunk = false; return; }
       if (h < tallest - 120) shrunk = true;
@@ -241,6 +259,7 @@ export function FloatingBottomNav({
     window.addEventListener('touchend', onTouchEnd, { passive: true });
     window.addEventListener('touchcancel', onTouchEnd, { passive: true });
     return () => {
+      cancelAnimationFrame(raf);
       vv.removeEventListener('resize', syncKeyboard);
       vv.removeEventListener('scroll', onVvScroll);
       window.removeEventListener('touchstart', onTouchStart);
@@ -249,7 +268,7 @@ export function FloatingBottomNav({
       window.removeEventListener('touchcancel', onTouchEnd);
       window.removeEventListener('resize', onWinResize);
     };
-  }, [isSearchActive, syncKeyboard, syncViewportShift, kbY, measureKeyboard]);
+  }, [isSearchActive, syncKeyboard, syncViewportShift, kbY, dockY, measureKeyboard]);
 
   const resetKeyboardState = useCallback((animated = true) => {
     if (keyboardUpTimerRef.current) clearTimeout(keyboardUpTimerRef.current);
