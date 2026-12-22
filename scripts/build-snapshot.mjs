@@ -27,6 +27,12 @@ try {
   mkdirSync('public/data', { recursive: true });
   writeFileSync(OUT, JSON.stringify({ at: new Date().toISOString(), months, comps }));
   console.log(`[snapshot] 달 ${months.length}개 · 몰아보기 ${comps.length}개 저장`);
+  // 이용약관·개인정보처리방침 (정적 페이지용: 구글 심사·검색이 자바스크립트 없이도 읽게) → 저장소 밖 임시 파일
+  try {
+    const sys = (await db.doc('config/system').get()).data() || {};
+    writeFileSync('.legal.json', JSON.stringify({ terms: sys.termsOfService || '', privacy: sys.privacyPolicy || '' }));
+    console.log('[snapshot] 약관·방침 저장');
+  } catch (e) { console.log('[snapshot] 약관·방침 건너뜀:', String(e?.message || e).slice(0, 120)); }
   // 채널 영상 목록 (업로드 날짜: 검색 탭 최신순 정렬) — 서버를 안 거치고 바로 쓰게
   try {
     const up = (await db.collection('youtube_uploads_items').get()).docs.flatMap((d) => d.data()?.items || []);
