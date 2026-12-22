@@ -12,13 +12,9 @@ import { motion, AnimatePresence, useMotionValue, useTransform, useVelocity, ani
 
 // iOS 키보드·Liquid Glass 처럼 살짝 감기며 멈추는 스프링 (감쇠비 약 0.86)
 // 도크 블러 윗부분 페이드 (위 → 아래로 점점 진하게)
-/** 키보드가 올라온 동안: 보이는 영역(키보드 위)까지만 블러가 그려지므로, 끝을 칼로 자른 듯 끊지 않고 부드럽게 사라지게 */
-const DOCK_BLUR_MASK_KB = 'linear-gradient(to bottom, transparent 0px, rgba(0,0,0,0.45) 33px, rgba(0,0,0,0.92) 85px, #000 120px, #000 calc(100% - 44px), rgba(0,0,0,0.5) calc(100% - 20px), transparent 100%)';
 const DOCK_BLUR_MASK = 'linear-gradient(to bottom, transparent 0px, rgba(0,0,0,0.45) 33px, rgba(0,0,0,0.92) 85px, #000 120px)';
 
-// 아이폰 키보드가 올라오는 속도(약 0.35~0.4초)에 맞춰 — 너무 빠르면 검색창이 키보드보다 먼저 튀어 올라감
-const KB_SPRING = { type: 'spring' as const, stiffness: 190, damping: 26, mass: 1, restDelta: 0.5 };
-const KB_MEM = () => `uzu-kbh-${typeof window === 'undefined' ? 0 : window.innerWidth}`;
+const KB_SPRING = { type: 'spring' as const, stiffness: 300, damping: 30, mass: 1, restDelta: 0.5 };
 import { Tab, SystemConfig, BroadcastLog } from '../types';
 import { cn } from '../utils';
 import { useTabGlass } from '../hooks/useTabGlass';
@@ -132,8 +128,8 @@ export function FloatingBottomNav({
   //   왼쪽 버튼 접힘·검색창 늘어남도 같은 스프링으로 동시에
   // - 올라온 뒤: 높이는 고정. 스크롤로 화면(visualViewport)이 밀려도 그만큼 매 프레임 되돌려 키보드 바로 위에 붙어 있음
   // - 내려갈 때: 같은 스프링으로 함께 내려감
-  // 보이는 영역만 줄어드는 기기: 줄어든 만큼 도크를 위로 이동
-  // 창 높이 자체가 줄어드는 기기(interactive-widget=resizes-content): 줄어든 만큼 되돌려 놓고 같은 스프링으로 올림
+  // iOS: 레이아웃 뷰포트는 그대로이고 visualViewport 만 줄어듦 → 줄어든 만큼 도크를 위로 이동
+  // Android(interactive-widget=resizes-content): 레이아웃 자체가 줄어 이동량 0 (fixed 도크가 자동으로 키보드 위)
   const isIOSDevice = typeof navigator !== 'undefined' &&
     (/iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1));
   const KB_GAP = 10;
@@ -180,7 +176,6 @@ export function FloatingBottomNav({
     if (kb <= 40) return; // 아직 안 올라왔거나(올라오는 신호 대기) Android
     if (Math.abs(kb - lockedKbRef.current) < 4) return;
     lockedKbRef.current = kb;
-    try { localStorage.setItem(KB_MEM(), String(kb)); } catch { /* */ }
     setDockOffset(kb, true);
     syncViewportShift();
     // 검색창이 옆으로 늘어나는 것(왼쪽 버튼 접힘)도 올라가는 순간 같은 곡선으로 동시에
@@ -219,36 +214,8 @@ export function FloatingBottomNav({
     // 화면 높이가 키보드 전 높이로 돌아오면 포커스를 풀어 검색창을 원래 모양으로
     let tallest = window.innerHeight;
     let shrunk = false;
-    let lastH = window.innerHeight;
-    // 키보드가 뜰 때 '창 높이' 자체가 먼저 줄어드는 기기: 고정된 도크가 한 번에 최종 자리로 튐
-    // → 줄어든 만큼 되돌려 놓은 뒤 스프링으로 따라 올라오게 (내려갈 때도 반대로)
-    // (예전엔 창 크기 변화 이벤트의 순서·크기로 추정했는데, 기기·OS 마다 달라 갑자기 안 되는 일이 생김 →
-    //  이제는 도크가 실제로 화면에서 얼마나 튀었는지를 매 프레임 재서 그만큼 되돌리고 스프링으로 이어 줌)
-    let raf = 0; let skip = 0;
-    const el0 = dockRef.current; let lastEl = el0;
-    let lastTop = el0 ? el0.getBoundingClientRect().top : 0; let lastY = dockY.get();
-    const watch = () => {
-      const el = dockRef.current;
-      if (el) {
-        const top = el.getBoundingClientRect().top, y = dockY.get();
-        if (el !== lastEl) { lastEl = el; skip = 2; }
-        if (skip > 0) { skip -= 1; lastTop = top; lastY = y; }
-        else {
-          const jump = (top - lastTop) - (y - lastY); // 우리가 준 움직임을 뺀, 브라우저가 한 번에 옮긴 양
-          if (Math.abs(jump) > 40) {
-            kbY.jump(kbY.get() - jump);
-            animate(kbY, -appliedOffsetRef.current, KB_SPRING);
-            if (jump < 0) setIsKeyboardUp(true);
-            skip = 3; lastY = dockY.get();
-          } else { lastTop = top; lastY = y; }
-        }
-      }
-      raf = requestAnimationFrame(watch);
-    };
-    raf = requestAnimationFrame(watch);
     const onWinResize = () => {
       const h = window.innerHeight;
-      lastH = h;
       if (document.activeElement !== inputRef.current) { tallest = Math.max(tallest, h); shrunk = false; return; }
       if (h < tallest - 120) shrunk = true;
       else if (shrunk && h >= tallest - 60) { shrunk = false; inputRef.current?.blur(); }
@@ -262,7 +229,6 @@ export function FloatingBottomNav({
     window.addEventListener('touchend', onTouchEnd, { passive: true });
     window.addEventListener('touchcancel', onTouchEnd, { passive: true });
     return () => {
-      cancelAnimationFrame(raf);
       vv.removeEventListener('resize', syncKeyboard);
       vv.removeEventListener('scroll', onVvScroll);
       window.removeEventListener('touchstart', onTouchStart);
@@ -271,7 +237,7 @@ export function FloatingBottomNav({
       window.removeEventListener('touchcancel', onTouchEnd);
       window.removeEventListener('resize', onWinResize);
     };
-  }, [isSearchActive, syncKeyboard, syncViewportShift, kbY, dockY, measureKeyboard]);
+  }, [isSearchActive, syncKeyboard, syncViewportShift]);
 
   const resetKeyboardState = useCallback((animated = true) => {
     if (keyboardUpTimerRef.current) clearTimeout(keyboardUpTimerRef.current);
@@ -302,35 +268,16 @@ export function FloatingBottomNav({
   const handleSearchFocus = () => {
     // 이미 키보드가 떠 있는 경우(다른 입력창에서 넘어옴)엔 바로 맞추고, 아니면 resize 신호를 기다림
     syncKeyboard();
-    // 전화 앱처럼 키보드와 '같이' 올라가려면 resize 신호(키보드가 뜬 뒤에 옴)를 기다리면 늦음
-    //  → 지난번에 잰 키보드 높이로 포커스 순간부터 올라가기 시작하고, 실제 신호가 오면 그 값으로 맞춤
-    if (lockedKbRef.current === 0 && measureKeyboard() <= 40) {
-      let mem = 0;
-      try { mem = Number(localStorage.getItem(KB_MEM())) || 0; } catch { /* */ }
-      if (mem > 120 && mem < 700) {
-        lockedKbRef.current = mem;
-        setDockOffset(mem, true);
-        setIsKeyboardUp(true);
-        // 키보드가 안 뜨는 경우(외장 키보드 등)엔 되돌림
-        setTimeout(() => {
-          if (document.activeElement === inputRef.current && measureKeyboard() <= 40 && lockedKbRef.current === mem) { lockedKbRef.current = 0; setDockOffset(0, true); setIsKeyboardUp(false); }
-        }, 900);
-      }
-    }
     // 키보드 resize 신호가 늦게 오는 기기 대비: 짧게 몇 번 더 확인
     [120, 280, 520].forEach((ms) => setTimeout(syncKeyboard, ms));
     // 키보드 높이를 알 수 없는 기기(Android 등): 포커스 직후 바로 늘림
     if (keyboardUpTimerRef.current) clearTimeout(keyboardUpTimerRef.current);
-    keyboardUpTimerRef.current = setTimeout(() => setIsKeyboardUp(true), 200);
+    keyboardUpTimerRef.current = setTimeout(() => setIsKeyboardUp(true), 600);
   };
 
   const handleSearchBlur = () => {
     setTimeout(() => {
-      if (document.activeElement !== inputRef.current) {
-        resetKeyboardState(true);
-        // 아이폰: 키보드를 내린 뒤 보이는 영역이 어긋난 채 남아 페이지 끝까지 안 내려가거나 아래 버튼이 가려지는 일 → 한 번 맞춰 줌
-        [250, 700].forEach((ms) => setTimeout(() => { try { if (document.activeElement !== inputRef.current) window.scrollTo(window.scrollX, window.scrollY); } catch { /* */ } }, ms));
-      }
+      if (document.activeElement !== inputRef.current) resetKeyboardState(true);
     }, 60);
   };
 
@@ -475,11 +422,11 @@ export function FloatingBottomNav({
             className="absolute inset-x-0 -z-10 pointer-events-none"
             style={{
               top: -40,
-              height: isKeyboardUp ? 'calc(100% + 40px + 34px)' : '130vh',
+              height: '130vh',
               WebkitBackdropFilter: `blur(${Math.max(16, tabGlass.config.blurPx) + nudgePx}px)`,
               backdropFilter: `blur(${Math.max(16, tabGlass.config.blurPx) + nudgePx}px)`,
-              WebkitMaskImage: isKeyboardUp ? DOCK_BLUR_MASK_KB : DOCK_BLUR_MASK,
-              maskImage: isKeyboardUp ? DOCK_BLUR_MASK_KB : DOCK_BLUR_MASK,
+              WebkitMaskImage: DOCK_BLUR_MASK,
+              maskImage: DOCK_BLUR_MASK,
               background: `linear-gradient(to bottom, transparent 0px, ${isDark ? tabGlass.config.bottomFadeDark : tabGlass.config.bottomFadeLight} 140px)`,
             }}
           />
