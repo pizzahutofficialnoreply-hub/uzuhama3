@@ -1,3 +1,4 @@
+import { ShortThumb } from '../common/ShortThumb';
 import { HiddenVideosRow } from './HiddenVideosRow';
 import React, { useState } from 'react';
 import { ChevronRight } from 'lucide-react';
@@ -62,8 +63,8 @@ export function RecommendPrefsPanel() {
               const isShort = e.kind === 'short';
               return (
                 <button key={e.id} type="button" onClick={(ev) => openEntry(e, i, ev.currentTarget.querySelector('[data-thumb]'))} className="shrink-0 snap-start text-left cursor-pointer w-[132px]">
-                  <div data-thumb className={`relative rounded-lg overflow-hidden bg-zinc-200 dark:bg-zinc-800 ${isShort ? 'aspect-[9/16] w-[88px]' : 'aspect-video w-full'}`}>
-                    <img src={`https://i.ytimg.com/vi/${e.id}/mqdefault.jpg`} alt="" loading="lazy" className="w-full h-full object-cover" />
+                  <div data-thumb className={`relative rounded-lg overflow-hidden bg-zinc-200 dark:bg-zinc-800 aspect-video w-full`}>
+                    {isShort ? <ShortThumb id={e.id} /> : <img src={`https://i.ytimg.com/vi/${e.id}/mqdefault.jpg`} alt="" loading="lazy" className="w-full h-full object-cover" />}
                     {pr > 0.02 && <div className="absolute inset-x-0 bottom-0 h-[3px] bg-black/40"><div className="h-full bg-red-500" style={{ width: `${Math.round(pr * 100)}%` }} /></div>}
                   </div>
                   <p className="mt-1 line-clamp-2 text-[length:calc(11px*var(--fs,1))] leading-snug font-semibold text-zinc-800 dark:text-zinc-200">{e.title || (isShort ? '쇼츠' : '영상')}</p>

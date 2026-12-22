@@ -16,7 +16,9 @@ import { motion, AnimatePresence, useMotionValue, useTransform, useVelocity, ani
 const DOCK_BLUR_MASK_KB = 'linear-gradient(to bottom, transparent 0px, rgba(0,0,0,0.45) 33px, rgba(0,0,0,0.92) 85px, #000 120px, #000 calc(100% - 44px), rgba(0,0,0,0.5) calc(100% - 20px), transparent 100%)';
 const DOCK_BLUR_MASK = 'linear-gradient(to bottom, transparent 0px, rgba(0,0,0,0.45) 33px, rgba(0,0,0,0.92) 85px, #000 120px)';
 
-const KB_SPRING = { type: 'spring' as const, stiffness: 300, damping: 30, mass: 1, restDelta: 0.5 };
+// 아이폰 키보드가 올라오는 속도(약 0.35~0.4초)에 맞춰 — 너무 빠르면 검색창이 키보드보다 먼저 튀어 올라감
+const KB_SPRING = { type: 'spring' as const, stiffness: 190, damping: 26, mass: 1, restDelta: 0.5 };
+const KB_MEM = () => `uzu-kbh-${typeof window === 'undefined' ? 0 : window.innerWidth}`;
 import { Tab, SystemConfig, BroadcastLog } from '../types';
 import { cn } from '../utils';
 import { useTabGlass } from '../hooks/useTabGlass';
@@ -178,6 +180,7 @@ export function FloatingBottomNav({
     if (kb <= 40) return; // 아직 안 올라왔거나(올라오는 신호 대기) Android
     if (Math.abs(kb - lockedKbRef.current) < 4) return;
     lockedKbRef.current = kb;
+    try { localStorage.setItem(KB_MEM(), String(kb)); } catch { /* */ }
     setDockOffset(kb, true);
     syncViewportShift();
     // 검색창이 옆으로 늘어나는 것(왼쪽 버튼 접힘)도 올라가는 순간 같은 곡선으로 동시에
@@ -299,11 +302,26 @@ export function FloatingBottomNav({
   const handleSearchFocus = () => {
     // 이미 키보드가 떠 있는 경우(다른 입력창에서 넘어옴)엔 바로 맞추고, 아니면 resize 신호를 기다림
     syncKeyboard();
+    // 전화 앱처럼 키보드와 '같이' 올라가려면 resize 신호(키보드가 뜬 뒤에 옴)를 기다리면 늦음
+    //  → 지난번에 잰 키보드 높이로 포커스 순간부터 올라가기 시작하고, 실제 신호가 오면 그 값으로 맞춤
+    if (lockedKbRef.current === 0 && measureKeyboard() <= 40) {
+      let mem = 0;
+      try { mem = Number(localStorage.getItem(KB_MEM())) || 0; } catch { /* */ }
+      if (mem > 120 && mem < 700) {
+        lockedKbRef.current = mem;
+        setDockOffset(mem, true);
+        setIsKeyboardUp(true);
+        // 키보드가 안 뜨는 경우(외장 키보드 등)엔 되돌림
+        setTimeout(() => {
+          if (document.activeElement === inputRef.current && measureKeyboard() <= 40 && lockedKbRef.current === mem) { lockedKbRef.current = 0; setDockOffset(0, true); setIsKeyboardUp(false); }
+        }, 900);
+      }
+    }
     // 키보드 resize 신호가 늦게 오는 기기 대비: 짧게 몇 번 더 확인
     [120, 280, 520].forEach((ms) => setTimeout(syncKeyboard, ms));
     // 키보드 높이를 알 수 없는 기기(Android 등): 포커스 직후 바로 늘림
     if (keyboardUpTimerRef.current) clearTimeout(keyboardUpTimerRef.current);
-    keyboardUpTimerRef.current = setTimeout(() => setIsKeyboardUp(true), 600);
+    keyboardUpTimerRef.current = setTimeout(() => setIsKeyboardUp(true), 200);
   };
 
   const handleSearchBlur = () => {

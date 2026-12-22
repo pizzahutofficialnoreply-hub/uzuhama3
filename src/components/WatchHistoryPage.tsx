@@ -48,19 +48,6 @@ function dayLabel(t: number) {
   return `${date.getFullYear()}. ${date.getMonth() + 1}. ${date.getDate()}.`;
 }
 const timeLabel = (t: number) => new Date(t).toLocaleTimeString('ko-KR', { hour: 'numeric', minute: '2-digit' });
-/** 유튜브 앱 기록처럼: 쇼츠도 영상(16:9) 크기 칸에, 가운데에 세로 썸네일 + 양옆은 그 썸네일을 흐리게 깐 모양 */
-function ShortThumb({ id, children }: { id: string; children?: React.ReactNode }) {
-  const src = `https://i.ytimg.com/vi/${id}/oardefault.jpg`;
-  const fb = (ev: React.SyntheticEvent<HTMLImageElement>) => { (ev.currentTarget as HTMLImageElement).src = thumb(id); };
-  return (
-    <>
-      <img src={src} onError={fb} alt="" aria-hidden loading="lazy" className="absolute inset-0 w-full h-full object-cover scale-125 blur-xl opacity-70" />
-      <span className="absolute inset-0 bg-black/25" />
-      <img src={src} onError={fb} alt="" loading="lazy" className="absolute left-1/2 top-0 -translate-x-1/2 h-full aspect-[9/16] object-cover" />
-      {children}
-    </>
-  );
-}
 const KIND_LABEL: Record<string, string> = { video: '동영상', short: 'Shorts', live: '생방송' };
 const thumb = (id: string) => `https://i.ytimg.com/vi/${id}/${'mqdefault'}.jpg`;
 
@@ -157,18 +144,15 @@ export function WatchHistoryPage({ onClose }: { onClose: () => void }) {
             {g.shorts.length > 0 && (
               <div className="flex gap-3 overflow-x-auto no-scrollbar px-4 pb-3" data-no-swipe>
                 {g.shorts.map((e) => (
-                  <div key={e.id} className="relative shrink-0 w-[64%] max-w-[260px]">
+                  <div key={e.id} className="relative shrink-0 w-[34%] max-w-[150px]">
                     <button type="button" onClick={(ev) => open(e, ev.currentTarget, g.shorts)} className="block w-full text-left cursor-pointer">
-                      <div className="relative aspect-video rounded-2xl overflow-hidden bg-zinc-200 dark:bg-zinc-800">
-                        <ShortThumb id={e.id}><span className="absolute bottom-1.5 right-1.5 px-1.5 py-0.5 rounded-md bg-black/70 text-white text-[length:calc(10.5px*var(--fs,1))] font-bold">Shorts</span></ShortThumb>
+                      <div className="relative aspect-[9/16] rounded-xl overflow-hidden bg-zinc-200 dark:bg-zinc-800">
+                        <img src={`https://i.ytimg.com/vi/${e.id}/oardefault.jpg`} onError={(ev) => { (ev.currentTarget as HTMLImageElement).src = thumb(e.id); }} alt="" loading="lazy" className="w-full h-full object-cover" />
+                        <span className="absolute inset-x-0 bottom-0 h-1/2 bg-gradient-to-t from-black/80 to-transparent" />
+                        <span className="absolute left-2 right-2 bottom-2 text-white text-[length:calc(13px*var(--fs,1))] font-bold leading-snug line-clamp-2">{e.title || 'Shorts'}</span>
                       </div>
                     </button>
-                    <div className="mt-1 flex items-start gap-1">
-                      <button type="button" onClick={(ev) => open(e, ev.currentTarget, g.shorts)} className="flex-1 min-w-0 text-left cursor-pointer">
-                        <p className="text-[length:calc(14px*var(--fs,1))] font-semibold text-zinc-900 dark:text-white leading-snug line-clamp-2 break-keep">{e.title || 'Shorts'}</p>
-                      </button>
-                      <div className="-mr-2 -mt-1 shrink-0">{menu(e)}</div>
-                    </div>
+                    <div className="absolute top-1 right-1 bg-black/30 rounded-lg text-white">{menu(e, true)}</div>
                   </div>
                 ))}
               </div>
@@ -184,7 +168,7 @@ export function WatchHistoryPage({ onClose }: { onClose: () => void }) {
                   <div className="flex items-start gap-3 px-4 py-2 bg-white dark:bg-zinc-950">
                     <button type="button" onClick={(ev) => open(e, ev.currentTarget.querySelector('[data-thumb]'), g.rows.filter((x) => x.kind === 'short'))} className="flex flex-1 min-w-0 items-start gap-3 text-left cursor-pointer">
                       <div data-thumb className="relative w-[44%] max-w-[220px] aspect-video rounded-xl overflow-hidden bg-zinc-200 dark:bg-zinc-800 shrink-0">
-                        {e.kind === 'short' ? <ShortThumb id={e.id} /> : <img src={thumb(e.id)} alt="" loading="lazy" className="w-full h-full object-cover" />}
+                        <img src={thumb(e.id)} alt="" loading="lazy" className="w-full h-full object-cover" />
                         {e.dur ? <span className="absolute bottom-1.5 right-1.5 px-1.5 py-0.5 rounded-md bg-black/75 text-white text-[length:calc(11px*var(--fs,1))] font-bold tabular-nums">{formatDuration(e.dur)}</span> : null}
                         {p > 0.02 && <ProgressBar value={p} />}
                       </div>
