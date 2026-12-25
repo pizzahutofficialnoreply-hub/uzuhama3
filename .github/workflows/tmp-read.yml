@@ -1,0 +1,39 @@
+name: tmp-read
+on: workflow_dispatch
+jobs:
+  r:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: npm i firebase-admin@12 --no-save >/dev/null 2>&1
+      - env:
+          SA: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_UZUHAMA }}
+        run: |
+          cat > r.cjs <<'JS'
+          const admin=require('firebase-admin');
+          admin.initializeApp({credential:admin.credential.cert(JSON.parse(process.env.SA))});
+          const tri=(t)=>{const s=String(t||'').replace(/[^0-9a-zA-Z가-힣]/g,'');const o=new Set();for(let i=0;i+3<=s.length;i++)o.add(s.slice(i,i+3));return o;};
+          (async()=>{
+            const db=admin.firestore();
+            const chunks=await db.collection('youtube_shorts_items').get();
+            let items=[];chunks.docs.forEach(d=>items=items.concat(d.data().items||[]));
+            items.sort((a,b)=>String(b.publishedAt).localeCompare(String(a.publishedAt)));
+            console.log('RES newest5',JSON.stringify(items.slice(0,5).map(x=>[x.videoId,x.title,String(x.publishedAt).slice(0,16)])));
+            const me=items.find(x=>/멜크/.test(x.title))||items[0];
+            console.log('RES target',me.videoId,me.title,me.publishedAt);
+            const av=await db.collection('ai_video').doc(me.videoId).get();
+            console.log('RES ai_video',av.exists?JSON.stringify(av.data()).slice(0,700):'none');
+            const sc=await db.collection('ai_script').doc(me.videoId).get();
+            const lines=sc.exists?((sc.data().segs&&sc.data().segs.lines)||sc.data().lines||[]):[];
+            console.log('RES script',sc.exists,'lines',lines.length,JSON.stringify(lines).slice(0,500));
+            if(lines.length){
+              const mine=tri(lines.map(l=>l.t||l.text||l).join(' '));
+              const all=await db.collection('ai_script').get();
+              const rank=[];
+              all.docs.forEach(d=>{if(d.id===me.videoId)return;const ls=(d.data().segs&&d.data().segs.lines)||d.data().lines||[];const o=tri(ls.map(l=>l.t||l.text||l).join(' '));let m=0;mine.forEach(g=>{if(o.has(g))m++;});rank.push([d.id,m,+(m/Math.max(1,mine.size)).toFixed(3)]);});
+              rank.sort((a,b)=>b[1]-a[1]);
+              console.log('RES cands',JSON.stringify(rank.slice(0,6)));
+            }
+          })().catch(e=>console.log('RES err',String(e).slice(0,300)));
+          JS
+          node r.cjs
