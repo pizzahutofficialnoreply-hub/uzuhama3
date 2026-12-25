@@ -14,7 +14,8 @@ import { motion, AnimatePresence, useMotionValue, useTransform, useVelocity, ani
 // 도크 블러 윗부분 페이드 (위 → 아래로 점점 진하게)
 const DOCK_BLUR_MASK = 'linear-gradient(to bottom, transparent 0px, rgba(0,0,0,0.45) 33px, rgba(0,0,0,0.92) 85px, #000 120px)';
 
-const KB_SPRING = { type: 'spring' as const, stiffness: 300, damping: 30, mass: 1, restDelta: 0.5 };
+// 아이폰 키보드는 약 0.35초에 걸쳐 올라옴(녹화 프레임으로 확인). 스프링은 키보드보다 먼저 끝나 검색창이 혼자 튀어 올라가 보였음 → 같은 길이의 감속 곡선으로
+const KB_SPRING = { type: 'tween' as const, duration: 0.38, ease: [0.25, 0.9, 0.3, 1] as [number, number, number, number] };
 import { Tab, SystemConfig, BroadcastLog } from '../types';
 import { cn } from '../utils';
 import { useTabGlass } from '../hooks/useTabGlass';
