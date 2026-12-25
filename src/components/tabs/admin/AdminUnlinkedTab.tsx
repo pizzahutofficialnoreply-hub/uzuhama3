@@ -33,8 +33,32 @@ const urlOf = (kind: 'video' | 'short', id: string) => (kind === 'video' ? `http
 const gamesOf = (l: BroadcastLog) => (l.games?.length ? l.games.map((g) => g.name).join(', ') : l.game) || '게임 정보 없음';
 
 export function AdminUnlinkedTab({ data, onUpdateLog }: { data: AppData; onUpdateLog: (log: BroadcastLog) => Promise<void> }) {
-  const videos = useChannelVideos();
-  const shorts = useChannelShorts();
+  const hookVideos = useChannelVideos();
+  const hookShorts = useChannelShorts();
+  // 새로 올라온 영상·쇼츠가 안 뜨던 문제: 방문자용 목록은 브라우저에 12~24시간 보관되고 서버도 12시간마다 받아서 늦음
+  //  → 관리자 화면은 열 때(1시간에 한 번)와 '새로 받기'를 누를 때 유튜브에서 바로 다시 받아 씀
+  const [fresh, setFresh] = useState<{ shorts?: any[]; videos?: any[] }>({});
+  const [syncing, setSyncing] = useState(false);
+  const videos = (fresh.videos as typeof hookVideos) || hookVideos;
+  const shorts = (fresh.shorts as typeof hookShorts) || hookShorts;
+  const syncLists = async (force: boolean) => {
+    setSyncing(true);
+    try {
+      const token = await auth.currentUser?.getIdToken();
+      const headers: Record<string, string> = token ? { Authorization: `Bearer ${token}` } : {};
+      const base = (import.meta.env.VITE_VERCEL_API_URL || (typeof window !== 'undefined' && window.location.hostname.endsWith('vercel.app') ? '' : 'https://uzuhama.vercel.app')).replace(/\/+$/, '');
+      const get = async (path: string) => { const r = await fetch(`${base}${path}${path.includes('?') ? '&' : '?'}${force ? 'refresh=1&' : ''}_=${Date.now()}`, { headers, cache: 'no-store' }); return r.json(); };
+      const [sh, up] = await Promise.all([get('/api/videos/shorts'), get('/api/videos/shorts?kind=uploads')]);
+      setFresh({ ...(Array.isArray(sh?.shorts) && sh.shorts.length ? { shorts: sh.shorts } : {}), ...(Array.isArray(up?.videos) && up.videos.length ? { videos: up.videos } : {}) });
+      try { localStorage.setItem('uzu_admin_lists_at', String(Date.now())); } catch { /* */ }
+      if (force) toast(`영상 ${up?.videos?.length ?? '?'}개 · 쇼츠 ${sh?.shorts?.length ?? '?'}개를 새로 받았어요.`);
+    } catch (e: any) { if (force) alert('새로 받기 실패: ' + (e?.message || e)); }
+    finally { setSyncing(false); }
+  };
+  useEffect(() => {
+    let at = 0; try { at = Number(localStorage.getItem('uzu_admin_lists_at') || 0); } catch { /* */ }
+    void syncLists(Date.now() - at > 3600 * 1000); // 1시간 넘었으면 유튜브에서 새로, 아니면 서버에 있는 것을 캐시 없이
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const autoRelated = useShortsRelatedAuto();
   const overrides = useLinkOverrides();
   const related = useMemo(() => applyShortsOverrides(autoRelated, overrides), [autoRelated, overrides]);
@@ -44,7 +68,7 @@ export function AdminUnlinkedTab({ data, onUpdateLog }: { data: AppData; onUpdat
   const [status, setStatus] = useState<'unlinked' | 'linked' | 'hidden'>('unlinked');
   const [q, setQ] = useState('');
   const [page, setPage] = useState(1);
-  const [dates, setDates] = useState<Record<string, string>>({});
+  const [dates, setDates] = useState<Record<string, string[]>>({});
   const [manual, setManual] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState<string | null>(null);
   const [msg, setMsg] = useState('');
@@ -116,10 +140,11 @@ export function AdminUnlinkedTab({ data, onUpdateLog }: { data: AppData; onUpdat
     finally { setBusy(null); }
   };
 
-  const link = (v: { videoId: string; title: string }, log: BroadcastLog) => run(v.videoId, async () => {
+  const link0 = async (v: { videoId: string; title: string }, log: BroadcastLog) => {
     const item = { title: kind === 'short' ? cleanShortsTitle(v.title) : v.title, url: urlOf(kind, v.videoId) };
     await onUpdateLog(kind === 'video' ? { ...log, edited: [...(log.edited || []), item] } : { ...log, shorts: [...(log.shorts || []), item] });
-  }, `${log.date} 방송에 연결했어요.`);
+  };
+  const link = (v: { videoId: string; title: string }, log: BroadcastLog) => run(v.videoId, () => link0(v, log), `${log.date} 방송에 연결했어요.`);
 
   const unlinkFromLog = async (id: string, r: Ref) => {
     if (!await confirmSheet(`${r.log.date} 방송 기록의 ${SLOT_LABEL[r.slot]}에서 빼요. 계속할까요?`)) return;
@@ -197,6 +222,7 @@ export function AdminUnlinkedTab({ data, onUpdateLog }: { data: AppData; onUpdat
               </button>
             ))}
           </div>
+          <button type="button" disabled={syncing} onClick={() => void syncLists(true)} className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-bold rounded-xl bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-200 cursor-pointer disabled:opacity-50">{syncing ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Undo2 className="w-3.5 h-3.5" />} 새로 받기</button>
           <div className="relative flex-1 min-w-[160px]">
             <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-zinc-400" />
             <input value={q} onChange={(e) => { setQ(e.target.value); setPage(1); }} placeholder="제목·링크로 찾기" className="w-full pl-8 pr-3 py-2 text-xs rounded-xl bg-zinc-50 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700" />
@@ -213,9 +239,9 @@ export function AdminUnlinkedTab({ data, onUpdateLog }: { data: AppData; onUpdat
         const ov = kind === 'short' ? overrides.shorts[id] : undefined; // undefined: 자동 / '': 끊음 / id: 직접 지정
         const autoVid = kind === 'short' ? autoRelated[id] : undefined;
         const linkedShorts = kind === 'video' ? shortsOfVideo.get(id) || [] : [];
-        const g = dates[id] === undefined ? guess(v.title, v.publishedAt) : { date: dates[id], why: '' };
-        const date = g.date;
-        const dayLogs = logs.filter((l) => l.date === date);
+        const g = dates[id] === undefined ? guess(v.title, v.publishedAt) : { date: '', why: '' };
+        const dateList: string[] = dates[id] ?? [g.date];
+        const setDateList = (arr: string[]) => setDates((d) => ({ ...d, [id]: arr }));
         return (
           <div key={id} className="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-2xl p-3 shadow-sm flex flex-col sm:flex-row gap-3">
             <a href={urlOf(kind, id)} target="_blank" rel="noreferrer" className="shrink-0 self-start">
@@ -296,18 +322,33 @@ export function AdminUnlinkedTab({ data, onUpdateLog }: { data: AppData; onUpdat
                 <details open={status === 'unlinked'} className="group">
                   <summary className="text-[length:calc(11px*var(--fs,1))] font-bold text-zinc-600 dark:text-zinc-300 cursor-pointer select-none">{status === 'unlinked' ? '방송 기록에 넣기' : '다른 방송 기록에도 넣기'}</summary>
                   <div className="mt-1.5 space-y-1.5">
-                    <div className="flex items-center gap-2">
-                      <label className="text-[length:calc(11px*var(--fs,1))] font-bold text-zinc-500">방송일</label>
-                      <input type="date" value={date} onChange={(e) => setDates((d) => ({ ...d, [id]: e.target.value }))} className="px-2 py-1.5 text-xs rounded-lg bg-zinc-50 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700" />
-                      {g.why ? <span className="text-[length:calc(10.5px*var(--fs,1))] text-emerald-600 truncate">추천: {g.why}</span> : dates[id] === undefined && <span className="text-[length:calc(10.5px*var(--fs,1))] text-zinc-400">게임 이름으로 못 찾았어요 · 날짜를 골라 주세요</span>}
-                    </div>
-                    {date && (dayLogs.length ? dayLogs.map((l) => (
-                      <LogLine key={l.id} log={l} right={
-                        myRefs.some((r) => r.log.id === l.id)
-                          ? <span className="text-[length:calc(11px*var(--fs,1))] font-bold text-emerald-600 shrink-0">연결됨</span>
-                          : <button type="button" disabled={busy === id} onClick={() => link(v, l)} className={cn(chip, 'bg-purple-600 hover:bg-purple-700 text-white')}>{busy === id ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Check className="w-3.5 h-3.5" />} 연결</button>
-                      } />
-                    )) : <p className="text-[length:calc(11px*var(--fs,1))] text-amber-600">이 날짜에는 방송 기록이 없어요.</p>)}
+                    {dateList.map((date, di) => {
+                      const dayLogs = logs.filter((l) => l.date === date);
+                      return (
+                        <div key={di} className="space-y-1.5">
+                          <div className="flex items-center gap-2">
+                            <label className="text-[length:calc(11px*var(--fs,1))] font-bold text-zinc-500">방송일{dateList.length > 1 ? ` ${di + 1}` : ''}</label>
+                            <input type="date" value={date} onChange={(e) => setDateList(dateList.map((x, i) => (i === di ? e.target.value : x)))} className="px-2 py-1.5 text-xs rounded-lg bg-zinc-50 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700" />
+                            {dateList.length > 1 && <button type="button" onClick={() => setDateList(dateList.filter((_, i) => i !== di))} className={cn(chip, 'text-zinc-500 bg-zinc-100 dark:bg-zinc-800')}>빼기</button>}
+                            {di === 0 && (g.why ? <span className="text-[length:calc(10.5px*var(--fs,1))] text-emerald-600 truncate">추천: {g.why}</span> : dates[id] === undefined && <span className="text-[length:calc(10.5px*var(--fs,1))] text-zinc-400">게임 이름으로 못 찾았어요 · 날짜를 골라 주세요</span>)}
+                          </div>
+                          {date && (dayLogs.length ? dayLogs.map((l) => (
+                            <LogLine key={l.id} log={l} right={
+                              myRefs.some((r) => r.log.id === l.id)
+                                ? <span className="text-[length:calc(11px*var(--fs,1))] font-bold text-emerald-600 shrink-0">연결됨</span>
+                                : <button type="button" disabled={busy === id} onClick={() => link(v, l)} className={cn(chip, 'bg-purple-600 hover:bg-purple-700 text-white')}>{busy === id ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Check className="w-3.5 h-3.5" />} 연결</button>
+                            } />
+                          )) : <p className="text-[length:calc(11px*var(--fs,1))] text-amber-600">이 날짜에는 방송 기록이 없어요.</p>)}
+                        </div>
+                      );
+                    })}
+                    {(() => {
+                      const todo = Array.from(new Map(dateList.flatMap((d) => logs.filter((l) => l.date === d && !myRefs.some((r) => r.log.id === l.id))).map((l) => [l.id, l] as const)).values());
+                      return todo.length >= 2 ? (
+                        <button type="button" disabled={busy === id} onClick={() => run(id, async () => { for (const l of todo) await link0(v, l); }, `${todo.length}개 방송에 연결했어요.`)} className={cn(chip, 'bg-purple-600 hover:bg-purple-700 text-white')}><Check className="w-3.5 h-3.5" /> 위 {todo.length}개 방송 모두 연결</button>
+                      ) : null;
+                    })()}
+                    <button type="button" onClick={() => setDateList([...dateList, ''])} className={cn(chip, 'bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-200')}>+ 다른 날짜도 고르기</button>
                   </div>
                 </details>
               )}
